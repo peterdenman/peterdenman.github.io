@@ -331,7 +331,7 @@
     <header>
         <div>
             <h1 style="margin:0; font-size: 1.8em;">Study Tracker</h1>
-            <div style="font-size: 0.75em; color: #a0aec0; margin-top: 2px;">Version: Nov 26 · Direct B&B and Bootcamp video and quiz links</div>
+            <div style="font-size: 0.75em; color: #a0aec0; margin-top: 2px;">Version: Nov 29 · Bootcamp chapter tests</div>
             <div id="syncStatus" style="font-size: 0.85em; font-weight: bold; color: #e53e3e; margin-top: 4px;">Sync: Offline</div>
             <div id="ankiStatus" style="font-size: 0.85em; font-weight: bold; color: #a0aec0; margin-top: 2px;">Anki: not connected</div>
         </div>
@@ -508,7 +508,7 @@
                         <li>Open this page with Anki running. The first time, Anki shows a permission popup for this site; click <b>Yes</b>. After that the page connects and syncs by itself every time you open it (and again if you come back after 15+ minutes). If the browser asks to let the page access devices on your local network, allow it.</li>
                         <li>Still blocked? In Anki open <b>Tools → Add-ons → AnkiConnect → Config</b> and add your site's address (e.g. <code>https://username.github.io</code>) to <code>webCorsOriginList</code>, then restart Anki.</li>
                         <li>For one-click AMBOSS practice, install the <a href="https://amboss.com/us/anki/qbank" target="_blank" rel="noopener noreferrer">AMBOSS Anki add-on</a>. The notebook's <b>Start Qbank session</b> button opens your weak cards in Anki's Browse window, where the add-on turns them into a matching Qbank session.</li>
-                        <li>For B&amp;B, Bootcamp and ScholarRx, the page reads which videos a group of cards is tagged with (a lecture's picked cards, or an area's weak cards) and lists them with how many cards each covers. B&amp;B names link straight to the video page (its <b>Take Video Quiz</b> button is right there), using the B&amp;B catalog built into this page. A lecture's B&amp;B list also includes videos its uploaded slides and quizzes cover, and a missed lecture-quiz question suggests the video to review. <b>Custom quiz</b> opens B&amp;B's quiz builder and names the sub-categories to pick. Bootcamp lessons link straight to the lesson, with a <b>quiz</b> link to its Bites, using the Bootcamp catalog built into this page (matched from your cards' #Bootcamp tags and from your slides). Anything that doesn't match can get an address with <b>✎</b>; otherwise <b>find</b> searches for it.</li>
+                        <li>For B&amp;B, Bootcamp and ScholarRx, the page reads which videos a group of cards is tagged with (a lecture's picked cards, or an area's weak cards) and lists them with how many cards each covers. B&amp;B names link straight to the video page (its <b>Take Video Quiz</b> button is right there), using the B&amp;B catalog built into this page. A lecture's B&amp;B list also includes videos its uploaded slides and quizzes cover, and a missed lecture-quiz question suggests the video to review. <b>Custom quiz</b> opens B&amp;B's quiz builder and names the sub-categories to pick. Bootcamp lessons link straight to the lesson, using the Bootcamp catalog built into this page (matched from your cards' #Bootcamp tags and from your slides). For Bootcamp questions, <b>Create Test</b> opens that subject's Videos page and names the chapters: click <b>Create Test</b> on that chapter and it opens with the chapter ticked (Bootcamp doesn't let a link pre-fill the test). Anything that doesn't match can get an address with <b>✎</b>; otherwise <b>find</b> searches for it.</li>
                         <li>With AnkiHub Premium and a B&amp;B subscription, AnkiHub's B&amp;B viewer in Anki also shows the matching video for whichever card you're on, so <b>Open cards</b> takes you to the cards and from there to the video.</li>
                         <li>After each analysis, results sync to GitHub, so your phone shows the latest snapshot even without Anki.</li>
                     </ol>
@@ -3656,6 +3656,17 @@ const BC_GENERIC = /^(board-style question breakdown|review question|review tabl
 const bcUnitUrl = u => `https://app.bootcamp.com/med-school/${u.s.route}/videos/${u.route}`;
 const bcUrl = v => `${bcUnitUrl(v.u)}?index=${v.index}`;
 const bcQuizUrl = v => v.bites ? `${bcUnitUrl(v.u)}?index=${v.index + 1}` : '';
+// Bootcamp's Create Test can't be pre-filled by a link, but on a subject's Videos page each chapter (unit) has its own
+// Create Test button that opens with that chapter ticked. So: link that page and name the chapters to pick.
+function bcTestHint(list) {
+    const bySub = new Map();
+    list.filter(v => v && !v.subjectOnly).forEach(v => {
+        const g = bySub.get(v.u.s.route) || { s: v.u.s, units: [] };
+        if (!g.units.includes(v.u.name)) g.units.push(v.u.name);
+        bySub.set(v.u.s.route, g);
+    });
+    return [...bySub.values()].slice(0, 2).map(g => `<a href="${escHtml(bcSubjectUrl(g.s))}" target="_blank" rel="noopener noreferrer" title="${escHtml(`Opens Bootcamp's ${g.s.name} videos. Click Create Test on the ${g.units.join(' or ')} chapter: it opens with that chapter ticked (Study By: Video Chapter). Tick more chapters to combine them.`)}">Create Test</a> <span class="muted">(${escHtml(g.s.name)}: ${escHtml(g.units.slice(0, 3).join(', '))})</span>`).join(' · ');
+}
 // AnKing #Bootcamp tag segments -> Bootcamp subject (tags were written for an older Bootcamp layout, so names are matched loosely)
 const BC_SUBJECT_WORDS = { biochemistry: ['biochem', 'biochemistry'], biostatistics: ['biostat', 'biostats', 'biostatistics', 'epidemiology', 'epi', 'biostats epi'],
     cardiology: ['cardio', 'cardiology', 'cardiovascular'], dermatology: ['derm', 'dermatology'], endocrinology: ['endo', 'endocrine', 'endocrinology'],
@@ -3760,10 +3771,10 @@ function videoHtml(id, label, { db = loadDb(), edit = true, count = null } = {})
     const bv = id === 'bnb' ? bnbMatch(label) : null, cv = id === 'bootcamp' ? bcMatch(label) : null;
     const tip = bv ? `B&B: ${bv.cat} › ${bv.sub} › ${bv.title} · ${bv.q} quiz question${bv.q === 1 ? '' : 's'} (Take Video Quiz is on the video page)`
         : cv ? (cv.subjectOnly ? `Bootcamp: no single lesson matched; opens the ${cv.s.name} video list` : cv.unitOnly ? `Bootcamp: opens the ${cv.u.s.name} › ${cv.u.name} unit` : `Bootcamp: ${cv.u.s.name} › ${cv.u.name} › ${cv.title}`) : label;
-    const quiz = cv && !cv.unitOnly && !cv.subjectOnly && cv.bites ? ` <a class="muted" href="${escHtml(bcQuizUrl(cv))}" target="_blank" rel="noopener noreferrer" title="This lesson's Bites quiz">quiz</a>` : '';
+    const quiz = '';   // Bootcamp practice is a Create Test from the chapter (see bcTestHint)
     const find = `https://www.google.com/search?q=${encodeURIComponent(`site:${VIDEO_SEARCH[id] || ''} ${name}`)}`;
     const text = bv ? bv.title : cv && !cv.unitOnly && !cv.subjectOnly ? cv.title : name;
-    const where = !bv && id === 'bnb' && url && url.includes('/category/') ? ` <span class="muted">(${escHtml(bnbCatOf(label) || '')})</span>` : cv && (cv.unitOnly || cv.subjectOnly) ? ` <span class="muted">(${escHtml(cv.title)})</span>` : '';
+    const where = !bv && id === 'bnb' && url && url.includes('/category/') ? ` <span class="muted">(${escHtml(bnbCatOf(label) || '')})</span>` : cv && (cv.unitOnly || cv.subjectOnly) && normTitle(cv.title) !== normTitle(text) ? ` <span class="muted">(${escHtml(cv.title)})</span>` : '';
     return (url ? `<a href="${escHtml(url)}" target="_blank" rel="noopener noreferrer" title="${escHtml(!bv && id === 'bnb' && url.includes('/category/') ? 'B&B: no single video matched; opens the ' + bnbCatOf(label) + ' category' : tip)}">${escHtml(text)}</a>${where}${quiz}`
             : `<span title="${escHtml(label)}">${escHtml(name)}</span> <a class="muted" href="${escHtml(find)}" target="_blank" rel="noopener noreferrer" title="Search ${escHtml(VIDEO_SEARCH[id] || 'the web')} for this video">find</a>`)
         + (count != null ? ` <span class="muted">(${count})</span>` : '')
@@ -4460,7 +4471,7 @@ function resourcesHtml(a, i) {
 function otherBanksHtml(a, i) {
     const b = a.banks || {}, db = loadDb();
     const rows = ['bnb', 'bootcamp', 'scholarrx'].filter(id => (b[id] || []).length).map(id =>
-        `<div class="res-item"><span><b>${escHtml(VIDEO_RESOURCES.find(r => r.id === id).name)}</b> · ${b[id].slice(0, 6).map(x => videoHtml(id, x[0], { db, count: x[1] })).join(', ')}</span></div>`).join('');
+        `<div class="res-item"><span><b>${escHtml(VIDEO_RESOURCES.find(r => r.id === id).name)}</b> · ${b[id].slice(0, 6).map(x => videoHtml(id, x[0], { db, count: x[1] })).join(', ')}${id === 'bootcamp' ? (h => h ? ' · ' + h : '')(bcTestHint(b[id].slice(0, 6).map(x => bcMatch(x[0])))) : ''}</span></div>`).join('');
     return rows ? `<div class="res-block"><div class="res-title">Videos these weak cards come from</div>${rows}
         <div class="muted" style="font-size:0.8em;">The number is how many of the weak cards each video covers. Each video has its own question quiz in that bank.</div></div>` : '';
 }
@@ -4867,7 +4878,7 @@ function lecVideosHtml(l, max = 4, db = loadDb()) {
     const parts = [];
     if (bnb.length) parts.push(`B&amp;B: ${bnb.slice(0, max).map(x => bnbItemHtml(x, db)).join(', ')}${bnb.length > max ? ` <span class="muted">+${bnb.length - max} more</span>` : ''} · ${customQuizHint(bnb.slice(0, max).map(x => x.v))}`);
     const bc = lectureBc(l);
-    if (bc.length) parts.push(`Bootcamp: ${bc.slice(0, max).map(x => videoHtml('bootcamp', x.label, { db }) + (x.cards ? ` <span class="muted">(${x.cards} card${x.cards === 1 ? '' : 's'})</span>` : x.slides ? ' <span class="muted">(slides)</span>' : '')).join(', ')}${bc.length > max ? ` <span class="muted">+${bc.length - max} more</span>` : ''}`);
+    if (bc.length) { const hint = bcTestHint(bc.slice(0, max).map(x => x.v)); parts.push(`Bootcamp: ${bc.slice(0, max).map(x => videoHtml('bootcamp', x.label, { db }) + (x.cards ? ` <span class="muted">(${x.cards} card${x.cards === 1 ? '' : 's'})</span>` : x.slides ? ' <span class="muted">(slides)</span>' : '')).join(', ')}${bc.length > max ? ` <span class="muted">+${bc.length - max} more</span>` : ''}${hint ? ' · ' + hint : ''}`); }
     VIDEO_RESOURCES.filter(r => r.id !== 'bnb' && r.id !== 'bootcamp' && (vm[r.id] || []).length).forEach(r =>
         parts.push(`${escHtml(r.name)}: ${vm[r.id].slice(0, max).map(x => videoHtml(r.id, x[0], { db, count: x[1] })).join(', ')}${vm[r.id].length > max ? ` <span class="muted">+${vm[r.id].length - max} more</span>` : ''}`));
     return parts.length ? `<div class="lec-vids">Videos · ${parts.join(' · ')}</div>` : '';
@@ -5720,7 +5731,7 @@ function renderQuiz() {
             ${q.s ? `<p class="muted"><b>Slide source:</b> ${escHtml(q.s)}</p>` : ''}
             ${picked !== q.a ? (list => list.length ? `<p><b>Review:</b> ${list.map(c => c.kind === 'bnb'
                 ? `B&amp;B <a href="${escHtml(bnbUrl(c.v))}" target="_blank" rel="noopener noreferrer">${escHtml(c.v.title)}</a> <span class="muted">(${c.v.q} quiz questions on its page)</span>`
-                : `Bootcamp <a href="${escHtml(bcUrl(c.v))}" target="_blank" rel="noopener noreferrer">${escHtml(c.v.title)}</a>${c.v.bites ? ` · <a href="${escHtml(bcQuizUrl(c.v))}" target="_blank" rel="noopener noreferrer">its Bites quiz</a>` : ''}`).join(' · ')}</p>` : '')(videoForQuestion(q, l)) : ''}</div>` : '';
+                : `Bootcamp <a href="${escHtml(bcUrl(c.v))}" target="_blank" rel="noopener noreferrer">${escHtml(c.v.title)}</a>${` · ${bcTestHint([c.v])}`}`).join(' · ')}</p>` : '')(videoForQuestion(q, l)) : ''}</div>` : '';
         html = `<div class="qz-count">Question ${i + 1} of ${n}</div>
             <div class="qz-stem">${escHtml(q.v)}</div>${opts}${why}`;
         foot = `<button class="btn-small" data-act="qz-prev" ${i === 0 ? 'disabled' : ''}>Back</button>
@@ -5981,7 +5992,7 @@ function weakBankDetail({ bank, items }, lec) {
             ? `A fresh set of ${items.length} weak cards (none opened for AMBOSS in the last ${bank.rest} days). Open cards, select all, Start Qbank Session, and pick unanswered + answered incorrectly.`
             : 'Opens all of its weak cards; once Anki has synced, each day opens a different set.';
         case 'bnb': { const cq = customQuizHint(items.map(bnbMatch)); return `Open each video and click Take Video Quiz: ${names} (about ${WEAK_QUESTIONS} questions in all)${cq ? `, or ${cq}` : ''}. Open cards shows the weak cards from ${items.length === 1 ? 'that video' : 'those videos'}.`; }
-        case 'bootcamp': return `Do the Bites quiz (or rewatch) for ${names}. Open cards shows the weak cards from ${items.length === 1 ? 'that lesson' : 'those lessons'}.`;
+        case 'bootcamp': { const t = bcTestHint(items.map(bcMatch)); return `${t ? `${t}: ${WEAK_QUESTIONS} questions from ${items.length === 1 ? 'that chapter' : 'those chapters'}. ` : ''}Rewatch if needed: ${names}. Open cards shows the weak cards from ${items.length === 1 ? 'that lesson' : 'those lessons'}.`; }
         default: return `In ${escHtml(bank.name)}, watch or do the questions for ${names}. Open cards shows the weak cards from ${items.length === 1 ? 'that video' : 'those videos'}.`;
     }
 }
