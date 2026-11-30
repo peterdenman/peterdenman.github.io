@@ -5130,19 +5130,25 @@ function lectureBc(l) {
     (((l.slideVids || {}).bc) || []).forEach(([id]) => { const v = bcById(id); if (v && !seen.has(v.id)) { seen.add(v.id); out.push({ v, label: `${v.u.s.name} › ${v.u.name} › ${v.title}`, slides: true }); } });
     return out;
 }
-// The Sketchy lessons for a lecture -> { main, passing }.
-// main: the lessons the lecture file names ("sketchy": [...], written by Claude from the slides), if it names any list at all;
-//   otherwise the lessons the lecture is actually about: named in your own new cards, mentioned 3+ times in the slides and
-//   quizzes, or in at least 3 picked cards that are also a tenth of them. A lecture about bacteria in general (stains, culture)
-//   uses bugs as examples, so nearly every bug comes up in a card or two; those go under "passing".
+// The Sketchy lessons for a lecture -> { main, passing, named }.
+// main: the lessons the lecture file names ("sketchy": [...], written by Claude from the slides, or set with ✕ / + here), if it
+//   names a list at all, even an empty one. Otherwise only lessons that are a big part of the lecture: 15% or more of all the
+//   bug/drug mentions in its picked cards, a quarter of those in its slides and quizzes, or a quarter of those in your own new cards
+//   (each with a few mentions at least). An introductory lecture names a dozen or more bugs a few times each as examples, so none
+//   of them clears that bar; a lecture about staph and strep is mostly those two, so they do.
 // passing: every other lesson that came up, most mentioned first (hidden until you ask)
 const SK_VERSION = 3;   // bump to re-read every lecture's picked cards for Sketchy names
-const SK_CARD_SHARE = 0.1, SK_CARD_MIN = 3, SK_SLIDE_MIN = 3;
+const SK_BAR = { cards: [3, 0.15], slides: [5, 0.25], file: [3, 0.3] };   // [at least this many, and at least this share of that source's mentions]
 const skFileCache = new Map();
+// Your own new cards for the lecture (and its name): how many of them name each lesson
 function skFileMatches(l) {
-    const text = [l.name, ...(Array.isArray(l.add) ? l.add.map(c => `${c.cloze || c.front || ''} ${c.extra || c.back || ''}`) : [])].join('\n');   // not the note: it also lists what was left out
-    const key = `${l.id}|${text.length}|${strHash(text)}`;
-    if (!skFileCache.has(key)) skFileCache.set(key, sketchyInText(text));
+    const texts = [l.name, ...(Array.isArray(l.add) ? l.add.map(c => `${c.cloze || c.front || ''} ${c.extra || c.back || ''}`) : [])];   // not the note: it also lists what was left out
+    const key = `${l.id}|${texts.length}|${strHash(texts.join('\n'))}`;
+    if (!skFileCache.has(key)) {
+        const m = new Map();
+        texts.forEach(t => sketchyInText(t).forEach(([id]) => m.set(id, (m.get(id) || 0) + 1)));
+        skFileCache.set(key, [...m]);
+    }
     return skFileCache.get(key);
 }
 function lectureSketchy(l) {
@@ -5153,11 +5159,28 @@ function lectureSketchy(l) {
     (vm.skv === SK_VERSION ? vm.sketchy || [] : []).forEach(([id, n]) => { if (skById(id)) get(id).cards = n; });   // older scans read every field: wait for the re-read
     (((l.slideVids || {}).sk) || []).forEach(([id, n]) => { if (skById(id)) get(id).slides = n; });
     skFileMatches(l).forEach(([id, n]) => { get(id).file = n; });
-    const cardBar = Math.max(SK_CARD_MIN, Math.ceil(SK_CARD_SHARE * (vm.skn || 0)));
-    const isMain = x => named ? x.picked : (x.file > 0 || x.slides >= SK_SLIDE_MIN || x.cards >= cardBar);
-    const all = [...m.values()].map(x => ({ ...x, score: (x.picked ? 1000 : 0) + x.file * 20 + x.cards * 3 + x.slides }))
-        .sort((a, b) => b.score - a.score || a.s.id - b.s.id);
+    const all = [...m.values()];
+    const total = k => all.reduce((sum, x) => sum + x[k], 0);
+    const tot = { cards: total('cards'), slides: total('slides'), file: total('file') };
+    const big = (x, k) => x[k] >= SK_BAR[k][0] && x[k] >= SK_BAR[k][1] * tot[k];
+    const isMain = x => named ? x.picked : (big(x, 'cards') || big(x, 'slides') || big(x, 'file'));
+    const share = (x, k) => tot[k] ? x[k] / tot[k] : 0;
+    all.forEach(x => { x.score = (x.picked ? 10 : 0) + share(x, 'cards') + share(x, 'slides') + share(x, 'file'); });
+    all.sort((a, b) => b.score - a.score || a.s.id - b.s.id);
     return { main: all.filter(isMain), passing: all.filter(x => !isMain(x)), named };
+}
+// Fix a lecture's Sketchy list by hand: ✕ drops a lesson, + adds one, "none" empties it, "automatic" goes back to matching
+function editLectureSketchy(id, act, skId) {
+    const db = loadDb(), l = lectureList(db).find(x => x.id === id);
+    if (!l) return;
+    const cur = lectureSketchy(l).main.map(x => x.s.id);
+    if (act === 'sk-del') l.sketchy = cur.filter(x => x !== skId);
+    else if (act === 'sk-add') l.sketchy = [...new Set([...cur, skId])];
+    else if (act === 'sk-none') l.sketchy = [];
+    else if (act === 'sk-auto') delete l.sketchy;
+    saveDb(db);
+    skOpen.add(id);
+    renderUpcoming();
 }
 function skItemHtml(x) {
     const s = x.s, plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
@@ -5192,10 +5215,12 @@ function lecVideosHtml(l, max = 4, db = loadDb()) {
     const sk = lectureSketchy(l);
     if (sk.main.length || sk.passing.length) {
         const open = skOpen.has(l.id), main = open ? sk.main : sk.main.slice(0, max), hidden = sk.main.length - main.length + sk.passing.length;
-        const lead = sk.main.length ? main.map(skItemHtml).join(', ')
+        const ctl = (x, act, sym, tip) => open ? ` <button class="link-btn" data-act="${act}" data-id="${escHtml(l.id)}" data-sk="${x.s.id}" title="${tip}">${sym}</button>` : '';
+        const lead = sk.main.length ? main.map(x => skItemHtml(x) + ctl(x, 'sk-del', '✕', 'Not for this lecture')).join(', ')
             : `<span class="muted">${sk.named ? 'no lesson picked for this lecture' : 'no lesson stands out'}</span>`;
-        const more = open ? (sk.passing.length ? ` <span class="muted">· mentioned in passing:</span> ${sk.passing.map(skItemHtml).join(', ')}` : '') + ` <button class="link-btn" data-act="sk-more" data-id="${escHtml(l.id)}">show fewer</button>`
-            : hidden ? ` · <button class="link-btn" data-act="sk-more" data-id="${escHtml(l.id)}" title="Lessons its cards, slides or file mention only in passing">${sk.main.length > max ? `+${sk.main.length - max} more` : ''}${sk.main.length > max && sk.passing.length ? ', ' : ''}${sk.passing.length ? `${sk.passing.length} mentioned in passing` : ''}</button>` : '';
+        const more = open ? (sk.passing.length ? ` <span class="muted">· mentioned in passing:</span> ${sk.passing.map(x => skItemHtml(x) + ctl(x, 'sk-add', '+', 'Add to this lecture')).join(', ')}` : '')
+                + ` · ${sk.main.length ? `<button class="link-btn" data-act="sk-none" data-id="${escHtml(l.id)}" title="No Sketchy lesson goes with this lecture">none</button> · ` : ''}${sk.named ? `<button class="link-btn" data-act="sk-auto" data-id="${escHtml(l.id)}" title="Forget the hand-picked list and match automatically again">automatic</button> · ` : ''}<button class="link-btn" data-act="sk-more" data-id="${escHtml(l.id)}">done</button>`
+            : hidden ? ` · <button class="link-btn" data-act="sk-more" data-id="${escHtml(l.id)}" title="Show every lesson that came up, and fix the list by hand">${sk.main.length > max ? `+${sk.main.length - max} more` : ''}${sk.main.length > max && sk.passing.length ? ', ' : ''}${sk.passing.length ? `${sk.passing.length} mentioned in passing` : ''}</button>` : '';
         parts.push(`Sketchy: ${lead}${more}`);
     }
     VIDEO_RESOURCES.filter(r => r.id !== 'bnb' && r.id !== 'bootcamp' && (vm[r.id] || []).length).forEach(r =>
@@ -7131,6 +7156,9 @@ document.addEventListener('click', e => {
             break;
         case 'vid-link':
             setVideoLink(el.dataset.res, el.dataset.label);
+            break;
+        case 'sk-del': case 'sk-add': case 'sk-none': case 'sk-auto':
+            editLectureSketchy(el.dataset.id, el.dataset.act, el.dataset.sk != null ? +el.dataset.sk : null);
             break;
         case 'sk-more':
             if (skOpen.has(el.dataset.id)) skOpen.delete(el.dataset.id); else skOpen.add(el.dataset.id);
