@@ -604,8 +604,8 @@
                 <details class="help">
                     <summary>How it works</summary>
                     <ol>
-                        <li>On a lecture's row in Lectures, click <b>Quiz</b> (or pick the lecture under <b>Lecture quizzes</b> on this tab) and add the lecture slides, the practice quiz and the readiness quiz (PDF, PowerPoint .pptx or Word .docx). PDF works best: Gemini sees the images and tables. From PowerPoint, only the text and speaker notes are sent.</li>
-                        <li>Once all three are in, the page sends them with your prompt to Gemini and saves one quiz for each day in <b>Quiz days after the lecture</b>. The slides are the source; the two quizzes only set the style.</li>
+                        <li>On a lecture's row in Lectures, click <b>Quiz</b> (or pick the lecture under <b>Lecture quizzes</b> on this tab) and add the lecture slides and the practice quiz (PDF, PowerPoint .pptx or Word .docx). PDF works best: Gemini sees the images and tables. From PowerPoint, only the text and speaker notes are sent.</li>
+                        <li>Once both are in, the page sends them with your prompt to Gemini and saves one quiz for each day in <b>Quiz days after the lecture</b>. The slides are the source; the practice quiz only sets the style.</li>
                         <li>The lecture's <b>Quiz</b> panel shows each quiz's status as it's written, with <b>Open</b> to check or take it early.</li>
                         <li>On those days, Today shows a <b>Lecture quiz</b> row. At most <b>Most quizzes per day</b> show at once; the rest wait for the next day. A lecture's second quiz is written to test different facts than its first.</li>
                         <li>The files stay on the computer you added them on; the questions and your scores sync, so you can take the quizzes on your phone.</li>
@@ -4839,7 +4839,7 @@ const daysUntil = key => daysBetween(todayKey(), key);
 // ---------- lectures you add by hand ----------
 const LECTURE_TYPES = ['Biochem', 'Genetics', 'Pharm', 'Immuno', 'Path', 'Micro'];
 // What Today asks for on a lecture's due date
-const LEC_PARTS = [['watched', 'Watch'], ['practice', 'Practice quiz'], ['readiness', 'Readiness quiz']];
+const LEC_PARTS = [['watched', 'Watch'], ['practice', 'Practice quiz']];
 const lecDone = l => LEC_PARTS.every(([k]) => l[k]);
 const lecDoneDay = l => lecDone(l) ? LEC_PARTS.map(([k]) => l[k]).sort().pop() : null;
 const lectureList = db => Array.isArray(db.myLectures) ? db.myLectures : [];
@@ -5260,7 +5260,7 @@ function lecRow(l, cls, connected) {
             ${u ? `<a class="btn-small" href="${escHtml(u)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none; border-radius:4px;">Watch</a>` : ''}
             ${canUnsusp ? `<button class="btn-small" data-act="lec-unsuspend" data-id="${escHtml(l.id)}" ${connected ? 'title="Unsuspend this lecture’s picked cards now"' : 'disabled title="Open Anki on this computer"'}>Unsuspend now</button>` : ''}
             ${hasCards ? `<button class="btn-small" data-act="lec-cards" data-id="${escHtml(l.id)}" ${connected ? '' : 'disabled title="Open Anki on this computer"'}>Cards</button>` : ''}
-            <button class="btn-small" data-act="quiz-files" data-id="${escHtml(l.id)}" title="Add the slides and quizzes for Gemini practice questions">Quiz</button>
+            <button class="btn-small" data-act="quiz-files" data-id="${escHtml(l.id)}" title="Add the slides and practice quiz for Gemini practice questions">Quiz</button>
             <button class="btn-small" data-act="lec-remove" data-id="${escHtml(l.id)}" title="Remove this lecture">✕</button>
         </div>
     </div>${quizPanelId === l.id ? quizPanel(l) : ''}`;
@@ -5275,6 +5275,10 @@ function renderUpcoming() {
         saveDb(db);
     }
     if (pruneQuizzes(db)) saveDb(db);
+    // lectures that were only waiting for a readiness quiz (no longer used) have everything now: write their quizzes
+    let nowReady = false;
+    lectureList(db).forEach(l => { const q = l.quiz; if (q && q.files && !q.auto && !q.autoChecked && QUIZ_SLOTS.every(([k]) => q.files[k])) { q.auto = true; nowReady = true; } if (q && q.files) q.autoChecked = true; });
+    if (nowReady) { saveDb(db); setTimeout(ensureQuizzes, 0); }
     $('autoUnsuspendInput').checked = db.autoUnsuspend === true;
     const list = lectureList(db);
     const connected = !!ankiTags;
@@ -5284,7 +5288,7 @@ function renderUpcoming() {
     $('upProgress').classList.toggle('hidden', !list.length);
     $('upProgress').innerHTML = list.length ? `<div style="width:${Math.round((done.length / list.length) * 100)}%"></div>` : '';
     if (!list.length) {
-        box.innerHTML = '<p class="muted" style="margin:10px 0 0;">Import the lectures file Claude makes from your slides (or add a lecture by hand). On the due date, its picked cards are unsuspended and Today lists the practice quiz and readiness quiz. Anything you don’t finish stays on Today until you tick it off.</p>';
+        box.innerHTML = '<p class="muted" style="margin:10px 0 0;">Import the lectures file Claude makes from your slides (or add a lecture by hand). On the due date, its picked cards are unsuspended and Today lists the practice quiz. Anything you don’t finish stays on Today until you tick it off.</p>';
         renderToday();
         return;
     }
@@ -5549,11 +5553,11 @@ function bnbVideos() {
 
 const DEFAULT_QUIZ_PROMPT = "You are an expert medical education assessment specialist designing high-yield practice questions for a pre-clinical medical school curriculum.\n\nGenerate a 10-question multiple-choice practice quiz based EXCLUSIVELY on the knowledge contained within the attached Lecture Materials.\n\n---\n\n### CRITICAL SCOPE & SOURCE CONSTRAINTS:\n\n1. **Strict Source Grounding (Zero Hallucination / No Outside Syllabi):**\n   - Every question vignette, correct answer, and distractor must be solvable SOLELY using facts, anatomical relationships, pathophysiology, mechanisms, and clinical notes present in the attached LECTURE MATERIALS.\n   - Do NOT introduce outside diseases, drug classes, or diagnostic pathways that are absent from the provided slides.\n\n2. **Structural Calibration vs. Content Isolation:**\n   - The attached Reference Practice Quizzes are provided SOLELY to calibrate:\n     * Question style, vignette pacing, and tone (e.g., acute vs. insidious presentation, physical exam layout, phrasing of lead-in stems).\n     * Question depth (e.g., Step 1 / Step 2 reasoning instead of simple 1st-order recall).\n   - DO NOT copy, rephrase, or lightly adapt the clinical scenarios, patient presentations, or exact facts tested in the Reference Practice Quizzes. Every single question must test fresh material synthesized directly from the Lecture Materials.\n\n---\n\n### TOPIC COVERAGE & ANTI-REPETITION DIRECTIVE:\n\nTo avoid repetitive questions and ensure the entire deck is evaluated:\n\n1. **Dynamic Section Partitioning:** Scan the attached lecture materials from start to finish. Divide the entire document into 5 distinct, sequential sections or overarching themes (e.g., Section 1: Intro/Foundational Principles; Section 2: Anatomical/Histological/Physiological Mechanisms; Section 3: Clinical Presentation/Pathology; Section 4: Diagnostics/Localization/Workup; Section 5: Nuances, Exceptions, and Secondary Complications).\n2. **Quota Enforcement:** Write exactly 2 questions per section.\n3. **No Redundant Targets:** No two questions may evaluate the same primary anatomical structure, identical mechanism of action, or same diagnostic endpoint.\n\n---\n\n### QUESTION DESIGN RULES:\n\n1. **Clinical Vignette Lead-In:** Present a realistic, concise clinical vignette (2–4 sentences including patient demographics, pertinent positives/negatives, labs, exam, or procedural findings).\n2. **Mandatory Second-Order Reasoning:**\n   - *Step 1:* Identify the underlying lesion, abnormal physiology, biochemical step, or culprit structure from the vignette.\n   - *Step 2:* Apply that identification to answer a secondary question (e.g., \"What is the embryonic precursor?\", \"Which downstream compensatory mechanism will be observed?\", \"Which physical exam maneuver confirms this finding?\", or \"Which adjacent structure is at greatest risk?\").\n3. **Plausible Distractors (A through E):**\n   - 5 options per question.\n   - Distractors must represent closely related physiological counter-mechanisms, adjacent structures, or the incomplete answer to Step 1 alone. No throwaway, absurd, or grammatically obvious choices.\n\n---\n\n### OUTPUT FORMAT:\n\nFor each question, output:\n\n**Question [Number]**\n**Vignette and Lead-in Question**\n**Options (A–E)**\n**Correct Answer:** [Letter and explicit text]\n**Mechanistic Pathway:** Step 1 (finding identification) -> Step 2 (deductive conclusion), derived directly from slide content.\n**Distractor Rationale:** A concise 1-sentence breakdown of why each distractor is incorrect.\n**Slide Source Topic:** The slide number, title, or objective where this fact is taught.";
 // ============================================================
-// LECTURE QUIZZES (Gemini) — practice questions written from a lecture's slides, with the two quizzes as style references.
+// LECTURE QUIZZES (Gemini) — practice questions written from a lecture's slides, with its practice quiz as the style reference.
 // Files stay on the device they were uploaded on (IndexedDB); the generated questions sync like everything else.
 // ============================================================
 const GEM_KEY = 'gemini_key';
-const QUIZ_SLOTS = [['slides', 'Lecture slides'], ['practice', 'Practice quiz'], ['readiness', 'Readiness quiz']];
+const QUIZ_SLOTS = [['slides', 'Lecture slides'], ['practice', 'Practice quiz']];
 const QUIZ_DEFAULTS = { model: 'gemini-3.8-flash', days: [1, 7], max: 2, prompt: DEFAULT_QUIZ_PROMPT };
 const QUIZ_KEEP_DAYS = 60;              // finished quizzes keep their questions this long, then only the score
 const INLINE_BUDGET = 14 * 1024 * 1024; // PDF bytes sent as-is per request (Gemini's ~20 MB request limit, after base64)
@@ -5824,9 +5828,9 @@ async function buildQuizRound(l, k) {
     const budget = { left: INLINE_BUDGET };
     const parts = [{ text: quizSettings().prompt }, { text: `\n\n=== LECTURE MATERIALS: ${l.name} ===` }];
     parts.push(...await fileParts(files.slides, budget));
-    for (const slot of ['practice', 'readiness']) {
+    for (const slot of ['practice']) {
         if (!files[slot]) continue;
-        parts.push({ text: `\n\n=== REFERENCE PRACTICE QUIZ (${slot === 'practice' ? 'practice quiz' : 'readiness quiz'}): style and depth calibration only; do not reuse its scenarios or facts ===` });
+        parts.push({ text: `\n\n=== REFERENCE PRACTICE QUIZ: style and depth calibration only; do not reuse its scenarios or facts ===` });
         parts.push(...await fileParts(files[slot], budget));
     }
     const used = allRounds(l.quiz).filter(([i, r]) => String(i) !== String(k) && Array.isArray(r.q)).flatMap(([, r]) => r.q.map(q => q.v));
@@ -5906,7 +5910,7 @@ async function saveQuizFile(id, slot, file) {
     const l = setQuiz(id, quiz => {
         quiz.files = quiz.files || {};
         quiz.files[slot] = { name: file.name, size: file.size };
-        if (QUIZ_SLOTS.every(([s]) => quiz.files[s])) quiz.auto = true;   // all three in: write the quizzes
+        if (QUIZ_SLOTS.every(([s]) => quiz.files[s])) quiz.auto = true;   // slides and practice quiz in: write the quizzes
     });
     renderUpcoming();
     if (l && l.quiz.auto) ensureQuizzes();
@@ -5924,7 +5928,7 @@ function quizPanel(l, withRounds = true) {
     const list = withRounds ? quizRoundsHtml(l) : '';
     const msg = quizMsgs.get(l.id);
     return `<div class="qf-panel">${rows}${list}${msg ? `<div class="qf-msg${msg.err ? ' status-err' : ''}">${msg.html}</div>` : ''}
-        <div class="qf-foot">${!gemKey() ? 'Add your Gemini API key in <b>Gemini settings</b> on the Quizzes tab to write quizzes.' : quizPaused(l) ? 'Scheduled quizzes are off for this lecture.' : ready ? (l.quiz.auto ? 'Quizzes are written automatically.' : 'Add both quizzes and the questions are written automatically, or write them now from the slides alone.') : 'Add the lecture slides (PDF or .pptx; PDF keeps images).'}
+        <div class="qf-foot">${!gemKey() ? 'Add your Gemini API key in <b>Gemini settings</b> on the Quizzes tab to write quizzes.' : quizPaused(l) ? 'Scheduled quizzes are off for this lecture.' : ready ? (l.quiz.auto ? 'Quizzes are written automatically.' : 'Add the practice quiz and the questions are written automatically, or write them now from the slides alone.') : 'Add the lecture slides (PDF or .pptx; PDF keeps images).'}
             ${ready && gemKey() && !quizPaused(l) ? `<button class="btn-small" data-act="quiz-gen" data-id="${escHtml(l.id)}">${(l.quiz.rounds || []).some(r => r && r.q) ? 'Rewrite unfinished quizzes' : 'Write quizzes now'}</button>` : ''}</div></div>`;
 }
 // Each of a lecture's quizzes: when it shows on Today, its status, and Open / Review
@@ -6250,14 +6254,14 @@ function renderQuizTab({ rows, due, done, qq, lectures, today }) {
             ${quizRoundsHtml(l)}
             ${quizPanelId === l.id ? quizPanel(l, false) : ''}
         </div>`;
-    }).join('') : '<p class="muted" style="margin:4px 0;">No lecture quizzes yet. Pick a lecture above (or click <b>Quiz</b> on its row in Lectures) and add its slides and quizzes.</p>');
+    }).join('') : '<p class="muted" style="margin:4px 0;">No lecture quizzes yet. Pick a lecture above (or click <b>Quiz</b> on its row in Lectures) and add its slides and practice quiz.</p>');
 }
 document.addEventListener('change', e => {
     if (e.target.id === 'quizAddSelect' && e.target.value) { quizPanelId = e.target.value; renderUpcoming(); }
 });
 
 // ============================================================
-// TODAY — reviews, each lecture (video + practice quiz + readiness quiz), AMBOSS follow-ups, AMBOSS on a weak area
+// TODAY — reviews, each lecture (video + practice quiz), AMBOSS follow-ups, AMBOSS on a weak area
 // ============================================================
 const WEAK_QUESTIONS = 10;       // questions in the weak-area AMBOSS session
 const NEW_QUESTIONS = 10;        // most questions in the AMBOSS follow-up on recent lectures
@@ -6596,7 +6600,7 @@ function renderToday() {
         }));
     }
 
-    // 2. Lectures due today (and unfinished overdue ones): the video, a practice quiz and a readiness quiz
+    // 2. Lectures due today (and unfinished overdue ones): the video and a practice quiz
     const lecs = lectures.filter(l => l.date <= today && (!lecDone(l) || LEC_PARTS.some(([k]) => l[k] === today)))
         .sort((a, b) => ((b.date === today) - (a.date === today)) || a.date.localeCompare(b.date) || a.name.localeCompare(b.name, undefined, { numeric: true }));
     const LEC_MAX = 8;
