@@ -428,7 +428,7 @@
                 <div class="lec-opts">
                     <label class="lec-auto"><input type="checkbox" id="autoUnsuspendInput"> Unsuspend picked cards automatically on the due date (off: you click Unsuspend on Today)</label>
                     <span>
-                        <button class="link-btn" id="bnbExportBtn" title="Save every B&amp;B card in your collection (text with its cloze blanks, and note ID) to one file for Claude. Send it once; then Claude can pick cards straight from your slides.">Export all B&amp;B cards</button>
+                        <button class="link-btn" id="bnbExportBtn" title="Save every B&amp;B card and every AnKing Sketchy Micro, Pharm and Immunology card in your collection (text with its cloze blanks, its video or lesson, and note ID) to one file for Claude. Send it once; then Claude can pick cards straight from your slides.">Export B&amp;B + Sketchy cards</button>
                         <span class="muted">·</span>
                         <button class="link-btn" id="lecImportBtn">Import lectures (.json)</button>
                     </span>
@@ -510,7 +510,7 @@
                         <li>Still blocked? In Anki open <b>Tools → Add-ons → AnkiConnect → Config</b> and add your site's address (e.g. <code>https://username.github.io</code>) to <code>webCorsOriginList</code>, then restart Anki.</li>
                         <li>For one-click AMBOSS practice, install the <a href="https://amboss.com/us/anki/qbank" target="_blank" rel="noopener noreferrer">AMBOSS Anki add-on</a>. The notebook's <b>Start Qbank session</b> button opens your weak cards in Anki's Browse window, where the add-on turns them into a matching Qbank session.</li>
                         <li>For B&amp;B, Bootcamp and ScholarRx, the page reads which videos a group of cards is tagged with (a lecture's picked cards, or an area's weak cards) and lists them with how many cards each covers. B&amp;B names link straight to the video page (its <b>Take Video Quiz</b> button is right there), using the B&amp;B catalog built into this page. A lecture's B&amp;B list also includes videos its uploaded slides and quizzes cover, and a missed lecture-quiz question suggests the video to review. <b>Custom quiz</b> opens B&amp;B's quiz builder and names the sub-categories to pick. Bootcamp lessons link straight to the lesson, using the Bootcamp catalog built into this page (matched from your cards' #Bootcamp tags and from your slides). For Bootcamp questions, <b>Create Test</b> opens that subject's Videos page and names the chapters: click <b>Create Test</b> on that chapter and it opens with the chapter ticked (Bootcamp doesn't let a link pre-fill the test). Anything that doesn't match can get an address with <b>✎</b>; otherwise <b>find</b> searches for it.</li>
-                        <li>Sketchy lessons (Micro, Pharm › Antimicrobials and Immuno › Innate Immune System; the Sketchy catalog is built into this page) are matched to each lecture by the bugs, drugs and terms its picked B&amp;B cards, its new cards and note, and any slides or quizzes you add under <b>Quiz</b> mention. Each name links straight to the lesson; hover it to see why it matched. A lecture file can also name lessons itself with <code>"sketchy": ["Staphylococcus aureus", …]</code>; those go first. A missed lecture-quiz question suggests the Sketchy lesson it's about.</li>
+                        <li>Sketchy lessons (Micro, Pharm › Antimicrobials and Immuno › Innate Immune System; the Sketchy catalog is built into this page) are matched to each lecture by AnKing's own Sketchy tags (#SketchyMicro, #SketchyPharm, #SketchyImmunology) on its picked cards, and by the bugs, drugs and terms its picked cards, its new cards and note, and any slides or quizzes you add under <b>Quiz</b> mention. Each name links straight to the lesson; hover it to see why it matched. A lecture file can also name lessons itself with <code>"sketchy": ["Staphylococcus aureus", …]</code>; those go first. A missed lecture-quiz question suggests the Sketchy lesson it's about.</li>
                         <li>With AnkiHub Premium and a B&amp;B subscription, AnkiHub's B&amp;B viewer in Anki also shows the matching video for whichever card you're on, so <b>Open cards</b> takes you to the cards and from there to the video.</li>
                         <li>After each analysis, results sync to GitHub, so your phone shows the latest snapshot even without Anki.</li>
                     </ol>
@@ -3944,6 +3944,27 @@ function sketchyInText(text, max = 40) {
     });
     return out.sort((a, b) => b[1] - a[1]).slice(0, max);
 }
+// AnKing's own Sketchy tags (#AK_Step1_v12::#SketchyMicro::…, #SketchyPharm, #SketchyImmunology): the cards made from each Sketchy lesson
+const SK_TAG_RE = /^#?sketchy[\s_-]*(micro|microbiology|pharm|pharmacology|immuno|immunology)$/i;
+const skTagRoots = () => [...new Map((ankiTags || []).map(t => { const segs = t.split('::'), i = segs.findIndex(x => SK_TAG_RE.test(x)); return i < 0 ? null : segs.slice(0, i + 1).join('::'); })
+    .filter(Boolean).map(r => [r.toLowerCase(), r])).values()];
+// A note's Sketchy lessons as readable labels ("SketchyMicro › Bacteria › Gram Positive Cocci › Staphylococcus aureus"), deepest tag of each, retired lessons left out
+function skTagLabels(tags) {
+    const mine = tags.map(t => isExtraTag(t) ? t.split('::').slice(0, -1).join('::') : t).filter(t => t.split('::').some(x => SK_TAG_RE.test(x)) && !/retired/i.test(t));
+    const deepest = mine.filter(t => !mine.some(o => o !== t && o.toLowerCase().startsWith(t.toLowerCase() + '::')));
+    return [...new Set(deepest.map(t => { const segs = t.split('::'), i = segs.findIndex(x => SK_TAG_RE.test(x)); return segs.length > i + 1 ? labelFrom(segs.slice(i)) : ''; }).filter(Boolean))];
+}
+// The catalog lesson for one of those labels: exact title first, then the bug or drug it names, then the closest title
+const skTagCache = new Map();
+function skFromTagLabel(label) {
+    if (skTagCache.has(label)) return skTagCache.get(label);
+    const segs = String(label).split(' › ').slice(1), leaf = segs[segs.length - 1] || '';
+    const exact = SK_CATALOG.find(x => normTitle(x.title) === normTitle(leaf) || skSlug(x.title) === skSlug(leaf));
+    const named = !exact && segs.length ? sketchyInText(leaf)[0] || sketchyInText(segs.join(' '))[0] : null;
+    const out = exact || (named ? skById(named[0]) : sketchyByName(leaf));
+    skTagCache.set(label, out || null);
+    return out || null;
+}
 // A Sketchy lesson named in a lecture file ("sketchy": [...]): its exact title, its address, or the closest title
 function sketchyByName(name) {
     if (Number.isInteger(name) && SK_CATALOG[name]) return SK_CATALOG[name];
@@ -5072,8 +5093,10 @@ async function loadLectureVideos() {
                     const labels = videoLabels(info.tags || []);
                     countVideos(vids, labels);
                     cardLinks(info, labels, links);
-                    // Sketchy lessons this card names (bugs, drugs): counted once per card
-                    sketchyInText(Object.values(info.fields || {}).map(f => (f && f.value) || '').join(' ')).forEach(([id]) => sk.set(id, (sk.get(id) || 0) + 1));
+                    // Sketchy lessons this card is tagged with (AnKing's #SketchyMicro etc.) or names (bugs, drugs): counted once per card
+                    const skIds = new Set(sketchyInText(Object.values(info.fields || {}).map(f => (f && f.value) || '').join(' ')).map(x => x[0]));
+                    skTagLabels(info.tags || []).forEach(lb => { const s = skFromTagLabel(lb); if (s) skIds.add(s.id); });
+                    skIds.forEach(id => sk.set(id, (sk.get(id) || 0) + 1));
                 });
             }
             out[l.id] = { sig: picksSig(l), skv: SK_VERSION, sketchy: [...sk].sort((a, b) => b[1] - a[1]).slice(0, 30), ...videoTops(vids, 8) };
@@ -5103,7 +5126,7 @@ function lectureBc(l) {
 }
 // The Sketchy lessons for a lecture: ones its lecture file names ("sketchy": [...]), then ones its picked B&B cards,
 // its slides and quizzes, and its own file (name, note and new cards) mention, most mentioned first
-const SK_VERSION = 1;   // bump to re-read every lecture's picked cards for Sketchy names
+const SK_VERSION = 2;   // bump to re-read every lecture's picked cards for Sketchy names
 const skFileCache = new Map();
 function skFileMatches(l) {
     const text = [l.name, l.note || '', ...(Array.isArray(l.add) ? l.add.map(c => `${c.cloze || c.front || ''} ${c.extra || c.back || ''}`) : [])].join('\n');
@@ -5387,21 +5410,21 @@ let exporting = false;
 async function exportAllBnb() {
     if (exporting) return;
     if (!ankiTags) { upMsg('Open this page on the computer with Anki running to export your cards.'); return; }
-    const vids = bnbVideos();
-    if (!vids.length) { upMsg('No B&amp;B tags found in your AnKing deck.'); return; }
-    const roots = [...new Set(vids.map(v => v.resRoot))];
+    const vids = bnbVideos(), skRoots = skTagRoots();
+    if (!vids.length && !skRoots.length) { upMsg('No B&amp;B or Sketchy tags found in your AnKing deck.'); return; }
+    const roots = [...new Set([...vids.map(v => v.resRoot), ...skRoots])];
     const bnbLabel = t => { const segs = t.split('::'), r = resourceSeg(segs); return r && r.res.id === 'bnb' && segs.length > r.i + 1 ? labelFrom(segs.slice(r.i + 1)) : null; };
     exporting = true;
     $('bnbExportBtn').disabled = true;
     const t0 = Date.now();
     try {
-        upMsg('Finding your B&amp;B cards in Anki…');
+        upMsg('Finding your B&amp;B and Sketchy cards in Anki…');
         const ids = new Set();
         for (const r of roots) (await anki('findNotes', { query: tagQuery(r) })).forEach(id => ids.add(id));
         const suspended = new Set(await anki('findCards', { query: `(${roots.map(tagQuery).join(' OR ')}) is:suspended` }));
         const all = [...ids], out = [];
         for (let b = 0; b < all.length; b += 250) {
-            upMsg(`Reading your B&amp;B cards from Anki… ${Math.round((b / all.length) * 100)}% of ${all.length.toLocaleString()} notes`);
+            upMsg(`Reading your B&amp;B and Sketchy cards from Anki… ${Math.round((b / all.length) * 100)}% of ${all.length.toLocaleString()} notes`);
             const infos = await anki('notesInfo', { notes: all.slice(b, b + 250) });
             infos.forEach(info => {
                 if (!info || !info.fields) return;
@@ -5413,24 +5436,29 @@ async function exportAllBnb() {
                 const deepest = mine.filter(t => !mine.some(o => o !== t && o.toLowerCase().startsWith(t.toLowerCase() + '::')));
                 const videos = [...new Set(deepest.map(bnbLabel))];
                 const cards = info.cards || [];
+                if (!videos.length && !skTagLabels(tags).length) return;   // only under a retired Sketchy lesson
                 out.push({
                     id: info.noteId,
                     text: main ? clozeCardText(main[1].value) : '',
                     extra: extra ? shortText(extra[1].value, 250) : '',
                     video: videos.join(' | '),
+                    sketchy: skTagLabels(tags).join(' | '),
                     suspended: cards.length ? cards.every(c => suspended.has(c)) : null,
                     leech: tags.some(t => t.toLowerCase() === 'leech')
                 });
             });
         }
-        out.sort((a, c) => a.video.localeCompare(c.video) || a.id - c.id);
-        const data = { format: 'study-tracker-bnb-v2', clozes: 'text keeps the cloze blanks as {{cN::answer}} or {{cN::answer::hint}}', exported: new Date().toISOString(), videos: vids.length, notes: out };
+        out.sort((a, c) => (a.video || '~').localeCompare(c.video || '~') || a.sketchy.localeCompare(c.sketchy) || a.id - c.id);
+        const nSk = out.filter(n => n.sketchy).length;
+        const data = { format: 'study-tracker-bnb-v3', clozes: 'text keeps the cloze blanks as {{cN::answer}} or {{cN::answer::hint}}',
+            sources: 'video = the B&B video(s) a note is tagged with; sketchy = its AnKing Sketchy Micro/Pharm/Immunology lesson tag(s); a note can have either or both',
+            exported: new Date().toISOString(), videos: vids.length, sketchyNotes: nSk, notes: out };
         const url = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
         const a = document.createElement('a');
         a.href = url; a.download = `bnb_cards_${todayKey()}.json`;
         document.body.appendChild(a); a.click(); a.remove();
         setTimeout(() => URL.revokeObjectURL(url), 5000);
-        upMsg(`Exported ${out.length.toLocaleString()} B&amp;B notes from ${vids.length.toLocaleString()} videos (${Math.round((Date.now() - t0) / 1000)}s). Send <b>bnb_cards_${todayKey()}.json</b> to Claude once; after that, sending your slides is enough. Export again after big AnkiHub updates.`);
+        upMsg(`Exported ${out.length.toLocaleString()} notes: B&amp;B from ${vids.length.toLocaleString()} videos, and ${nSk.toLocaleString()} tagged with a Sketchy Micro, Pharm or Immunology lesson (${Math.round((Date.now() - t0) / 1000)}s). Send <b>bnb_cards_${todayKey()}.json</b> to Claude once; after that, sending your slides is enough. Export again after big AnkiHub updates.`);
     } catch (err) {
         console.error(err);
         upMsg(escHtml(ankiErrorText(err)));
