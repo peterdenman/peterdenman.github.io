@@ -331,7 +331,7 @@
     <header>
         <div>
             <h1 style="margin:0; font-size: 1.8em;">Study Tracker</h1>
-            <div style="font-size: 0.75em; color: #a0aec0; margin-top: 2px;">Version: Nov 29 · Bootcamp chapter tests</div>
+            <div style="font-size: 0.75em; color: #a0aec0; margin-top: 2px;">Version: Nov 30 · Sketchy lessons</div>
             <div id="syncStatus" style="font-size: 0.85em; font-weight: bold; color: #e53e3e; margin-top: 4px;">Sync: Offline</div>
             <div id="ankiStatus" style="font-size: 0.85em; font-weight: bold; color: #a0aec0; margin-top: 2px;">Anki: not connected</div>
         </div>
@@ -419,6 +419,7 @@
                                 <option>Pharm</option>
                                 <option>Immuno</option>
                                 <option>Path</option>
+                                <option>Micro</option>
                             </select>
                         </label>
                     </div>
@@ -509,6 +510,7 @@
                         <li>Still blocked? In Anki open <b>Tools → Add-ons → AnkiConnect → Config</b> and add your site's address (e.g. <code>https://username.github.io</code>) to <code>webCorsOriginList</code>, then restart Anki.</li>
                         <li>For one-click AMBOSS practice, install the <a href="https://amboss.com/us/anki/qbank" target="_blank" rel="noopener noreferrer">AMBOSS Anki add-on</a>. The notebook's <b>Start Qbank session</b> button opens your weak cards in Anki's Browse window, where the add-on turns them into a matching Qbank session.</li>
                         <li>For B&amp;B, Bootcamp and ScholarRx, the page reads which videos a group of cards is tagged with (a lecture's picked cards, or an area's weak cards) and lists them with how many cards each covers. B&amp;B names link straight to the video page (its <b>Take Video Quiz</b> button is right there), using the B&amp;B catalog built into this page. A lecture's B&amp;B list also includes videos its uploaded slides and quizzes cover, and a missed lecture-quiz question suggests the video to review. <b>Custom quiz</b> opens B&amp;B's quiz builder and names the sub-categories to pick. Bootcamp lessons link straight to the lesson, using the Bootcamp catalog built into this page (matched from your cards' #Bootcamp tags and from your slides). For Bootcamp questions, <b>Create Test</b> opens that subject's Videos page and names the chapters: click <b>Create Test</b> on that chapter and it opens with the chapter ticked (Bootcamp doesn't let a link pre-fill the test). Anything that doesn't match can get an address with <b>✎</b>; otherwise <b>find</b> searches for it.</li>
+                        <li>Sketchy lessons (Micro, Pharm › Antimicrobials and Immuno › Innate Immune System; the Sketchy catalog is built into this page) are matched to each lecture by the bugs, drugs and terms its picked B&amp;B cards, its new cards and note, and any slides or quizzes you add under <b>Quiz</b> mention. Each name links straight to the lesson; hover it to see why it matched. A lecture file can also name lessons itself with <code>"sketchy": ["Staphylococcus aureus", …]</code>; those go first. A missed lecture-quiz question suggests the Sketchy lesson it's about.</li>
                         <li>With AnkiHub Premium and a B&amp;B subscription, AnkiHub's B&amp;B viewer in Anki also shows the matching video for whichever card you're on, so <b>Open cards</b> takes you to the cards and from there to the video.</li>
                         <li>After each analysis, results sync to GitHub, so your phone shows the latest snapshot even without Anki.</li>
                     </ol>
@@ -3723,6 +3725,238 @@ function bcMatch(label) {
 const bcLinkOf = v => !v ? '' : v.subjectOnly ? bcSubjectUrl(v.s) : v.unitOnly ? bcUnitUrl(v.u) : bcUrl(v);
 const bcById = id => BC_CATALOG[id];
 
+// ---------- the Sketchy lesson catalog (read from your Sketchy account, Nov 30 2026: 152 lessons) ----------
+// Micro (Bacteria, Viruses, Fungi, Parasites), Pharm › Antimicrobials and Immuno › The Innate Immune System.
+// "@unit|chapter" starts a chapter; each lesson line: minutes | title | names that point to it (a "=" name must match in that case, e.g. =GAS)
+const SK_UNITS = [['Microbiology', 'Bacteria'], ['Microbiology', 'Viruses'], ['Microbiology', 'Fungi'], ['Microbiology', 'Parasites'], ['Pharmacology', 'Antimicrobials'], ['Immunology', 'The Innate Immune System']];
+const SK_DATA = `@0|Gram-Positive Cocci
+11|Staphylococcus aureus|aureus|=MRSA|=MSSA|=TSST-1|=TSST|toxic shock syndrome|protein A|coagulase|coagulase-positive|scalded skin|=SSSS|Panton-Valentine|=PVL
+6|Staphylococcus epidermidis & saprophyticus|epidermidis|saprophyticus|coagulase-negative|=CoNS|lugdunensis
+15|Streptococcus pyogenes (Group A Strep)|pyogenes|group A strep|group A streptococci|group A streptococcus|group A streptococcal|=GAS|=GABHS|streptolysin|streptolysins|=ASO|M protein|M proteins|scarlet fever|rheumatic fever|necrotizing fasciitis|erysipelas|post-streptococcal|poststreptococcal
+5|Streptococcus agalactiae (Group B Strep)|agalactiae|group B strep|group B streptococci|group B streptococcus|=GBS|CAMP test
+9|Streptococcus pneumoniae & viridans|s\\.? ?pneumoniae|streptococcus pneumoniae|strep pneumoniae|pneumococcus|pneumococci|pneumococcal|viridans|s\\.? ?mutans|streptococcus mutans|s\\.? ?sanguinis|s\\.? ?mitis|optochin|quellung
+4|Enterococcus faecium & faecalis|enterococcus|enterococci|enterococcal|faecalis|faecium|=VRE
+7|Streptococcus gallolyticus (Group D Strep)|gallolyticus|s\\.? ?bovis|streptococcus bovis|group D strep|group D streptococci
+@0|Gram-Positive Bacilli
+10|Bacillus anthracis & cereus|anthracis|anthrax|cereus|=Bacillus
+7|Clostridium tetani|tetani|tetanus|tetanospasmin|trismus|lockjaw
+8|Clostridium botulinum|botulinum|botulism
+6|Clostridium perfringens|perfringens|gas gangrene|myonecrosis|lecithinase
+11|Clostridioides difficile|difficile|=C\\.? ?diff|pseudomembranous colitis|=CDI
+7|Corynebacterium diphtheriae|diphtheriae|diphtheria|corynebacterium|corynebacteria|Elek test
+4|Listeria monocytogenes|listeria|listeriosis|monocytogenes
+@0|Gram-Positive Branching Filamentous Rods
+3|Actinomyces israelii|actinomyces|actinomycosis|israelii|sulfur granules
+7|Nocardia asteroides|nocardia|nocardiosis|asteroides
+@0|Gram-Negative Cocci
+6|Neisseria Overview|neisseria
+14|Neisseria meningitidis|meningitidis|meningococcus|meningococci|meningococcal|Waterhouse-Friderichsen
+10|Neisseria gonorrhoeae|gonorrhoeae|gonorrhea|gonorrhoea|gonococcus|gonococci|gonococcal
+7|Moraxella catarrhalis|moraxella|catarrhalis
+@0|Gram-Negative Bacilli: Enteric Tract
+8|Klebsiella pneumoniae, Enterobacter spp., Serratia marcescens|klebsiella|k\\.? ?pneumoniae|enterobacter|serratia|marcescens
+9|Salmonella: Intro to Salmonella & NTS|salmonella|salmonellae|salmonellosis|non-typhoidal|nontyphoidal
+8|Salmonella: Typhoidal Salmonella|typhi|typhoid|paratyphi|enteric fever|rose spots
+6|Shigella spp.|shigella|shigellae|shigellosis|dysentery
+9|Escherichia coli (ETEC & EHEC)|e\\.? ?coli|escherichia|=EHEC|=ETEC|=EPEC|=EIEC|=EAEC|=UPEC|=STEC|O157|shiga-like|hemolytic uremic syndrome|=HUS
+8|Yersinia enterocolitica & pestis|yersinia|enterocolitica|pestis|plague
+6|Campylobacter jejuni|campylobacter|jejuni|Guillain-Barr\\w*
+5|Vibrio spp.|vibrio|vibrios|cholerae|cholera|vulnificus|parahaemolyticus
+5|Helicobacter pylori|pylori|helicobacter
+3|Proteus mirabilis|proteus|mirabilis|struvite
+11|Bacteroides fragilis|bacteroides|fragilis
+@0|Gram-Negative Bacilli: Respiratory Tract
+8|Bordetella pertussis|bordetella|pertussis|whooping cough
+9|Haemophilus influenzae|haemophilus|influenzae|=Hib|ducreyi|chancroid
+7|Legionella pneumophila|legionella|legionellae|pneumophila|legionnaires|pontiac fever
+10|Pseudomonas aeruginosa|pseudomonas|aeruginosa|ecthyma gangrenosum
+6|Burkholderia pseudomallei & cepacia complex|burkholderia|pseudomallei|cepacia|melioidosis
+@0|Gram-Negative Bacilli: Zoonotics
+4|Bartonella henselae|bartonella|henselae|cat scratch|cat-scratch|bacillary angiomatosis
+5|Brucella spp.|brucella|brucellosis|undulant fever
+4|Francisella tularensis|francisella|tularensis|tularemia
+4|Pasteurella multocida|pasteurella|multocida
+6|Anaplasma phagocytophilum & Ehrlichia chaffeensis|anaplasma|anaplasmosis|ehrlichia|ehrlichiosis|phagocytophilum|chaffeensis|morulae
+@0|Mycobacteria
+17|Mycobacterium tuberculosis|tuberculosis|tuberculin|tubercle|tubercles|=TB|Ghon|=PPD|=IGRA|quantiferon|cord factor|=BCG|mycolic acid|mycolic acids|acid-fast
+9|Mycobacterium leprae|leprae|leprosy|hansen'?s disease|lepromatous|tuberculoid
+7|Mycobacterium avium intracellulare, Mycobacterium scrofulaceum, Mycobacterium marinum|avium|intracellulare|scrofulaceum|marinum|scrofula|nontuberculous|non-tuberculous
+@0|Spirochetes
+8|Borrelia burgdorferi|burgdorferi|lyme|erythema migrans|=Borrelia
+6|Borrelia recurrentis|recurrentis|relapsing fever
+4|Leptospira interrogans|leptospira|leptospirosis|interrogans|weil'?s disease
+13|Treponema pallidum|treponema|treponemal|pallidum|syphilis|syphilitic|chancre|=VDRL|=RPR|=FTA-ABS
+@0|Gram-Indeterminate Bacteria
+15|Chlamydia trachomatis, Chlamydophila pneumoniae, Chlamydophila psittaci|chlamydia|chlamydiae|chlamydial|chlamydophila|trachomatis|psittaci|psittacosis|lymphogranuloma|trachoma|elementary body|elementary bodies|reticulate body|reticulate bodies
+5|Coxiella burnetii|coxiella|burnetii|Q fever
+6|Gardnerella vaginalis|gardnerella|bacterial vaginosis|clue cells
+6|Mycoplasma pneumoniae|mycoplasma|cold agglutinins|ureaplasma
+4|Rickettsia Overview|rickettsia|rickettsiae|rickettsial|typhus|spotted fever
+4|Rickettsia prowazekii|prowazekii|epidemic typhus|Brill-Zinsser
+4|Rickettsia rickettsii|rickettsii|rocky mountain spotted fever|=RMSF
+@1|RNA Viruses: Positive Sense
+11|Picornaviridae Overview|picornavirus|picornaviruses|picornaviridae|enterovirus|enteroviruses
+7|Poliovirus (Picornaviridae)|poliovirus|polio|poliomyelitis
+5|Coxsackievirus A & B (Picornaviridae)|coxsackie|coxsackievirus|coxsackieviruses|hand,? foot,? and mouth|herpangina|=HFMD
+5|Rhinovirus (Picornaviridae)|rhinovirus|rhinoviruses|common cold
+7|Hepatitis A Virus (Picornaviridae)|hepatitis A|=HAV
+5|Norovirus & Norwalk Virus (Caliciviridae)|norovirus|noroviruses|norwalk|calicivirus|caliciviridae
+9|Flaviviridae Overview|flavivirus|flaviviruses|flaviviridae|yellow fever|dengue|west nile|zika
+7|Hepatitis C Virus (Flaviviridae)|hepatitis C|=HCV
+13|Coronavirus (Coronaviridae)|coronavirus|coronaviruses|coronaviridae|=SARS-CoV-2|=SARS|=COVID-19|=COVID|=MERS
+7|Equine Encephalitis Viruses & Chikungunya Virus (Togaviridae)|togavirus|togaviridae|equine encephalitis|chikungunya|alphavirus|alphaviruses
+6|Rubella Virus (Matonaviridae)|rubella|german measles
+15|HIV Overview (Retroviridae)|=HIV|=HIV-1|=HIV-2|human immunodeficiency virus|=AIDS
+9|HIV Life Cycle (Retroviridae)|reverse transcriptase|gp120|gp41|=CCR5|=CXCR4|retrovirus|retroviruses|retroviridae
+@1|RNA Viruses: Negative Sense
+18|Influenzavirus (Orthomyxoviridae)|influenza|influenzavirus|=H1N1|=H5N1|=H3N2|hemagglutinin|neuraminidase|antigenic drift|antigenic shift|orthomyxovirus|orthomyxoviridae
+13|Measles, Mumps, Parainfluenza Viruses (Paramyxoviridae)|measles|rubeola|mumps|parainfluenza|croup|paramyxovirus|paramyxoviridae|koplik
+6|Respiratory Syncytial Virus & Human Metapneumovirus (Pneumoviridae)|respiratory syncytial|=RSV|metapneumovirus|=hMPV|pneumoviridae
+11|Rabies Virus (Rhabdoviridae)|rabies|rhabdovirus|rhabdoviridae|negri bodies
+5|Ebolavirus & Marburgvirus (Filoviridae)|ebola|ebolavirus|marburg|marburgvirus|filovirus|filoviridae
+6|Hantavirus, California Encephalitis, Rift Valley Fever Viruses (Bunyaviridae)|hantavirus|bunyavirus|bunyaviridae|california encephalitis|rift valley
+5|Lymphocytic Choriomeningitis Virus (Arenaviridae)|lymphocytic choriomeningitis|=LCMV|arenavirus|arenaviridae|lassa
+7|Rotavirus & Colorado Tick Fever Virus (Reoviridae)|rotavirus|colorado tick fever|reovirus|reoviridae
+@1|DNA Viruses
+11|Herpes Simplex Virus Types 1 & 2 (Herpesviridae)|herpes simplex|=HSV|=HSV-1|=HSV-2|herpes labialis|genital herpes
+12|Cytomegalovirus (Herpesviridae)|cytomegalovirus|=CMV|owl'?s eye
+13|Epstein-Barr Virus (Herpesviridae)|epstein-barr|=EBV|mononucleosis|heterophile|burkitt
+12|Varicella-Zoster Virus (Herpesviridae)|varicella|zoster|shingles|chickenpox|=VZV
+5|HHV-6 & Roseola (Herpesviridae)|=HHV-6|=HHV6|roseola|exanthem subitum
+7|HHV-8 & Kaposi's Sarcoma (Herpesviridae)|=HHV-8|=HHV8|kaposi|kaposi'?s
+7|JC Polyomavirus & BK Polyomavirus (Polyomaviridae)|polyomavirus|polyomaviridae|=JC virus|=BK virus|=JCV|=BKV|=PML|progressive multifocal
+14|Human Papillomavirus (Papillomaviridae)|papillomavirus|papillomaviridae|=HPV|condyloma|condylomata|wart|warts
+7|Parvovirus B19 (Parvoviridae)|parvovirus|=B19|erythema infectiosum|fifth disease|slapped cheek|hydrops fetalis
+5|Adenovirus (Adenoviridae)|adenovirus|adenoviruses|adenoviridae
+8|Smallpox Virus, Cowpox Virus, and Molluscum Contagiosum Virus (Poxviridae)|smallpox|variola|cowpox|vaccinia|molluscum|poxvirus|poxviridae|monkeypox|mpox
+19|Hepatitis B Viral Basics & Infectious Diseases (Hepadnaviridae)|hepatitis B|=HBV|=HBsAg|=HBeAg|=HBcAg|hepadnavirus|hepadnaviridae
+6|Hepatitis B Viral Life Cycle (Hepadnaviridae) [Old Version]|cccDNA|covalently closed circular
+@2|Systemic Mycoses
+10|Histoplasma capsulatum|histoplasma|histoplasmosis|capsulatum
+6|Blastomyces dermatitidis|blastomyces|blastomycosis|dermatitidis
+7|Coccidioides immitis|coccidioides|coccidioidomycosis|immitis|valley fever
+5|Paracoccidioides brasiliensis|paracoccidioides|paracoccidioidomycosis|brasiliensis
+@2|Cutaneous Mycoses
+5|Malassezia furfur|malassezia|furfur|tinea versicolor|pityriasis versicolor
+6|Epidermophyton spp., Trichophyton spp., Microsporum spp. (Dermatophytes)|dermatophyte|dermatophytes|trichophyton|microsporum|epidermophyton|tinea|ringworm
+4|Sporothrix schenckii|sporothrix|sporotrichosis|schenckii
+@2|Opportunistic Fungal Infections
+13|Candida albicans|candida|candidiasis|candidemia|thrush
+11|Aspergillus fumigatus|aspergillus|aspergillosis|aspergilloma|fumigatus|aflatoxin
+9|Cryptococcus neoformans|cryptococcus|cryptococcal|cryptococcosis|neoformans|india ink
+6|Mucor spp. & Rhizopus spp. (Mucormycetes)|mucor|mucormycosis|mucormycetes|rhizopus|zygomycosis
+6|Pneumocystis jirovecii|pneumocystis|jirovecii|jiroveci|=PCP|=PJP
+@3|Protozoa of the Intestinal Tract
+5|Giardia lamblia|giardia|giardiasis|lamblia
+8|Entamoeba histolytica|entamoeba|histolytica|amebiasis|amoebiasis|amebic
+5|Cryptosporidium spp.|cryptosporidium|cryptosporidiosis
+@3|Protozoa of the CNS
+9|Toxoplasma gondii|toxoplasma|toxoplasmosis|gondii
+10|Trypanosoma brucei|brucei|sleeping sickness|african trypanosomiasis
+6|Naegleria fowleri|naegleria|fowleri|primary amebic meningoencephalitis
+@3|Protozoa of the Blood
+9|Trypanosoma cruzi|cruzi|chagas|american trypanosomiasis
+7|Babesia spp.|babesia|babesiosis
+13|Plasmodium: Infection & Lifecycle|plasmodium|malaria|falciparum|vivax|ovale|malariae|hypnozoite|hypnozoites
+9|Plasmodium: Treatment & PPX|chloroquine|primaquine|mefloquine|artemether|artesunate|artemisinin|atovaquone|proguanil|quinine|quinidine
+6|Leishmania braziliensis & donovani|leishmania|leishmaniasis|kala-azar|donovani|braziliensis
+@3|Protozoa: Other Tissue
+8|Trichomonas vaginalis|trichomonas|trichomoniasis
+@3|Helminths: Nematodes
+13|Intestinal Nematodes: Enterobius, Ancylostoma, Necator, Ascaris, Strongyloides, and Trichinella|enterobius|pinworm|pinworms|ancylostoma|necator|hookworm|hookworms|ascaris|strongyloides|trichinella|trichinosis|trichuris|whipworm|nematode|nematodes
+11|Tissue Nematodes: Dracunculus medinensis, Wuchereria bancrofti, Onchocerca volvulus, Toxocara canis, and Loa loa|dracunculus|wuchereria|onchocerca|river blindness|toxocara|loa loa|filarial|filariasis|elephantiasis
+@3|Helminths: Trematodes & Cestodes
+10|Cestodes|cestode|cestodes|taenia|tapeworm|tapeworms|cysticercosis|neurocysticercosis|echinococcus|hydatid|diphyllobothrium
+11|Trematodes|trematode|trematodes|schistosoma|schistosomiasis|clonorchis|fluke|flukes|paragonimus
+@3|Ectoparasites
+11|Scabies, Lice, Crabs|scabies|sarcoptes|lice|pediculus|pthirus|ectoparasite|ectoparasites
+@4|Cell Wall & Membrane-Active Antibiotics
+13|Penicillin|penicillin|penicillins|benzathine|penicillin-binding protein|penicillin-binding proteins|=PBP|=PBPs|beta-lactam|beta-lactams|beta-lactamase|beta-lactamases
+6|Nafcillin, Oxacillin, Methicillin, Dicloxacillin|nafcillin|oxacillin|methicillin|dicloxacillin|=MRSA|mecA|=PBP2a
+13|Ampicillin, Amoxicillin, Piperacillin, Ticarcillin|ampicillin|amoxicillin|piperacillin|ticarcillin|clavulanate|clavulanic acid|tazobactam|sulbactam
+15|Cephalosporins|cephalosporin|cephalosporins|cefazolin|cephalexin|cefuroxime|cefoxitin|ceftriaxone|cefotaxime|ceftazidime|cefepime|ceftaroline|cefdinir|cefixime
+9|Monobactams & Carbapenems|monobactam|monobactams|aztreonam|carbapenem|carbapenems|imipenem|meropenem|ertapenem|doripenem|cilastatin|carbapenemase|carbapenemases
+11|Vancomycin|vancomycin|=VRE|glycopeptide|glycopeptides|red man
+6|Daptomycin|daptomycin
+@4|Inhibitors of Bacterial Protein Synthesis
+13|Tetracyclines|tetracycline|tetracyclines|doxycycline|minocycline|tigecycline|demeclocycline
+9|Macrolides|macrolide|macrolides|azithromycin|clarithromycin|erythromycin
+11|Clindamycin|clindamycin
+5|Chloramphenicol|chloramphenicol|gray baby
+7|Linezolid|linezolid|oxazolidinone|oxazolidinones|tedizolid
+13|Aminoglycosides|aminoglycoside|aminoglycosides|gentamicin|tobramycin|amikacin|streptomycin|neomycin
+@4|Antimycobacterials
+17|Tuberculosis Drugs|isoniazid|=INH|rifampin|rifampicin|rifamycin|rifamycins|rifabutin|rifapentine|pyrazinamide|ethambutol|=RIPE|bedaquiline
+7|Leprosy Drugs|dapsone|clofazimine
+@4|Other Antibiotics
+17|Trimethoprim/Sulfamethoxazole|trimethoprim|sulfamethoxazole|=TMP-SMX|=TMP|=SMX|sulfonamide|sulfonamides|dihydropteroate|sulfadiazine
+12|Fluoroquinolones|fluoroquinolone|fluoroquinolones|quinolone|quinolones|ciprofloxacin|levofloxacin|moxifloxacin|ofloxacin|DNA gyrase
+9|Metronidazole|metronidazole|tinidazole|nitroimidazole|nitroimidazoles
+@4|Antifungals
+12|Amphotericin & Flucytosine|amphotericin|flucytosine|=5-FC|nystatin|polyene|polyenes
+12|Azoles|azole|azoles|fluconazole|itraconazole|voriconazole|posaconazole|isavuconazole|ketoconazole|clotrimazole|miconazole
+9|Griseofulvin, Terbinafine, Echinocandins|griseofulvin|terbinafine|echinocandin|echinocandins|caspofungin|micafungin|anidulafungin
+@4|HIV Antivirals
+12|NRTIs|=NRTI|=NRTIs|nucleoside reverse transcriptase|zidovudine|=AZT|tenofovir|emtricitabine|lamivudine|abacavir|didanosine|stavudine
+5|NNRTIs|=NNRTI|=NNRTIs|non-nucleoside|efavirenz|nevirapine|rilpivirine|etravirine|doravirine
+7|Protease Inhibitors|protease inhibitor|protease inhibitors|ritonavir|darunavir|atazanavir|lopinavir|indinavir|saquinavir
+10|Maraviroc, Fusion Inhibitors, Integrase Inhibitors|maraviroc|enfuvirtide|fusion inhibitor|fusion inhibitors|integrase inhibitor|integrase inhibitors|=INSTI|=INSTIs|raltegravir|dolutegravir|bictegravir|elvitegravir|cabotegravir
+@4|Other Antivirals
+14|Acyclovir, Valacyclovir, Famciclovir|acyclovir|valacyclovir|famciclovir|penciclovir|thymidine kinase
+6|Hepatitis C: Direct-Acting Antivirals (DAAs)|direct-acting antiviral|direct-acting antivirals|=DAA|=DAAs|sofosbuvir|ledipasvir|velpatasvir|glecaprevir|pibrentasvir|elbasvir|grazoprevir|=NS5A|=NS5B
+12|Ganciclovir, Valganciclovir, Foscarnet, Cidofovir|ganciclovir|valganciclovir|foscarnet|cidofovir|letermovir
+@5|Complement
+7|The Complement Cascade & Other Functions of Complement|complement|=C3b|=C5a|=C3a|=C5b-9|=MAC|membrane attack complex|opsonin|opsonins|opsonization|opsonize|opsonized
+5|Complement Activation Pathways|classical pathway|alternative pathway|lectin pathway|mannose-binding lectin|=MBL|=C1q
+@5|Recognizing Invaders
+5|Recognizing Invaders|=PAMP|=PAMPs|=DAMP|=DAMPs|pathogen-associated molecular pattern|pathogen-associated molecular patterns|toll-like receptor|toll-like receptors|=TLR|=TLRs|=TLR\\d+|pattern recognition receptor|pattern recognition receptors|=PRR|=PRRs|NOD-like
+@5|Phagocytes
+7|Macrophages|macrophage|macrophages
+10|Neutrophils|neutrophil|neutrophils|=PMN|=PMNs|respiratory burst|oxidative burst
+@5|Response to Viruses
+9|The Innate Immune System's Response to Viruses|interferon|interferons|=IFN|=IFNs|natural killer|=NK cells|=NK cell`;
+const skSlug = t => String(t).toLowerCase().replace(/\[[^\]]*\]/g, '').replace(/['’/]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const SK_CATALOG = (() => {
+    const out = [];
+    let unit = null, chapter = '';
+    SK_DATA.split('\n').forEach(line => {
+        if (line.startsWith('@')) { const [u, ch] = line.slice(1).split('|'); unit = SK_UNITS[+u]; chapter = ch; return; }
+        const [min, title, ...alts] = line.split('|');
+        const ci = alts.filter(a => a && a[0] !== '='), cs = alts.filter(a => a && a[0] === '=').map(a => a.slice(1));
+        out.push({ id: out.length, course: unit[0], unit: unit[1], chapter, title, min: +min,
+            url: `https://app.sketchy.com/study/medical/chapter/${skSlug(chapter)}/lesson/${skSlug(title)}`,
+            re: [ci.length && new RegExp(`\\b(?:${ci.join('|')})\\b`, 'gi'), cs.length && new RegExp(`\\b(?:${cs.join('|')})\\b`, 'g')].filter(Boolean) });
+    });
+    return out;
+})();
+const skById = id => SK_CATALOG[id];
+// Text the same way for every match: Greek letters spelled out, curly quotes straight, tags and entities gone
+const skPrep = t => ' ' + String(t || '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;|&[a-z]+;|&#\d+;/gi, ' ').replace(/\{\{c\d+::(.*?)(::[^}]*)?\}\}/g, '$1')
+    .replace(/β/g, 'beta').replace(/α/g, 'alpha').replace(/γ/g, 'gamma').replace(/[‘’]/g, "'").replace(/[‐-―]/g, '-') + ' ';
+// -> [[lesson id, mentions], ...], most mentions first
+function sketchyInText(text, max = 40) {
+    const T = skPrep(text);
+    if (T.trim().length < 3) return [];
+    const out = [];
+    SK_CATALOG.forEach(s => {
+        const n = s.re.reduce((sum, re) => sum + ((T.match(re) || []).length), 0);
+        if (n) out.push([s.id, n]);
+    });
+    return out.sort((a, b) => b[1] - a[1]).slice(0, max);
+}
+// A Sketchy lesson named in a lecture file ("sketchy": [...]): its exact title, its address, or the closest title
+function sketchyByName(name) {
+    if (Number.isInteger(name) && SK_CATALOG[name]) return SK_CATALOG[name];
+    const s = String(name || '').trim();
+    if (!s) return null;
+    const slug = skSlug(s.replace(/^https?:\/\/\S*\/lesson\//i, ''));
+    const exact = SK_CATALOG.find(x => skSlug(x.title) === slug || normTitle(x.title) === normTitle(s));
+    if (exact) return exact;
+    let best = null;
+    SK_CATALOG.forEach(x => { const o = nameOverlap(s, x.title); if (o.inter && (o.score >= 0.5 || o.aInB) && (!best || o.score > best.score)) best = { x, score: o.score }; });
+    return best ? best.x : null;
+}
+
 // ---------- links to the videos themselves ----------
 const VIDEO_SITES = { bnb: /boardsbeyond\.com/i, bootcamp: /bootcamp\.com/i, scholarrx: /scholarrx\.com/i };
 const VIDEO_SEARCH = { bnb: 'boardsbeyond.com', bootcamp: 'bootcamp.com', scholarrx: 'scholarrx.com' };
@@ -4582,7 +4816,7 @@ const daysBetween = (a, b) => Math.round((new Date(b + 'T00:00:00') - new Date(a
 const daysUntil = key => daysBetween(todayKey(), key);
 
 // ---------- lectures you add by hand ----------
-const LECTURE_TYPES = ['Biochem', 'Genetics', 'Pharm', 'Immuno', 'Path'];
+const LECTURE_TYPES = ['Biochem', 'Genetics', 'Pharm', 'Immuno', 'Path', 'Micro'];
 // What Today asks for on a lecture's due date
 const LEC_PARTS = [['watched', 'Watch'], ['practice', 'Practice quiz'], ['readiness', 'Readiness quiz']];
 const lecDone = l => LEC_PARTS.every(([k]) => l[k]);
@@ -4825,22 +5059,24 @@ const picksSig = l => { const p = pickedNotes(l); return `${p.length}:${p[0] || 
 let lecVidBusy = false;
 async function loadLectureVideos() {
     if (!ankiTags || lecVidBusy) return;
-    const todo = lectureList(loadDb()).filter(l => pickedNotes(l).length && (!l.vidmap || l.vidmap.sig !== picksSig(l)));
+    const todo = lectureList(loadDb()).filter(l => pickedNotes(l).length && (!l.vidmap || l.vidmap.sig !== picksSig(l) || l.vidmap.skv !== SK_VERSION));
     if (!todo.length) return;
     lecVidBusy = true;
     try {
         const out = {}, links = {};
         for (const l of todo) {
-            const vids = {};
+            const vids = {}, sk = new Map();
             for (const batch of chunk(pickedNotes(l), 250)) {
                 (await anki('notesInfo', { notes: batch })).forEach(info => {
                     if (!info || !info.noteId) return;
                     const labels = videoLabels(info.tags || []);
                     countVideos(vids, labels);
                     cardLinks(info, labels, links);
+                    // Sketchy lessons this card names (bugs, drugs): counted once per card
+                    sketchyInText(Object.values(info.fields || {}).map(f => (f && f.value) || '').join(' ')).forEach(([id]) => sk.set(id, (sk.get(id) || 0) + 1));
                 });
             }
-            out[l.id] = { sig: picksSig(l), ...videoTops(vids, 8) };
+            out[l.id] = { sig: picksSig(l), skv: SK_VERSION, sketchy: [...sk].sort((a, b) => b[1] - a[1]).slice(0, 30), ...videoTops(vids, 8) };
         }
         saveAutoLinks(links);
         const db = loadDb();
@@ -4865,6 +5101,41 @@ function lectureBc(l) {
     (((l.slideVids || {}).bc) || []).forEach(([id]) => { const v = bcById(id); if (v && !seen.has(v.id)) { seen.add(v.id); out.push({ v, label: `${v.u.s.name} › ${v.u.name} › ${v.title}`, slides: true }); } });
     return out;
 }
+// The Sketchy lessons for a lecture: ones its lecture file names ("sketchy": [...]), then ones its picked B&B cards,
+// its slides and quizzes, and its own file (name, note and new cards) mention, most mentioned first
+const SK_VERSION = 1;   // bump to re-read every lecture's picked cards for Sketchy names
+const skFileCache = new Map();
+function skFileMatches(l) {
+    const text = [l.name, l.note || '', ...(Array.isArray(l.add) ? l.add.map(c => `${c.cloze || c.front || ''} ${c.extra || c.back || ''}`) : [])].join('\n');
+    const key = `${l.id}|${text.length}|${strHash(text)}`;
+    if (!skFileCache.has(key)) skFileCache.set(key, sketchyInText(text));
+    return skFileCache.get(key);
+}
+function lectureSketchy(l) {
+    const m = new Map();
+    const get = id => { if (!m.has(id)) m.set(id, { s: skById(id), picked: false, cards: 0, slides: 0, file: 0 }); return m.get(id); };
+    (Array.isArray(l.sketchy) ? l.sketchy : []).forEach(id => { if (skById(id)) get(id).picked = true; });
+    (((l.vidmap || {}).sketchy) || []).forEach(([id, n]) => { if (skById(id)) get(id).cards = n; });
+    (((l.slideVids || {}).sk) || []).forEach(([id, n]) => { if (skById(id)) get(id).slides = n; });
+    skFileMatches(l).forEach(([id, n]) => { get(id).file = n; });
+    return [...m.values()].filter(x => x.picked || x.cards || x.slides >= 2 || x.file)   // one passing mention in long slides isn't enough
+        .map(x => ({ ...x, score: (x.picked ? 1000 : 0) + x.cards * 3 + x.slides + x.file * 2 }))
+        .sort((a, b) => b.score - a.score || a.s.id - b.s.id);
+}
+function skItemHtml(x) {
+    const s = x.s, plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+    const why = [x.picked && 'named in the lecture file', x.cards && `${plural(x.cards, 'picked card')} mention it`, x.slides && `${plural(x.slides, 'mention')} in the slides and quizzes`, x.file && `${plural(x.file, 'mention')} in the lecture's new cards and note`].filter(Boolean).join(' · ');
+    const tag = x.cards ? ` <span class="muted">(${plural(x.cards, 'card')})</span>` : x.slides ? ' <span class="muted">(slides)</span>' : '';
+    return `<a href="${escHtml(s.url)}" target="_blank" rel="noopener noreferrer" title="${escHtml(`Sketchy: ${s.course} › ${s.unit} › ${s.chapter} › ${s.title} · ${s.min} min${why ? ' · ' + why : ''}`)}">${escHtml(s.title)}</a>${tag}`;
+}
+const skOpen = new Set();   // lectures whose full Sketchy list is shown
+// For a missed quiz question: the Sketchy lesson the question and its answer name most (the lecture's own lessons first)
+function sketchyForQuestion(q, l) {
+    const hits = sketchyInText([q.v, q.p, q.s, (q.o || [])['ABCDE'.indexOf(q.a)]].join(' '));
+    if (!hits.length) return null;
+    const mine = new Set(lectureSketchy(l).map(x => x.s.id));
+    return skById((hits.find(([id]) => mine.has(id)) || hits[0])[0]);
+}
 function bnbItemHtml(x, db) {
     return videoHtml('bnb', x.label, { db }) + (x.cards ? ` <span class="muted">(${x.cards} card${x.cards === 1 ? '' : 's'})</span>` : x.slides ? ' <span class="muted">(slides)</span>' : '');
 }
@@ -4879,6 +5150,11 @@ function lecVideosHtml(l, max = 4, db = loadDb()) {
     if (bnb.length) parts.push(`B&amp;B: ${bnb.slice(0, max).map(x => bnbItemHtml(x, db)).join(', ')}${bnb.length > max ? ` <span class="muted">+${bnb.length - max} more</span>` : ''} · ${customQuizHint(bnb.slice(0, max).map(x => x.v))}`);
     const bc = lectureBc(l);
     if (bc.length) { const hint = bcTestHint(bc.slice(0, max).map(x => x.v)); parts.push(`Bootcamp: ${bc.slice(0, max).map(x => videoHtml('bootcamp', x.label, { db }) + (x.cards ? ` <span class="muted">(${x.cards} card${x.cards === 1 ? '' : 's'})</span>` : x.slides ? ' <span class="muted">(slides)</span>' : '')).join(', ')}${bc.length > max ? ` <span class="muted">+${bc.length - max} more</span>` : ''}${hint ? ' · ' + hint : ''}`); }
+    const sk = lectureSketchy(l);
+    if (sk.length) {
+        const all = skOpen.has(l.id);
+        parts.push(`Sketchy: ${(all ? sk : sk.slice(0, max)).map(skItemHtml).join(', ')}${sk.length > max ? ` <button class="link-btn" data-act="sk-more" data-id="${escHtml(l.id)}">${all ? 'show fewer' : `+${sk.length - max} more`}</button>` : ''}`);
+    }
     VIDEO_RESOURCES.filter(r => r.id !== 'bnb' && r.id !== 'bootcamp' && (vm[r.id] || []).length).forEach(r =>
         parts.push(`${escHtml(r.name)}: ${vm[r.id].slice(0, max).map(x => videoHtml(r.id, x[0], { db, count: x[1] })).join(', ')}${vm[r.id].length > max ? ` <span class="muted">+${vm[r.id].length - max} more</span>` : ''}`));
     return parts.length ? `<div class="lec-vids">Videos · ${parts.join(' · ')}</div>` : '';
@@ -5049,11 +5325,17 @@ async function importLectures() {
     const db = loadDb();
     const list = lectureList(db).slice();
     let added = 0, updated = 0;
-    let nPicks = 0;
+    let nPicks = 0, skNamed = 0;
+    const skMissed = [];
     incoming.forEach(x => {
         const type = LECTURE_TYPES.includes(x.type) ? x.type : (x.type || '');
         const changes = { type };
         if (x.note) changes.note = String(x.note);
+        if (Array.isArray(x.sketchy)) {   // optional: Sketchy lessons named by title (or link); the rest are matched automatically
+            changes.sketchy = [];
+            x.sketchy.forEach(n => { const s = sketchyByName(n); if (s) { if (!changes.sketchy.includes(s.id)) changes.sketchy.push(s.id); } else skMissed.push(String(n)); });
+            skNamed += changes.sketchy.length;
+        }
         if (x.deck) changes.deck = String(x.deck);
         if (Array.isArray(x.add)) changes.add = x.add.filter(c => c && (c.front || c.cloze)).map(c => c.cloze ? { cloze: String(c.cloze), extra: String(c.extra || '') } : { front: String(c.front), back: String(c.back || '') });
         if (Array.isArray(x.notes) && x.notes.length) {   // Claude's card picks
@@ -5074,7 +5356,10 @@ async function importLectures() {
     });
     db.myLectures = list;
     saveDb(db);
+    const skLess = new Set(incoming.flatMap(x => { const l = list.find(y => y.name.toLowerCase() === String(x.name).toLowerCase() && y.date === x.date); return l ? lectureSketchy(l).map(s => s.s.id) : []; })).size;
     upMsg(`Imported ${added + updated} lecture${added + updated === 1 ? '' : 's'}${updated ? ` (${updated} updated)` : ''}${nPicks ? ` with ${nPicks.toLocaleString()} picked note${nPicks === 1 ? '' : 's'}` : ''}.`
+        + (skLess ? ` Matched ${skLess} Sketchy lesson${skLess === 1 ? '' : 's'} so far${skNamed ? ` (${skNamed} named in the file)` : ''}; more come in once the page reads the picked cards in Anki and any slides you add.` : '')
+        + (skMissed.length ? ` No Sketchy lesson found for: ${escHtml(skMissed.slice(0, 5).join(', '))}${skMissed.length > 5 ? '…' : ''}.` : '')
         + (ankiTags ? '' : ' Open this page with Anki running to unsuspend them on their due dates.'));
     renderUpcoming();
     unsuspendLectures();
@@ -5422,7 +5707,7 @@ async function fileText(f) {
     if (/\.(txt|md)$/i.test(name) || /^text\//.test(f.type)) return f.blob.text();
     return '';
 }
-const filesSig = l => 'v2|' + QUIZ_SLOTS.map(([slot]) => (((l.quiz || {}).files || {})[slot] || {}).name || '').join('|');
+const filesSig = l => 'v3|' +QUIZ_SLOTS.map(([slot]) => (((l.quiz || {}).files || {})[slot] || {}).name || '').join('|');
 let slideScanBusy = false;
 async function scanLectureFiles(force = false) {
     if (slideScanBusy) return;
@@ -5436,7 +5721,7 @@ async function scanLectureFiles(force = false) {
                 const files = await quizFiles(l);
                 let text = l.name + '\n';
                 for (const [slot] of QUIZ_SLOTS) if (files[slot]) text += '\n' + await fileText(files[slot]);
-                found[l.id] = { sig: filesSig(l), at: todayKey(), list: bnbVideosInText(text), bc: videosInText(BC_CATALOG, text) };
+                found[l.id] = { sig: filesSig(l), at: todayKey(), list: bnbVideosInText(text), bc: videosInText(BC_CATALOG, text), sk: sketchyInText(text) };
             } catch (err) { console.error('Slide scan skipped for', l.name, err); }
         }
         const db = loadDb();
@@ -5729,9 +6014,10 @@ function renderQuiz() {
             ${q.p ? `<p><b>Mechanistic pathway:</b> ${escHtml(q.p)}</p>` : ''}
             ${Object.keys(q.r || {}).length ? `<ul>${Object.entries(q.r).filter(([L, t]) => t).sort().map(([L, t]) => `<li>${L === '_' ? '' : `<b>${escHtml(L)}.</b> `}${escHtml(t)}</li>`).join('')}</ul>` : ''}
             ${q.s ? `<p class="muted"><b>Slide source:</b> ${escHtml(q.s)}</p>` : ''}
-            ${picked !== q.a ? (list => list.length ? `<p><b>Review:</b> ${list.map(c => c.kind === 'bnb'
+            ${picked !== q.a ? (list => list.length ? `<p><b>Review:</b> ${list.join(' · ')}</p>` : '')([...videoForQuestion(q, l).map(c => c.kind === 'bnb'
                 ? `B&amp;B <a href="${escHtml(bnbUrl(c.v))}" target="_blank" rel="noopener noreferrer">${escHtml(c.v.title)}</a> <span class="muted">(${c.v.q} quiz questions on its page)</span>`
-                : `Bootcamp <a href="${escHtml(bcUrl(c.v))}" target="_blank" rel="noopener noreferrer">${escHtml(c.v.title)}</a>${` · ${bcTestHint([c.v])}`}`).join(' · ')}</p>` : '')(videoForQuestion(q, l)) : ''}</div>` : '';
+                : `Bootcamp <a href="${escHtml(bcUrl(c.v))}" target="_blank" rel="noopener noreferrer">${escHtml(c.v.title)}</a>${` · ${bcTestHint([c.v])}`}`),
+                ...(s => s ? [`Sketchy <a href="${escHtml(s.url)}" target="_blank" rel="noopener noreferrer">${escHtml(s.title)}</a> <span class="muted">(${s.min} min)</span>`] : [])(sketchyForQuestion(q, l))]) : ''}</div>` : '';
         html = `<div class="qz-count">Question ${i + 1} of ${n}</div>
             <div class="qz-stem">${escHtml(q.v)}</div>${opts}${why}`;
         foot = `<button class="btn-small" data-act="qz-prev" ${i === 0 ? 'disabled' : ''}>Back</button>
@@ -6797,6 +7083,10 @@ document.addEventListener('click', e => {
             break;
         case 'vid-link':
             setVideoLink(el.dataset.res, el.dataset.label);
+            break;
+        case 'sk-more':
+            if (skOpen.has(el.dataset.id)) skOpen.delete(el.dataset.id); else skOpen.add(el.dataset.id);
+            renderUpcoming();
             break;
         case 'weak-bank':
             switchWeakBank(el.dataset.bank);
