@@ -5087,19 +5087,25 @@ async function loadLectureVideos() {
         const out = {}, links = {};
         for (const l of todo) {
             const vids = {}, sk = new Map();
+            let skn = 0;
             for (const batch of chunk(pickedNotes(l), 250)) {
                 (await anki('notesInfo', { notes: batch })).forEach(info => {
                     if (!info || !info.noteId) return;
                     const labels = videoLabels(info.tags || []);
                     countVideos(vids, labels);
                     cardLinks(info, labels, links);
-                    // Sketchy lessons this card is tagged with (AnKing's #SketchyMicro etc.) or names (bugs, drugs): counted once per card
-                    const skIds = new Set(sketchyInText(Object.values(info.fields || {}).map(f => (f && f.value) || '').join(' ')).map(x => x[0]));
+                    // Sketchy lessons this card is tagged with (AnKing's #SketchyMicro etc.) or names in the sentence it tests,
+                    // counted once per card. Only the card's main field: AnKing's Extra and other fields often hold whole
+                    // tables of bugs (all the obligate aerobes, all the encapsulated bacteria) that the card doesn't test.
+                    const f = Object.entries(info.fields || {}).sort((a, b) => a[1].order - b[1].order);
+                    const main = f.find(([n]) => /^(text|front|question)$/i.test(n)) || f[0];
+                    const skIds = new Set(sketchyInText(main ? main[1].value : '').map(x => x[0]));
                     skTagLabels(info.tags || []).forEach(lb => { const s = skFromTagLabel(lb); if (s) skIds.add(s.id); });
                     skIds.forEach(id => sk.set(id, (sk.get(id) || 0) + 1));
+                    skn++;
                 });
             }
-            out[l.id] = { sig: picksSig(l), skv: SK_VERSION, sketchy: [...sk].sort((a, b) => b[1] - a[1]).slice(0, 30), ...videoTops(vids, 8) };
+            out[l.id] = { sig: picksSig(l), skv: SK_VERSION, skn, sketchy: [...sk].sort((a, b) => b[1] - a[1]).slice(0, 60), ...videoTops(vids, 8) };
         }
         saveAutoLinks(links);
         const db = loadDb();
@@ -5124,30 +5130,38 @@ function lectureBc(l) {
     (((l.slideVids || {}).bc) || []).forEach(([id]) => { const v = bcById(id); if (v && !seen.has(v.id)) { seen.add(v.id); out.push({ v, label: `${v.u.s.name} › ${v.u.name} › ${v.title}`, slides: true }); } });
     return out;
 }
-// The Sketchy lessons for a lecture: ones its lecture file names ("sketchy": [...]), then ones its picked B&B cards,
-// its slides and quizzes, and its own file (name, note and new cards) mention, most mentioned first
-const SK_VERSION = 2;   // bump to re-read every lecture's picked cards for Sketchy names
+// The Sketchy lessons for a lecture -> { main, passing }.
+// main: the lessons the lecture file names ("sketchy": [...], written by Claude from the slides), if it names any list at all;
+//   otherwise the lessons the lecture is actually about: named in your own new cards, mentioned 3+ times in the slides and
+//   quizzes, or in at least 3 picked cards that are also a tenth of them. A lecture about bacteria in general (stains, culture)
+//   uses bugs as examples, so nearly every bug comes up in a card or two; those go under "passing".
+// passing: every other lesson that came up, most mentioned first (hidden until you ask)
+const SK_VERSION = 3;   // bump to re-read every lecture's picked cards for Sketchy names
+const SK_CARD_SHARE = 0.1, SK_CARD_MIN = 3, SK_SLIDE_MIN = 3;
 const skFileCache = new Map();
 function skFileMatches(l) {
-    const text = [l.name, l.note || '', ...(Array.isArray(l.add) ? l.add.map(c => `${c.cloze || c.front || ''} ${c.extra || c.back || ''}`) : [])].join('\n');
+    const text = [l.name, ...(Array.isArray(l.add) ? l.add.map(c => `${c.cloze || c.front || ''} ${c.extra || c.back || ''}`) : [])].join('\n');   // not the note: it also lists what was left out
     const key = `${l.id}|${text.length}|${strHash(text)}`;
     if (!skFileCache.has(key)) skFileCache.set(key, sketchyInText(text));
     return skFileCache.get(key);
 }
 function lectureSketchy(l) {
-    const m = new Map();
+    const m = new Map(), vm = l.vidmap || {};
     const get = id => { if (!m.has(id)) m.set(id, { s: skById(id), picked: false, cards: 0, slides: 0, file: 0 }); return m.get(id); };
-    (Array.isArray(l.sketchy) ? l.sketchy : []).forEach(id => { if (skById(id)) get(id).picked = true; });
-    (((l.vidmap || {}).sketchy) || []).forEach(([id, n]) => { if (skById(id)) get(id).cards = n; });
+    const named = Array.isArray(l.sketchy);
+    (named ? l.sketchy : []).forEach(id => { if (skById(id)) get(id).picked = true; });
+    (vm.skv === SK_VERSION ? vm.sketchy || [] : []).forEach(([id, n]) => { if (skById(id)) get(id).cards = n; });   // older scans read every field: wait for the re-read
     (((l.slideVids || {}).sk) || []).forEach(([id, n]) => { if (skById(id)) get(id).slides = n; });
     skFileMatches(l).forEach(([id, n]) => { get(id).file = n; });
-    return [...m.values()].filter(x => x.picked || x.cards || x.slides >= 2 || x.file)   // one passing mention in long slides isn't enough
-        .map(x => ({ ...x, score: (x.picked ? 1000 : 0) + x.cards * 3 + x.slides + x.file * 2 }))
+    const cardBar = Math.max(SK_CARD_MIN, Math.ceil(SK_CARD_SHARE * (vm.skn || 0)));
+    const isMain = x => named ? x.picked : (x.file > 0 || x.slides >= SK_SLIDE_MIN || x.cards >= cardBar);
+    const all = [...m.values()].map(x => ({ ...x, score: (x.picked ? 1000 : 0) + x.file * 20 + x.cards * 3 + x.slides }))
         .sort((a, b) => b.score - a.score || a.s.id - b.s.id);
+    return { main: all.filter(isMain), passing: all.filter(x => !isMain(x)), named };
 }
 function skItemHtml(x) {
     const s = x.s, plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
-    const why = [x.picked && 'named in the lecture file', x.cards && `${plural(x.cards, 'picked card')} mention it`, x.slides && `${plural(x.slides, 'mention')} in the slides and quizzes`, x.file && `${plural(x.file, 'mention')} in the lecture's new cards and note`].filter(Boolean).join(' · ');
+    const why = [x.picked && 'named in the lecture file', x.cards && `${plural(x.cards, 'picked card')} mention it`, x.slides && `${plural(x.slides, 'mention')} in the slides and quizzes`, x.file && `${plural(x.file, 'mention')} in your new cards for this lecture`].filter(Boolean).join(' · ');
     const tag = x.cards ? ` <span class="muted">(${plural(x.cards, 'card')})</span>` : x.slides ? ' <span class="muted">(slides)</span>' : '';
     return `<a href="${escHtml(s.url)}" target="_blank" rel="noopener noreferrer" title="${escHtml(`Sketchy: ${s.course} › ${s.unit} › ${s.chapter} › ${s.title} · ${s.min} min${why ? ' · ' + why : ''}`)}">${escHtml(s.title)}</a>${tag}`;
 }
@@ -5156,7 +5170,9 @@ const skOpen = new Set();   // lectures whose full Sketchy list is shown
 function sketchyForQuestion(q, l) {
     const hits = sketchyInText([q.v, q.p, q.s, (q.o || [])['ABCDE'.indexOf(q.a)]].join(' '));
     if (!hits.length) return null;
-    const mine = new Set(lectureSketchy(l).map(x => x.s.id));
+    const sk = lectureSketchy(l), mine = new Set(sk.main.map(x => x.s.id)), seen = new Set(sk.passing.map(x => x.s.id));
+    const pick = hits.find(([id]) => mine.has(id)) || hits.find(([id]) => seen.has(id));
+    if (pick) return skById(pick[0]);
     return skById((hits.find(([id]) => mine.has(id)) || hits[0])[0]);
 }
 function bnbItemHtml(x, db) {
@@ -5174,9 +5190,13 @@ function lecVideosHtml(l, max = 4, db = loadDb()) {
     const bc = lectureBc(l);
     if (bc.length) { const hint = bcTestHint(bc.slice(0, max).map(x => x.v)); parts.push(`Bootcamp: ${bc.slice(0, max).map(x => videoHtml('bootcamp', x.label, { db }) + (x.cards ? ` <span class="muted">(${x.cards} card${x.cards === 1 ? '' : 's'})</span>` : x.slides ? ' <span class="muted">(slides)</span>' : '')).join(', ')}${bc.length > max ? ` <span class="muted">+${bc.length - max} more</span>` : ''}${hint ? ' · ' + hint : ''}`); }
     const sk = lectureSketchy(l);
-    if (sk.length) {
-        const all = skOpen.has(l.id);
-        parts.push(`Sketchy: ${(all ? sk : sk.slice(0, max)).map(skItemHtml).join(', ')}${sk.length > max ? ` <button class="link-btn" data-act="sk-more" data-id="${escHtml(l.id)}">${all ? 'show fewer' : `+${sk.length - max} more`}</button>` : ''}`);
+    if (sk.main.length || sk.passing.length) {
+        const open = skOpen.has(l.id), main = open ? sk.main : sk.main.slice(0, max), hidden = sk.main.length - main.length + sk.passing.length;
+        const lead = sk.main.length ? main.map(skItemHtml).join(', ')
+            : `<span class="muted">${sk.named ? 'no lesson picked for this lecture' : 'no lesson stands out'}</span>`;
+        const more = open ? (sk.passing.length ? ` <span class="muted">· mentioned in passing:</span> ${sk.passing.map(skItemHtml).join(', ')}` : '') + ` <button class="link-btn" data-act="sk-more" data-id="${escHtml(l.id)}">show fewer</button>`
+            : hidden ? ` · <button class="link-btn" data-act="sk-more" data-id="${escHtml(l.id)}" title="Lessons its cards, slides or file mention only in passing">${sk.main.length > max ? `+${sk.main.length - max} more` : ''}${sk.main.length > max && sk.passing.length ? ', ' : ''}${sk.passing.length ? `${sk.passing.length} mentioned in passing` : ''}</button>` : '';
+        parts.push(`Sketchy: ${lead}${more}`);
     }
     VIDEO_RESOURCES.filter(r => r.id !== 'bnb' && r.id !== 'bootcamp' && (vm[r.id] || []).length).forEach(r =>
         parts.push(`${escHtml(r.name)}: ${vm[r.id].slice(0, max).map(x => videoHtml(r.id, x[0], { db, count: x[1] })).join(', ')}${vm[r.id].length > max ? ` <span class="muted">+${vm[r.id].length - max} more</span>` : ''}`));
@@ -5379,7 +5399,7 @@ async function importLectures() {
     });
     db.myLectures = list;
     saveDb(db);
-    const skLess = new Set(incoming.flatMap(x => { const l = list.find(y => y.name.toLowerCase() === String(x.name).toLowerCase() && y.date === x.date); return l ? lectureSketchy(l).map(s => s.s.id) : []; })).size;
+    const skLess = new Set(incoming.flatMap(x => { const l = list.find(y => y.name.toLowerCase() === String(x.name).toLowerCase() && y.date === x.date); return l ? lectureSketchy(l).main.map(s => s.s.id) : []; })).size;
     upMsg(`Imported ${added + updated} lecture${added + updated === 1 ? '' : 's'}${updated ? ` (${updated} updated)` : ''}${nPicks ? ` with ${nPicks.toLocaleString()} picked note${nPicks === 1 ? '' : 's'}` : ''}.`
         + (skLess ? ` Matched ${skLess} Sketchy lesson${skLess === 1 ? '' : 's'} so far${skNamed ? ` (${skNamed} named in the file)` : ''}; more come in once the page reads the picked cards in Anki and any slides you add.` : '')
         + (skMissed.length ? ` No Sketchy lesson found for: ${escHtml(skMissed.slice(0, 5).join(', '))}${skMissed.length > 5 ? '…' : ''}.` : '')
