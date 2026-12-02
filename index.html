@@ -198,6 +198,15 @@
         .lec-auto { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
         .lec-auto input { width: auto; margin: 0; }
         .lec-vids { font-size: 0.8em; color: #4a5568; margin-top: 4px; overflow-wrap: anywhere; }
+        .sk-chk { margin: 0 3px 0 0; vertical-align: -2px; width: 13px; height: 13px; cursor: pointer; }
+        details.sk-drop { display: inline-block; position: relative; }
+        details.sk-drop > summary { display: inline; list-style: none; margin: 0; font-weight: normal; color: #3182ce; text-decoration: underline; cursor: pointer; white-space: nowrap; }
+        details.sk-drop > summary::-webkit-details-marker { display: none; }
+        .sk-pop { position: absolute; left: 0; top: 1.6em; z-index: 40; width: min(440px, 85vw); max-height: 280px; overflow: auto; background: #fff; border: 1px solid #cbd5e0; border-radius: 6px; box-shadow: 0 6px 18px rgba(0,0,0,.15); padding: 4px 10px 8px; overflow-wrap: normal; }
+        .sk-pop .sk-h { font-weight: bold; color: #4a5568; margin: 6px 0 2px; }
+        .sk-pop .sk-it { display: flex; gap: 6px; align-items: baseline; padding: 2px 0; border-bottom: 1px solid #edf2f7; }
+        .sk-pop .sk-it > span { flex: 1 1 auto; }
+        .sk-pop .sk-foot { margin-top: 6px; }
         .up-progress { height: 6px; background: #e2e8f0; border-radius: 3px; overflow: hidden; margin: 10px 0 12px; }
         .up-progress > div { height: 100%; background: #38a169; }
         .up-group { margin-bottom: 12px; }
@@ -510,7 +519,7 @@
                         <li>Still blocked? In Anki open <b>Tools → Add-ons → AnkiConnect → Config</b> and add your site's address (e.g. <code>https://username.github.io</code>) to <code>webCorsOriginList</code>, then restart Anki.</li>
                         <li>For one-click AMBOSS practice, install the <a href="https://amboss.com/us/anki/qbank" target="_blank" rel="noopener noreferrer">AMBOSS Anki add-on</a>. The notebook's <b>Start Qbank session</b> button opens your weak cards in Anki's Browse window, where the add-on turns them into a matching Qbank session.</li>
                         <li>For B&amp;B, Bootcamp and ScholarRx, the page reads which videos a group of cards is tagged with (a lecture's picked cards, or an area's weak cards) and lists them with how many cards each covers. B&amp;B names link straight to the video page (its <b>Take Video Quiz</b> button is right there), using the B&amp;B catalog built into this page. A lecture's B&amp;B list also includes videos its uploaded slides and quizzes cover, and a missed lecture-quiz question suggests the video to review. <b>Custom quiz</b> opens B&amp;B's quiz builder and names the sub-categories to pick. Bootcamp lessons link straight to the lesson, using the Bootcamp catalog built into this page (matched from your cards' #Bootcamp tags and from your slides). For Bootcamp questions, <b>Create Test</b> opens that subject's Videos page and names the chapters: click <b>Create Test</b> on that chapter and it opens with the chapter ticked (Bootcamp doesn't let a link pre-fill the test). Anything that doesn't match can get an address with <b>✎</b>; otherwise <b>find</b> searches for it.</li>
-                        <li>Sketchy lessons (Micro, Pharm › Antimicrobials and Immuno › Innate Immune System; the Sketchy catalog is built into this page) are matched to each lecture by AnKing's own Sketchy tags (#SketchyMicro, #SketchyPharm, #SketchyImmunology) on its picked cards, and by the bugs, drugs and terms its picked cards, its new cards and note, and any slides or quizzes you add under <b>Quiz</b> mention. Each name links straight to the lesson; hover it to see why it matched. A lecture file can also name lessons itself with <code>"sketchy": ["Staphylococcus aureus", …]</code>; those go first. A missed lecture-quiz question suggests the Sketchy lesson it's about.</li>
+                        <li>Sketchy lessons (Micro, Pharm › Antimicrobials and Immuno › Innate Immune System; the Sketchy catalog is built into this page) are matched to each lecture by AnKing's own Sketchy tags (#SketchyMicro, #SketchyPharm, #SketchyImmunology) on its picked cards, and by the bugs, drugs and terms its picked cards, its new cards and note, and any slides or quizzes you add under <b>Quiz</b> mention. Each name links straight to the lesson; hover it to see why it matched. A lecture file can also name lessons itself with <code>"sketchy": ["Staphylococcus aureus", …]</code>; those go first. Lessons a lecture names (in its file, or added with <b>+</b> in the lesson dropdown) become part of the lecture: Today gives each one a row to tick, and the lecture counts as done once they're watched too. A lesson is marked watched once for all lectures, so a later lecture that lists it already shows it done. A missed lecture-quiz question suggests the Sketchy lesson it's about.</li>
                         <li>With AnkiHub Premium and a B&amp;B subscription, AnkiHub's B&amp;B viewer in Anki also shows the matching video for whichever card you're on, so <b>Open cards</b> takes you to the cards and from there to the video.</li>
                         <li>After each analysis, results sync to GitHub, so your phone shows the latest snapshot even without Anki.</li>
                     </ol>
@@ -691,11 +700,13 @@ let syncReady = false;   // true once the GitHub copy has been loaded (or there 
 // ============================================================
 // LOCAL DATABASE
 // ============================================================
+let skDoneCache = null;   // db.sketchyDone, read once per change (see skDoneMap)
 function loadDb() {
     try { return JSON.parse(localStorage.getItem(DB_KEY)) || {}; } catch { return {}; }
 }
 function saveDb(db, push = true) {
     localStorage.setItem(DB_KEY, JSON.stringify(db));
+    skDoneCache = null;
     if (push) queuePush();
 }
 
@@ -3923,7 +3934,7 @@ const SK_CATALOG = (() => {
         if (line.startsWith('@')) { const [u, ch] = line.slice(1).split('|'); unit = SK_UNITS[+u]; chapter = ch; return; }
         const [min, title, ...alts] = line.split('|');
         const ci = alts.filter(a => a && a[0] !== '='), cs = alts.filter(a => a && a[0] === '=').map(a => a.slice(1));
-        out.push({ id: out.length, course: unit[0], unit: unit[1], chapter, title, min: +min,
+        out.push({ id: out.length, key: `${skSlug(chapter)}/${skSlug(title)}`, course: unit[0], unit: unit[1], chapter, title, min: +min,
             url: `https://app.sketchy.com/study/medical/chapter/${skSlug(chapter)}/lesson/${skSlug(title)}`,
             re: [ci.length && new RegExp(`\\b(?:${ci.join('|')})\\b`, 'gi'), cs.length && new RegExp(`\\b(?:${cs.join('|')})\\b`, 'g')].filter(Boolean) });
     });
@@ -4840,8 +4851,20 @@ const daysUntil = key => daysBetween(todayKey(), key);
 const LECTURE_TYPES = ['Biochem', 'Genetics', 'Pharm', 'Immuno', 'Path', 'Micro'];
 // What Today asks for on a lecture's due date
 const LEC_PARTS = [['watched', 'Watch'], ['practice', 'Practice quiz']];
-const lecDone = l => LEC_PARTS.every(([k]) => l[k]);
-const lecDoneDay = l => lecDone(l) ? LEC_PARTS.map(([k]) => l[k]).sort().pop() : null;
+// Sketchy lessons you've watched: { "<chapter>/<lesson>": "YYYY-MM-DD" }. One mark per lesson, shared by every lecture that lists it
+const skDoneMap = () => skDoneCache || (skDoneCache = loadDb().sketchyDone || {});
+const skDone = s => skDoneMap()[s.key] || null;
+// A lecture's Sketchy checklist: the lessons its lecture file names (or that you set with + / ✕)
+const lecSketchy = l => Array.isArray(l.sketchy) ? l.sketchy.map(id => skById(id)).filter(Boolean) : [];
+function toggleSketchyDone(key, on) {
+    const db = loadDb();
+    db.sketchyDone = db.sketchyDone || {};
+    if (on) db.sketchyDone[key] = db.sketchyDone[key] || todayKey(); else delete db.sketchyDone[key];
+    saveDb(db);
+    renderUpcoming();
+}
+const lecDone = l => LEC_PARTS.every(([k]) => l[k]) && lecSketchy(l).every(skDone);
+const lecDoneDay = l => lecDone(l) ? [...LEC_PARTS.map(([k]) => l[k]), ...lecSketchy(l).map(skDone)].sort().pop() : null;
 const lectureList = db => Array.isArray(db.myLectures) ? db.myLectures : [];
 
 const slugTitle = slug => slug.split('-').filter(Boolean).map(w => w[0].toUpperCase() + w.slice(1)).join(' ');
@@ -5206,22 +5229,25 @@ function customQuizHint(vs) {
     const groups = [...new Set(vs.filter(Boolean).map(v => `${v.cat} › ${v.sub}`))].slice(0, 3);
     return groups.length ? `<a href="${BNB_CUSTOM_QUIZ}" target="_blank" rel="noopener noreferrer" title="B&amp;B Qbank: build a quiz from these sub-categories">Custom quiz</a> <span class="muted">(${escHtml(groups.join('; '))})</span>` : '';
 }
-function lecVideosHtml(l, max = 4, db = loadDb()) {
+function lecVideosHtml(l, max = 4, db = loadDb(), inToday = false) {
     const vm = l.vidmap || {}, bnb = lectureBnb(l);
     const parts = [];
     if (bnb.length) parts.push(`B&amp;B: ${bnb.slice(0, max).map(x => bnbItemHtml(x, db)).join(', ')}${bnb.length > max ? ` <span class="muted">+${bnb.length - max} more</span>` : ''} · ${customQuizHint(bnb.slice(0, max).map(x => x.v))}`);
     const bc = lectureBc(l);
     if (bc.length) { const hint = bcTestHint(bc.slice(0, max).map(x => x.v)); parts.push(`Bootcamp: ${bc.slice(0, max).map(x => videoHtml('bootcamp', x.label, { db }) + (x.cards ? ` <span class="muted">(${x.cards} card${x.cards === 1 ? '' : 's'})</span>` : x.slides ? ' <span class="muted">(slides)</span>' : '')).join(', ')}${bc.length > max ? ` <span class="muted">+${bc.length - max} more</span>` : ''}${hint ? ' · ' + hint : ''}`); }
     const sk = lectureSketchy(l);
-    if (sk.main.length || sk.passing.length) {
-        const open = skOpen.has(l.id), main = open ? sk.main : sk.main.slice(0, max), hidden = sk.main.length - main.length + sk.passing.length;
-        const ctl = (x, act, sym, tip) => open ? ` <button class="link-btn" data-act="${act}" data-id="${escHtml(l.id)}" data-sk="${x.s.id}" title="${tip}">${sym}</button>` : '';
-        const lead = sk.main.length ? main.map(x => skItemHtml(x) + ctl(x, 'sk-del', '✕', 'Not for this lecture')).join(', ')
+    if (!(inToday && lecSketchy(l).length) && (sk.main.length || sk.passing.length)) {   // on Today, a lecture's own lessons get rows of their own
+        const id = escHtml(l.id), shown = sk.main.slice(0, max), extra = sk.main.length - shown.length;
+        const chk = x => { if (!sk.named) return ''; const w = skDone(x.s); return `<input type="checkbox" class="sk-chk" data-sk-done="${escHtml(x.s.key)}" ${w ? 'checked' : ''} title="${w ? `Watched ${w}` : 'Mark watched'}" aria-label="Mark ${escHtml(x.s.title)} watched">`; };
+        const btn = (x, act, sym, tip) => `<button class="link-btn" data-act="${act}" data-id="${id}" data-sk="${x.s.id}" title="${tip}">${sym}</button>`;
+        const lead = sk.main.length ? shown.map(x => chk(x) + skItemHtml(x)).join(', ')
             : `<span class="muted">${sk.named ? 'no lesson picked for this lecture' : 'no lesson stands out'}</span>`;
-        const more = open ? (sk.passing.length ? ` <span class="muted">· mentioned in passing:</span> ${sk.passing.map(x => skItemHtml(x) + ctl(x, 'sk-add', '+', 'Add to this lecture')).join(', ')}` : '')
-                + ` · ${sk.main.length ? `<button class="link-btn" data-act="sk-none" data-id="${escHtml(l.id)}" title="No Sketchy lesson goes with this lecture">none</button> · ` : ''}${sk.named ? `<button class="link-btn" data-act="sk-auto" data-id="${escHtml(l.id)}" title="Forget the hand-picked list and match automatically again">automatic</button> · ` : ''}<button class="link-btn" data-act="sk-more" data-id="${escHtml(l.id)}">done</button>`
-            : hidden ? ` · <button class="link-btn" data-act="sk-more" data-id="${escHtml(l.id)}" title="Show every lesson that came up, and fix the list by hand">${sk.main.length > max ? `+${sk.main.length - max} more` : ''}${sk.main.length > max && sk.passing.length ? ', ' : ''}${sk.passing.length ? `${sk.passing.length} mentioned in passing` : ''}</button>` : '';
-        parts.push(`Sketchy: ${lead}${more}`);
+        const label = [extra && `+${extra} more`, sk.passing.length && `${sk.passing.length} mentioned in passing`].filter(Boolean).join(', ') || 'edit';
+        const pop = `<details class="sk-drop" data-id="${id}"${skOpen.has(l.id) ? ' open' : ''}><summary title="More lessons, and fix this lecture's list by hand">${label} ▾</summary><div class="sk-pop">`
+            + (sk.main.length ? `<div class="sk-h">For this lecture</div>${sk.main.map(x => `<div class="sk-it">${chk(x)}<span>${skItemHtml(x)}</span>${btn(x, 'sk-del', '✕', 'Not for this lecture')}</div>`).join('')}` : '')
+            + (sk.passing.length ? `<div class="sk-h">Mentioned in passing</div>${sk.passing.map(x => `<div class="sk-it"><span>${skItemHtml(x)}</span>${btn(x, 'sk-add', '+', 'Add to this lecture')}</div>`).join('')}` : '')
+            + `<div class="sk-foot">${[sk.main.length && `<button class="link-btn" data-act="sk-none" data-id="${id}" title="No Sketchy lesson goes with this lecture">none</button>`, sk.named && `<button class="link-btn" data-act="sk-auto" data-id="${id}" title="Forget this list and match automatically again">automatic</button>`].filter(Boolean).join(' · ')}</div></div></details>`;
+        parts.push(`Sketchy: ${lead} · ${pop}`);
     }
     VIDEO_RESOURCES.filter(r => r.id !== 'bnb' && r.id !== 'bootcamp' && (vm[r.id] || []).length).forEach(r =>
         parts.push(`${escHtml(r.name)}: ${vm[r.id].slice(0, max).map(x => videoHtml(r.id, x[0], { db, count: x[1] })).join(', ')}${vm[r.id].length > max ? ` <span class="muted">+${vm[r.id].length - max} more</span>` : ''}`));
@@ -5236,7 +5262,8 @@ function topVideoUrl(l, db = loadDb()) {
 }
 
 function lecRow(l, cls, connected) {
-    const n = LEC_PARTS.filter(([k]) => l[k]).length;
+    const skl = lecSketchy(l);
+    const n = LEC_PARTS.filter(([k]) => l[k]).length + skl.filter(skDone).length;
     const picks = pickedNotes(l);
     const hasCards = lecHasCards(l);
     const canUnsusp = hasPending(l);
@@ -5249,7 +5276,7 @@ function lecRow(l, cls, connected) {
             <div class="up-meta">
                 <span class="up-when ${cls}">${when}</span>
                 <input type="date" class="up-date" data-lec-date="${escHtml(l.id)}" value="${escHtml(l.date)}" aria-label="Due date">
-                <span class="muted">· ${n} of ${LEC_PARTS.length} done</span>
+                <span class="muted">· ${n} of ${LEC_PARTS.length + skl.length} done</span>
             </div>
             ${picks.length || l.unsusp ? `<div class="lec-vids">${picks.length ? `${picks.length.toLocaleString()} notes picked` : ''}${pendingAdds(l).length ? ` · ${pendingAdds(l).length} new card${pendingAdds(l).length === 1 ? '' : 's'} to add` : l.unsusp && l.unsusp.made ? ` · ${l.unsusp.made} new card${l.unsusp.made === 1 ? '' : 's'} added` : ''}${l.unsusp ? `${picks.length ? ' · ' : ''}<b>${l.unsusp.n.toLocaleString()} cards unsuspended ${escHtml(new Date(l.unsusp.date + 'T00:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' }))}</b>` : ''}${startedText(l)}${quizLine(l)}</div>` : `<div class="lec-vids muted">No cards picked yet${quizLine(l)}</div>`}
             ${lecVideosHtml(l)}
@@ -6601,9 +6628,9 @@ function renderToday() {
     }
 
     // 2. Lectures due today (and unfinished overdue ones): the video and a practice quiz
-    const lecs = lectures.filter(l => l.date <= today && (!lecDone(l) || LEC_PARTS.some(([k]) => l[k] === today)))
+    const lecs = lectures.filter(l => l.date <= today && (!lecDone(l) || LEC_PARTS.some(([k]) => l[k] === today) || lecSketchy(l).some(s => skDone(s) === today)))
         .sort((a, b) => ((b.date === today) - (a.date === today)) || a.date.localeCompare(b.date) || a.name.localeCompare(b.name, undefined, { numeric: true }));
-    const LEC_MAX = 8;
+    const LEC_MAX = 8, skToday = new Set();
     lecs.slice(0, LEC_MAX).forEach(l => {
         const late = l.date < today ? `<span class="${lecDone(l) ? '' : 'stuck'}">${daysBetween(l.date, today)}d overdue</span> · ` : '';
         const u = safeUrl(l.url) || topVideoUrl(l, db), picks = pickedNotes(l);
@@ -6621,7 +6648,7 @@ function renderToday() {
                     + (waiting || toAdd ? ` · <b>${[waiting ? `${waiting.toLocaleString()} note${waiting === 1 ? '' : 's'} ready to unsuspend` : '', toAdd ? `${toAdd} new card${toAdd === 1 ? '' : 's'} to add` : ''].filter(Boolean).join(' + ')}</b>${autoUnsuspendOn() ? ' (automatically when this page is open with Anki)' : ''}`
                         : l.unsusp ? ` · ${l.unsusp.n ? `${l.unsusp.n.toLocaleString()} cards unsuspended` : 'already unsuspended'}` : '');
             }
-            if (part === 'watched') detail += lecVideosHtml(l, 3, db);
+            if (part === 'watched') detail += lecVideosHtml(l, 3, db, true);
             if (part === 'watched' && l.note) detail += `<div class="muted">${escHtml(l.note)}</div>`;
             const cardsRow = part === 'watched' && cardsMode;
             rows.push(todayRow({
@@ -6633,6 +6660,23 @@ function renderToday() {
                 actions: part !== 'watched' ? '' : (u ? `<a class="btn-small" href="${escHtml(u)}" target="_blank" rel="noopener noreferrer">Watch</a>` : '')
                     + (cardsRow && hasPending(l) ? `<button class="btn-small btn-go" data-act="lec-unsuspend" data-id="${escHtml(l.id)}" ${connected ? 'title="Unsuspend this lecture’s picked cards in Anki"' : 'disabled title="Open Anki on this computer"'}>Unsuspend</button>` : '')
                     + (hasCards ? `<button class="btn-small" data-act="lec-cards" data-id="${escHtml(l.id)}" ${connected ? '' : 'disabled title="Open Anki on this computer"'}>Cards</button>` : '')
+            }));
+        });
+        // its Sketchy lessons, one row each; a lesson you watched for another lecture is already ticked
+        lecSketchy(l).forEach(s => {
+            if (skToday.has(s.key)) return;
+            skToday.add(s.key);
+            const when = skDone(s), d = !!when;
+            count(d);
+            log.push({ k: 'sketchy', t: `${s.title} · ${l.name}`, d, sk: s.key });
+            const before = when && when < today ? ` · watched ${new Date(when + 'T00:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}` : '';
+            rows.push(todayRow({
+                kicker: 'Sketchy',
+                title: escHtml(s.title),
+                detail: `${late}${escHtml(s.unit)} › ${escHtml(s.chapter)} · ${s.min} min · for ${escHtml(l.name)}${before}`,
+                done: d,
+                check: `<input type="checkbox" data-sk-done="${escHtml(s.key)}" ${d ? 'checked' : ''} aria-label="Mark ${escHtml(s.title)} watched">`,
+                actions: `<a class="btn-small" href="${escHtml(s.url)}" target="_blank" rel="noopener noreferrer">Watch</a>`
             }));
         });
     });
@@ -6825,7 +6869,13 @@ document.addEventListener('change', e => {
     if (t.dataset && t.dataset.today) toggleToday(t.dataset.today, t.checked);
     if (t.dataset && t.dataset.task) toggleTask(t.dataset.task, t.checked);
     if (t.dataset && t.dataset.lec && t.dataset.part) toggleLecturePart(t.dataset.lec, t.dataset.part, t.checked);
+    if (t.dataset && t.dataset.skDone) toggleSketchyDone(t.dataset.skDone, t.checked);
 });
+// keep a lecture's Sketchy dropdown open across redraws
+document.addEventListener('toggle', e => {
+    const d = e.target;
+    if (d.classList && d.classList.contains('sk-drop')) { if (d.open) skOpen.add(d.dataset.id); else skOpen.delete(d.dataset.id); }
+}, true);
 
 // ============================================================
 // LEECHES — cards Anki tagged "leech" (and ones close to it)
@@ -7008,7 +7058,7 @@ $('leechFilter').addEventListener('change', e => {
 // HISTORY — each day's Today list, plus Anki's own review counts
 // ============================================================
 const DAY_LOG_DAYS = 180;
-const KICKERS = { reviews: 'Reviews', watch: 'Watch', cards: 'B&B cards', quiz: 'Quiz', scholarrx: 'Lecture', lecture: 'Questions · lecture', 'amboss-new': 'AMBOSS · new', 'amboss-weak': 'Qbank · weak area', newcards: 'New cards', lecquiz: 'Lecture quiz', task: 'Task' };
+const KICKERS = { sketchy: 'Sketchy', reviews: 'Reviews', watch: 'Watch', cards: 'B&B cards', quiz: 'Quiz', scholarrx: 'Lecture', lecture: 'Questions · lecture', 'amboss-new': 'AMBOSS · new', 'amboss-weak': 'Qbank · weak area', newcards: 'New cards', lecquiz: 'Lecture quiz', task: 'Task' };
 
 async function loadReviewHistory() {
     if (!ankiTags) return;
@@ -7026,6 +7076,7 @@ async function loadReviewHistory() {
 // A lecture row counts as done on a past day if you ticked it by the end of that day,
 // even if the page wasn't opened again after you did it
 function dayRowDone(r, day, lectures) {
+    if (r.sk) { const w = skDoneMap()[r.sk]; if (w && w <= day) return true; }
     if (r.lec && r.p) {
         const l = lectures.find(x => x.id === r.lec);
         if (l && l[r.p] && l[r.p] <= day) return true;
