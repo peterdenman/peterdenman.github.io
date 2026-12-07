@@ -344,7 +344,7 @@
     <header>
         <div>
             <h1 style="margin:0; font-size: 1.8em;">Study Tracker</h1>
-            <div style="font-size: 0.75em; color: #a0aec0; margin-top: 2px;">Version: Nov 30 · Sketchy lessons</div>
+            <div style="font-size: 0.75em; color: #a0aec0; margin-top: 2px;">Version: Dec 6 · New clozes use the AnKing note type</div>
             <div id="syncStatus" style="font-size: 0.85em; font-weight: bold; color: #e53e3e; margin-top: 4px;">Sync: Offline</div>
             <div id="ankiStatus" style="font-size: 0.85em; font-weight: bold; color: #a0aec0; margin-top: 2px;">Anki: not connected</div>
         </div>
@@ -4896,11 +4896,18 @@ async function addLectureCards(l) {
     if (!cards.length) return { ids: [], keys: {}, dup: 0, deck: '' };
     const deck = (l.deck || '').trim() || getSettings().newDeck || DEFAULT_SETTINGS.newDeck;   // the file's deck for this lecture, else your setting
     const models = await anki('modelNames');
-    const pickModel = cloze => cloze
-        ? (models.includes('Cloze') ? 'Cloze' : models.find(m => /^cloze/i.test(m)) || models.find(m => /cloze/i.test(m)))
-        : (models.includes('Basic') ? 'Basic' : models.find(m => /^basic/i.test(m)) || models[0]);
     const fieldCache = {};
     const fieldsOf = async m => fieldCache[m] || (fieldCache[m] = await anki('modelFieldNames', { modelName: m }));
+    // Cloze cards go into your AnKing note type (AnKingOverhaul), so they look and size exactly like AnKing's own clozes.
+    // Without it (or if it lacks Text/Extra fields), Anki's plain Cloze note type as before.
+    let anking = null;
+    for (const m of [...models.filter(m => /^AnKingOverhaul/i.test(m)).sort((a, b) => /AnKing \/ AnKingMed/i.test(b) - /AnKing \/ AnKingMed/i.test(a)), ...models.filter(m => /anking/i.test(m) && !/^AnKingOverhaul/i.test(m))]) {
+        const f = await fieldsOf(m);
+        if (f.includes('Text') && f.includes('Extra')) { anking = m; break; }
+    }
+    const pickModel = cloze => cloze
+        ? (anking || (models.includes('Cloze') ? 'Cloze' : models.find(m => /^cloze/i.test(m)) || models.find(m => /cloze/i.test(m))))
+        : (models.includes('Basic') ? 'Basic' : models.find(m => /^basic/i.test(m)) || models[0]);
     await anki('createDeck', { deck });
     const tag = 'StudyTracker::' + l.name.replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '');
     const ids = [], keys = {};
@@ -4911,9 +4918,12 @@ async function addLectureCards(l) {
             if (!model) throw new Error('Your Anki has no Cloze note type, so cloze cards can’t be added.');
             const fields = await fieldsOf(model);
             const second = c.cloze ? (c.extra || '') : (c.back || '');
+            const noteFields = model === anking
+                ? { Text: ankiField(c.cloze), Extra: ankiField(second) }   // AnKing's own fields, by name
+                : { [fields[0]]: ankiField(c.cloze || c.front), ...(fields[1] ? { [fields[1]]: ankiField(second) } : {}) };
             const id = await anki('addNote', { note: {
                 deckName: deck, modelName: model,
-                fields: { [fields[0]]: ankiField(c.cloze || c.front), ...(fields[1] ? { [fields[1]]: ankiField(second) } : {}) },
+                fields: noteFields,
                 tags: ['StudyTracker', tag], options: { allowDuplicate: false, duplicateScope: 'deck' }
             } });
             ids.push(id);
@@ -4924,7 +4934,7 @@ async function addLectureCards(l) {
             dup++;
         }
     }
-    return { ids, keys, dup, deck };
+    return { ids, keys, dup, deck, model: cards.some(c => c.cloze) ? pickModel(true) : '' };
 }
 function openLectureCards(list) {
     const parts = [...new Set(list.map(lectureQuery).filter(Boolean))];
@@ -5410,7 +5420,7 @@ async function unsuspendLectures({ ids = null } = {}) {
     setTimeout(refreshLectureStats, 0);   // newly unsuspended lectures join the Priority list
     setTimeout(loadNewCardStats, 0);
     setTimeout(loadLectureVideos, 0);   // the new cards it added count as the lecture's cards
-    upMsg(`Unsuspended ${total.toLocaleString()} card${total === 1 ? '' : 's'}${made ? ` and added ${made} new card${made === 1 ? '' : 's'} to ${escHtml([...new Set(done.filter(r => r.made.ids.length).map(r => r.made.deck))].join(', '))}` : ''} for ${escHtml(done.map(r => r.name).join(', '))}.${dups ? ` ${dups} new card${dups === 1 ? ' was' : 's were'} already in that deck, so ${dups === 1 ? 'it was' : 'they were'} skipped.` : ''}`);
+    upMsg(`Unsuspended ${total.toLocaleString()} card${total === 1 ? '' : 's'}${made ? ` and added ${made} new card${made === 1 ? '' : 's'} to ${escHtml([...new Set(done.filter(r => r.made.ids.length).map(r => r.made.deck))].join(', '))}${(m => m ? ` as ${escHtml(m)} notes` : '')([...new Set(done.filter(r => r.made.ids.length && r.made.model).map(r => r.made.model))].join(', '))}` : ''} for ${escHtml(done.map(r => r.name).join(', '))}.${dups ? ` ${dups} new card${dups === 1 ? ' was' : 's were'} already in that deck, so ${dups === 1 ? 'it was' : 'they were'} skipped.` : ''}`);
     renderUpcoming();
 }
 $('autoUnsuspendInput').checked = autoUnsuspendOn();
