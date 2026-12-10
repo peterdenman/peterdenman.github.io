@@ -5981,8 +5981,11 @@ async function askGemini(parts) {
     try { body = await res.json(); } catch {}
     if (!res.ok) throw new Error(geminiError(res.status, body));
     const cand = body && body.candidates && body.candidates[0];
-    if (!cand) throw new Error(`Gemini returned no quiz${body && body.promptFeedback && body.promptFeedback.blockReason ? ` (blocked: ${body.promptFeedback.blockReason})` : ''}.`);
+    const blockErr = reason => Object.assign(new Error(`Gemini returned no quiz${reason ? ` (blocked: ${reason})` : ''}.`), { blocked: reason || 'UNKNOWN' });
+    if (!cand) throw blockErr(body && body.promptFeedback && body.promptFeedback.blockReason);
     const text = ((cand.content && cand.content.parts) || []).filter(p => !p.thought && typeof p.text === 'string').map(p => p.text).join('');
+    // A block can also come back as an empty answer whose finishReason names it
+    if (!text.trim() && /^(SAFETY|IMAGE_SAFETY|PROHIBITED_CONTENT|BLOCKLIST|SPII|RECITATION|OTHER)$/.test(cand.finishReason || '')) throw blockErr(cand.finishReason);
     if (cand.finishReason === 'MAX_TOKENS') throw new Error('Gemini’s answer was cut off before the quiz was finished. Try again, or ask for fewer questions in your prompt.');
     const json = text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1);
     let parsed;
@@ -6039,7 +6042,23 @@ async function quizFiles(l) {
 async function buildQuizRound(l, k) {
     const files = await quizFiles(l);
     if (!files.slides) throw new Error('The lecture slides aren’t saved on this device.');
-    const budget = { left: INLINE_BUDGET };
+    // First try sends PDFs whole (images included). If Gemini blocks that, try once more with
+    // the PDFs as extracted text only, since images in a deck are the usual reason for a block.
+    try {
+        return await buildQuizRoundWith(l, k, files, INLINE_BUDGET);
+    } catch (e) {
+        if (!e || !e.blocked || !e.sentPdf) throw e;
+        console.warn(`Quiz for “${l.name}” was blocked (${e.blocked}); retrying with the PDFs as text only.`);
+        try {
+            return await buildQuizRoundWith(l, k, files, 0);
+        } catch (e2) {
+            if (e2 && e2.blocked) e2.message = `${e2.message.replace(/\.$/, '')}, even with the slides sent as text only. Something in the slide text or practice quiz is being blocked.`;
+            throw e2;
+        }
+    }
+}
+async function buildQuizRoundWith(l, k, files, inlineBytes) {
+    const budget = { left: inlineBytes };
     const parts = [{ text: quizSettings().prompt }, { text: `\n\n=== LECTURE MATERIALS: ${l.name} ===` }];
     parts.push(...await fileParts(files.slides, budget));
     for (const slot of ['practice']) {
@@ -6050,7 +6069,9 @@ async function buildQuizRound(l, k) {
     const used = allRounds(l.quiz).filter(([i, r]) => String(i) !== String(k) && Array.isArray(r.q)).flatMap(([, r]) => r.q.map(q => q.v));
     if (used.length) parts.push({ text: `\n\n=== ALREADY USED ===\nThese questions were already used for this lecture in an earlier quiz. Test different facts and write new vignettes:\n${used.map((v, i) => `${i + 1}. ${v.slice(0, 220)}`).join('\n')}` });
     parts.push({ text: '\n\n' + QUIZ_FORMAT });
-    const qs = await askGemini(parts);
+    let qs;
+    try { qs = await askGemini(parts); }
+    catch (e) { if (e && e.blocked) e.sentPdf = budget.left < inlineBytes; throw e; }
     if (!qs.length) throw new Error('Gemini’s quiz had no usable questions. The page tries again later.');
     return qs;
 }
