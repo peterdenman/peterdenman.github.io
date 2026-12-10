@@ -523,7 +523,7 @@
                         <li>Still blocked? In Anki open <b>Tools → Add-ons → AnkiConnect → Config</b> and add your site's address (e.g. <code>https://username.github.io</code>) to <code>webCorsOriginList</code>, then restart Anki.</li>
                         <li>For one-click AMBOSS practice, install the <a href="https://amboss.com/us/anki/qbank" target="_blank" rel="noopener noreferrer">AMBOSS Anki add-on</a>. The notebook's <b>Start Qbank session</b> button opens your weak cards in Anki's Browse window, where the add-on turns them into a matching Qbank session.</li>
                         <li>For B&amp;B, Bootcamp and ScholarRx, the page reads which videos a group of cards is tagged with (a lecture's picked cards, or an area's weak cards) and lists them with how many cards each covers. B&amp;B names link straight to the video page (its <b>Take Video Quiz</b> button is right there), using the B&amp;B catalog built into this page. A lecture's B&amp;B list also includes videos its uploaded slides and quizzes cover, and a missed lecture-quiz question suggests the video to review. <b>Custom quiz</b> opens B&amp;B's quiz builder and names the sub-categories to pick. Bootcamp lessons link straight to the lesson, using the Bootcamp catalog built into this page (matched from your cards' #Bootcamp tags and from your slides). For Bootcamp questions, <b>Create Test</b> opens that subject's Videos page and names the chapters: click <b>Create Test</b> on that chapter and it opens with the chapter ticked (Bootcamp doesn't let a link pre-fill the test). Anything that doesn't match can get an address with <b>✎</b>; otherwise <b>find</b> searches for it.</li>
-                        <li>Sketchy lessons (Micro, Pharm › Antimicrobials and Immuno › Innate Immune System; the Sketchy catalog is built into this page) are matched to each lecture by AnKing's own Sketchy tags (#SketchyMicro, #SketchyPharm, #SketchyImmunology) on its picked cards, and by the bugs, drugs and terms its picked cards, its new cards and note, and any slides or quizzes you add under <b>Quiz</b> mention. Each name links straight to the lesson; hover it to see why it matched. A lecture file can also name lessons itself with <code>"sketchy": ["Staphylococcus aureus", …]</code>; those go first. Lessons a lecture names (in its file, or added with <b>+</b> in the lesson dropdown) become part of the lecture: Today gives each one a row to tick, and the lecture counts as done once they're watched too. A lesson is marked watched once for all lectures, so a later lecture that lists it already shows it done. A missed lecture-quiz question suggests the Sketchy lesson it's about.</li>
+                        <li>Sketchy lessons (Micro, all of Pharm and Immuno › Innate Immune System; the Sketchy catalog is built into this page) are matched to each lecture by AnKing's own Sketchy tags (#SketchyMicro, #SketchyPharm, #SketchyImmunology) on its picked cards, and by the bugs, drugs and terms its picked cards, its new cards and note, and any slides or quizzes you add under <b>Quiz</b> mention. Each name links straight to the lesson; hover it to see why it matched. A lecture file can also name lessons itself with <code>"sketchy": ["Staphylococcus aureus", …]</code>; those go first. Lessons a lecture names (in its file, or added with <b>+</b> in the lesson dropdown) become part of the lecture: Today gives each one a row to tick, and the lecture counts as done once they're watched too. A lesson is marked watched once for all lectures, so a later lecture that lists it already shows it done. A missed lecture-quiz question suggests the Sketchy lesson it's about.</li>
                         <li>With AnkiHub Premium and a B&amp;B subscription, AnkiHub's B&amp;B viewer in Anki also shows the matching video for whichever card you're on, so <b>Open cards</b> takes you to the cards and from there to the video.</li>
                         <li>After each analysis, results sync to GitHub, so your phone shows the latest snapshot even without Anki.</li>
                     </ol>
@@ -3740,10 +3740,13 @@ function bcMatch(label) {
 const bcLinkOf = v => !v ? '' : v.subjectOnly ? bcSubjectUrl(v.s) : v.unitOnly ? bcUnitUrl(v.u) : bcUrl(v);
 const bcById = id => BC_CATALOG[id];
 
-// ---------- the Sketchy lesson catalog (read from your Sketchy account, Nov 30 2026: 152 lessons) ----------
-// Micro (Bacteria, Viruses, Fungi, Parasites), Pharm › Antimicrobials and Immuno › The Innate Immune System.
+// ---------- the Sketchy lesson catalog (read from your Sketchy account, Nov 30 2026: 152 lessons; the rest of SketchyPharm added Dec 9 2026: 101 lessons) ----------
+// Micro (Bacteria, Viruses, Fungi, Parasites), Pharm (all 9 units) and Immuno › The Innate Immune System.
+// New lessons go at the END: a lecture stores its lessons by their place in this list, so inserting one earlier would shift every later lesson.
 // "@unit|chapter" starts a chapter; each lesson line: minutes | title | names that point to it (a "=" name must match in that case, e.g. =GAS)
-const SK_UNITS = [['Microbiology', 'Bacteria'], ['Microbiology', 'Viruses'], ['Microbiology', 'Fungi'], ['Microbiology', 'Parasites'], ['Pharmacology', 'Antimicrobials'], ['Immunology', 'The Innate Immune System']];
+const SK_UNITS = [['Microbiology', 'Bacteria'], ['Microbiology', 'Viruses'], ['Microbiology', 'Fungi'], ['Microbiology', 'Parasites'], ['Pharmacology', 'Antimicrobials'], ['Immunology', 'The Innate Immune System'],
+    ['Pharmacology', 'Autonomic Drugs'], ['Pharmacology', 'Cardiovascular & Renal'], ['Pharmacology', 'Blood & Inflammation'], ['Pharmacology', 'Smooth Muscle'],
+    ['Pharmacology', 'GI & Endocrine'], ['Pharmacology', 'Neuro & Psych'], ['Pharmacology', 'Antineoplastics'], ['Pharmacology', 'Pharmacology Foundations']];
 const SK_DATA = `@0|Gram-Positive Cocci
 11|Staphylococcus aureus|aureus|=MRSA|=MSSA|=TSST-1|=TSST|toxic shock syndrome|protein A|coagulase|coagulase-positive|scalded skin|=SSSS|Panton-Valentine|=PVL
 6|Staphylococcus epidermidis & saprophyticus|epidermidis|saprophyticus|coagulase-negative|=CoNS|lugdunensis
@@ -3929,7 +3932,144 @@ const SK_DATA = `@0|Gram-Positive Cocci
 7|Macrophages|macrophage|macrophages
 10|Neutrophils|neutrophil|neutrophils|=PMN|=PMNs|respiratory burst|oxidative burst
 @5|Response to Viruses
-9|The Innate Immune System's Response to Viruses|interferon|interferons|=IFN|=IFNs|natural killer|=NK cells|=NK cell`;
+9|The Innate Immune System's Response to Viruses|interferon|interferons|=IFN|=IFNs|natural killer|=NK cells|=NK cell
+@6|Parasympathetic
+16|Cholinomimetics|cholinomimetic|cholinomimetics|bethanechol|carbachol|methacholine|pilocarpine|cevimeline|muscarinic agonists?
+14|Acetylcholinesterase Inhibitors|acetylcholinesterase inhibitors?|cholinesterase inhibitors?|anticholinesterases?|neostigmine|pyridostigmine|physostigmine|edrophonium|organophosphates?|pralidoxime
+20|Muscarinic Antagonists|muscarinic antagonists?|antimuscarinics?|atropine|scopolamine|glycopyrrolate|oxybutynin|tolterodine|solifenacin|benztropine|trihexyphenidyl|tropicamide|cyclopentolate|homatropine
+@6|Sympathetic
+30|Sympathomimetics|sympathomimetics?|dobutamine|isoproterenol|phenylephrine|midodrine|vasopressors?
+17|Indirect Sympathomimetics|indirect sympathomimetics?|ephedrine|pseudoephedrine|tyramine
+22|Alpha Drugs|alpha[- ]?[12]?[- ]?blockers?|alpha[- ]?[12]?[- ]?antagonists?|alpha[- ]?2[- ]?agonists?|alpha[- ]?adrenergic blockers?|alpha[- ]?adrenergic antagonists?|prazosin|terazosin|doxazosin|tamsulosin|silodosin|phenoxybenzamine|phentolamine|clonidine|methyldopa|guanfacine
+24|Beta Blockers|beta[- ]?1?[- ]?blockers?|beta[- ]?adrenergic blockers?|beta[- ]?adrenergic antagonists?|propranolol|metoprolol|atenolol|esmolol|carvedilol|labetalol|nadolol|timolol|nebivolol|bisoprolol|pindolol|acebutolol
+@7|Heart Failure Drugs
+17|Digoxin|digoxin|digitalis|cardiac glycosides?|foxglove
+26|ACE Inhibitors, ARBs, Aliskiren|ACE inhibitors?|=ACEi|=ARB|=ARBs|angiotensin(?: II)? receptor blockers?|captopril|enalapril|lisinopril|ramipril|benazepril|losartan|valsartan|candesartan|irbesartan|telmisartan|aliskiren
+12|Sacubitril-Valsartan, Milrinone, Nesiritide, Ivabradine|sacubitril|neprilysin inhibitors?|milrinone|inamrinone|nesiritide|ivabradine
+@7|Diuretics
+24|Acetazolamide & Mannitol|acetazolamide|carbonic anhydrase inhibitors?|mannitol|osmotic diuretics?
+17|Loop Diuretics|loop diuretics?|furosemide|bumetanide|torsemide|ethacrynic acid
+20|Thiazides|thiazides?|thiazide diuretics?|hydrochlorothiazide|chlorthalidone|chlorothiazide|metolazone|indapamide
+25|Potassium-Sparing Diuretics|potassium-sparing|K\\+[- ]sparing|spironolactone|eplerenone|amiloride|triamterene
+@7|Antihypertensives
+21|Calcium Channel Blockers|calcium channel blockers?|=CCB|=CCBs|dihydropyridines?|amlodipine|nifedipine|nicardipine|clevidipine|nimodipine|felodipine|verapamil|diltiazem
+17|Primary Hypertension & Hypertensive Emergency|hypertensive emergency|hypertensive urgency|primary hypertension|essential hypertension|hydralazine|nitroprusside|fenoldopam|minoxidil
+@7|Antiarrhythmics
+24|Class I A-C Antiarrhythmics|class I[abc]? antiarrhythmics?|procainamide|disopyramide|mexiletine|flecainide|propafenone
+10|Class II Antiarrhythmics|class II antiarrhythmics?
+12|Class III Antiarrhythmics|class III antiarrhythmics?|amiodarone|sotalol|dofetilide|ibutilide|dronedarone
+9|Class IV Antiarrhythmics|class IV antiarrhythmics?
+13|Class V Antiarrhythmics|class V antiarrhythmics?
+@8|Anticoagulants & Thrombolytics
+30|Heparin, LMWH, Fondaparinux, Direct Thrombin Inhibitors, Xa Inhibitors|heparins?|=LMWH|=UFH|enoxaparin|dalteparin|fondaparinux|direct thrombin inhibitors?|argatroban|bivalirudin|dabigatran|rivaroxaban|apixaban|edoxaban|factor Xa inhibitors?|=DOAC|=DOACs|protamine|idarucizumab|andexanet
+21|Warfarin|warfarin|vitamin K antagonists?|coumadin
+29|Antiplatelet Agents|antiplatelets?|antiplatelet agents?|clopidogrel|prasugrel|ticagrelor|ticlopidine|cangrelor|abciximab|eptifibatide|tirofiban|dipyridamole|cilostazol|=P2Y12
+15|Thrombolytics|thrombolytics?|fibrinolytics?|alteplase|=tPA|tenecteplase|reteplase|streptokinase|aminocaproic acid|tranexamic acid
+@8|Dyslipidemia Drugs
+26|Statins|statins?|HMG-CoA reductase inhibitors?|atorvastatin|simvastatin|rosuvastatin|pravastatin|lovastatin
+17|Cholestyramine & Ezetimibe|cholestyramine|colestipol|colesevelam|bile acid sequestrants?|bile acid resins?|ezetimibe
+16|Fibrates & Niacin|fibrates?|gemfibrozil|fenofibrate|niacin|nicotinic acid
+10|PCSK9 Inhibitors|=PCSK9|alirocumab|evolocumab|inclisiran
+@8|Anti-Inflammatory
+34|NSAIDs|=NSAID|=NSAIDs|nonsteroidal anti-inflammatory|non-steroidal anti-inflammatory|COX-2 inhibitors?|cyclooxygenase inhibitors?|aspirin|ibuprofen|naproxen|indomethacin|ketorolac|diclofenac|celecoxib|meloxicam|acetaminophen
+24|Gout Drugs|gout|allopurinol|febuxostat|colchicine|probenecid|pegloticase|rasburicase|xanthine oxidase inhibitors?
+7|Immunosuppressants|calcineurin inhibitors?|cyclosporine|ciclosporin|tacrolimus|sirolimus|everolimus|=mTOR inhibitors?|basiliximab|antithymocyte globulin
+7|TNF Inhibitors|TNF(?:-alpha)? inhibitors?|TNF(?:-alpha)? antagonists?|TNF(?:-alpha)? blockers?|anti-TNF|infliximab|adalimumab|etanercept|certolizumab|golimumab
+@9|Vasoactive
+16|Nitrates|organic nitrates?|nitroglycerin|isosorbide dinitrate|isosorbide mononitrate|isosorbide
+9|Triptans & Migraine|triptans?|sumatriptan|rizatriptan|zolmitriptan|eletriptan|ergotamine|ergots?|migraines?
+16|Prostaglandins, Prostacyclin, Bosentan, PDE5 Inhibitors|bosentan|ambrisentan|macitentan|endothelin receptor antagonists?|epoprostenol|iloprost|treprostinil|misoprostol|alprostadil|latanoprost|dinoprostone|carboprost|sildenafil|tadalafil|vardenafil|PDE-?5 inhibitors?
+@9|Allergy & Pulmonary
+16|Antihistamines|antihistamines?|H1[- ](?:receptor )?antagonists?|H1[- ](?:receptor )?blockers?|diphenhydramine|dimenhydrinate|doxylamine|hydroxyzine|meclizine|promethazine|chlorpheniramine|brompheniramine|cetirizine|levocetirizine|fexofenadine|loratadine|desloratadine
+22|Asthma Therapy|asthma therapy|albuterol|levalbuterol|salmeterol|formoterol|=SABA|=LABA|=LAMA|inhaled corticosteroids?|fluticasone|budesonide|beclomethasone|montelukast|zafirlukast|zileuton|leukotriene receptor antagonists?|theophylline|methylxanthines?|omalizumab|mepolizumab|cromolyn|ipratropium|tiotropium
+@10|GI
+15|Antiemetic Agents|antiemetics?|anti-emetics?|ondansetron|granisetron|5-HT3 antagonists?|metoclopramide|prochlorperazine|aprepitant|fosaprepitant|=NK1|dronabinol
+22|H2 Receptor Blockers & PPIs|H2[- ](?:receptor )?blockers?|H2[- ](?:receptor )?antagonists?|=H2RA|cimetidine|famotidine|ranitidine|nizatidine|proton pump inhibitors?|=PPI|=PPIs|omeprazole|pantoprazole|lansoprazole|esomeprazole|sucralfate|bismuth
+12|Laxatives|laxatives?|lactulose|polyethylene glycol|senna|bisacodyl|docusate|psyllium|lubiprostone|linaclotide|methylnaltrexone
+9|Antidiarrheal Agents|antidiarrheals?|loperamide|diphenoxylate
+@10|Diabetes
+30|Insulin, Sulfonylureas, Meglitinides, GLP-1 Agonists, DPP-4 Inhibitors|sulfonylureas?|glipizide|glyburide|glimepiride|meglitinides?|repaglinide|nateglinide|GLP-1 (?:receptor )?agonists?|exenatide|liraglutide|semaglutide|dulaglutide|tirzepatide|DPP-4 inhibitors?|sitagliptin|saxagliptin|linagliptin|insulin glargine|insulin lispro|insulin aspart|insulin detemir|regular insulin|=NPH
+17|Metformin, Thiazolidinediones, Pramlintide, SGLT2 Inhibitors|metformin|biguanides?|thiazolidinediones?|glitazones?|pioglitazone|rosiglitazone|pramlintide|SGLT-?2 inhibitors?|canagliflozin|dapagliflozin|empagliflozin|acarbose|alpha-glucosidase inhibitors?
+@10|Thyroid, Parathyroid, Adrenal
+16|Propylthiouracil, Methimazole, Levothyroxine|propylthiouracil|=PTU|methimazole|levothyroxine|liothyronine|thionamides?
+18|Bisphosphonates, Raloxifene, Denosumab, Calcitonin|bisphosphonates?|alendronate|risedronate|ibandronate|zoledronic acid|zoledronate|pamidronate|raloxifene|denosumab
+19|Teriparatide, Vitamin D, Cinacalcet, Sevelamer|teriparatide|abaloparatide|cinacalcet|calcimimetics?|sevelamer|phosphate binders?|calcitriol|ergocalciferol|cholecalciferol
+21|Glucocorticoids|glucocorticoids?|corticosteroids?|prednisone|prednisolone|methylprednisolone|dexamethasone|hydrocortisone|betamethasone|triamcinolone|fludrocortisone
+@10|Hypothalamic & Pituitary
+19|Growth Hormone, Mecasermin, Octreotide, Pegvisomant|somatropin|recombinant growth hormone|mecasermin|octreotide|lanreotide|somatostatin analogs?|pegvisomant
+18|ADH, DDAVP, ADH Receptor Antagonists|desmopressin|=DDAVP|ADH receptor antagonists?|vasopressin receptor antagonists?|conivaptan|tolvaptan|vaptans?
+@10|Sex Hormones
+10|SERMs & Aromatase Inhibitors|=SERM|=SERMs|selective estrogen receptor modulators?|tamoxifen|clomiphene|aromatase inhibitors?|anastrozole|letrozole|exemestane
+8|LHRH Agonists/GnRH Analogs|=LHRH|GnRH agonists?|GnRH analog(?:ue)?s?|GnRH antagonists?|leuprolide|goserelin|nafarelin|histrelin|degarelix
+7|Non-Steroidal Antiandrogens (NSAAs)|antiandrogens?|flutamide|bicalutamide|enzalutamide|nilutamide|apalutamide|=NSAA|=NSAAs
+@11|Anesthetics & Analgesics
+15|IV Anesthetics|IV anesthetics?|intravenous anesthetics?|propofol|ketamine|etomidate|dexmedetomidine
+15|Inhaled Anesthetics & Dantrolene|inhaled anesthetics?|inhalational anesthetics?|halothane|isoflurane|sevoflurane|desflurane|nitrous oxide|dantrolene|malignant hyperthermia|minimum alveolar concentration
+20|Opioids, Naloxone, Naltrexone|opioids?|opiates?|morphine|fentanyl|hydromorphone|oxycodone|hydrocodone|methadone|buprenorphine|codeine|tramadol|meperidine|heroin|naloxone|naltrexone
+14|Local Anesthetics|local anesthetics?|lidocaine|bupivacaine|ropivacaine|mepivacaine|procaine|tetracaine|benzocaine|chloroprocaine
+@11|Antidepressants & Anxiolytics
+21|SSRIs, SNRIs, Cyproheptadine|=SSRI|=SSRIs|=SNRI|=SNRIs|selective serotonin reuptake inhibitors?|serotonin-norepinephrine reuptake inhibitors?|fluoxetine|sertraline|paroxetine|citalopram|escitalopram|fluvoxamine|venlafaxine|desvenlafaxine|duloxetine|cyproheptadine|serotonin syndrome
+16|Tricyclic Antidepressants|tricyclic antidepressants?|tricyclics|=TCA|=TCAs|amitriptyline|nortriptyline|imipramine|desipramine|clomipramine|doxepin
+13|MAO Inhibitors|MAO inhibitors?|=MAOI|=MAOIs|monoamine oxidase inhibitors?|phenelzine|tranylcypromine|isocarboxazid
+15|Bupropion, Mirtazapine, Trazodone|bupropion|mirtazapine|trazodone|nefazodone|vilazodone|vortioxetine
+4|Buspirone|buspirone
+@11|Mood Stabilizers & Antiepileptic Drugs
+12|Lithium|lithium
+14|Broad-Spectrum Antiepileptics|broad-spectrum antiepileptics?|valproate|valproic acid|divalproex|lamotrigine|levetiracetam|topiramate|zonisamide
+6|Ethosuximide|ethosuximide
+20|Carbamazepine, Oxcarbazepine, Phenytoin, Tiagabine, Vigabatrin|carbamazepine|oxcarbazepine|phenytoin|fosphenytoin|tiagabine|vigabatrin
+3|Gabapentin & Pregabalin|gabapentin|pregabalin
+@11|Antipsychotics & Parkinson's
+9|First-Generation Antipsychotics|first-generation antipsychotics?|typical antipsychotics?|haloperidol|chlorpromazine|fluphenazine|thioridazine|perphenazine|trifluoperazine|pimozide
+17|Second-Generation Antipsychotics|second-generation antipsychotics?|atypical antipsychotics?|clozapine|olanzapine|quetiapine|risperidone|paliperidone|aripiprazole|brexpiprazole|cariprazine|ziprasidone|lurasidone
+20|Parkinsonism Drugs|levodopa|carbidopa|=L-DOPA|selegiline|rasagiline|safinamide|entacapone|tolcapone|COMT inhibitors?|bromocriptine|pramipexole|ropinirole|amantadine
+@11|Psychostimulants: Narcolepsy & ADHD
+10|Narcolepsy Drugs|modafinil|armodafinil|sodium oxybate|pitolisant|solriamfetol
+9|Amphetamine, Dexamphetamine, Lisdexamfetamine, Methylphenidate|amphetamines?|dextroamphetamine|dexamphetamine|lisdexamfetamine|methylphenidate|atomoxetine
+@11|Sedative-Hypnotics
+20|Benzodiazepines & Flumazenil|benzodiazepines?|diazepam|lorazepam|alprazolam|midazolam|clonazepam|chlordiazepoxide|temazepam|triazolam|oxazepam|flumazenil
+13|Nonbenzodiazepine Hypnotics, Melatonin, Ramelteon|nonbenzodiazepines?|zolpidem|zaleplon|eszopiclone|ramelteon|suvorexant
+14|Barbiturates|barbiturates?|phenobarbital|pentobarbital|secobarbital|thiopental
+@11|Smoking Cessation Aids
+10|Varenicline|varenicline|nicotine replacement|smoking cessation
+@11|Alzheimer's Medications
+7|Alzheimer's Disease Medications|donepezil|rivastigmine|galantamine|memantine|lecanemab|aducanumab|donanemab
+@11|Muscle Relaxants
+7|Skeletal Muscle Relaxants|skeletal muscle relaxants?|baclofen|tizanidine|cyclobenzaprine|methocarbamol|carisoprodol
+@12|Antimetabolites
+29|Methotrexate, Leucovorin, 5-fluorouracil, Hydroxyurea|methotrexate|=MTX|leucovorin|folinic acid|5-fluorouracil|fluorouracil|=5-FU|capecitabine|hydroxyurea
+15|Azathioprine, 6-mercaptopurine, Mycophenolate Mofetil|azathioprine|6-mercaptopurine|mercaptopurine|=6-MP|thiopurines?|=TPMT|mycophenolate|mycophenolic acid
+7|Cytotoxic Nucleoside Analogs|cytarabine|=ara-C|gemcitabine|cladribine|fludarabine|pentostatin
+@12|DNA & Cellular Division
+12|Alkylating Agents|alkylating agents?|cyclophosphamide|ifosfamide|mesna|nitrosoureas?|carmustine|lomustine|busulfan|mechlorethamine|melphalan|procarbazine|dacarbazine|temozolomide
+6|Platins|cisplatin|carboplatin|oxaliplatin|amifostine
+8|Cytotoxic Antibiotics|anthracyclines?|doxorubicin|daunorubicin|dexrazoxane|bleomycin|dactinomycin|actinomycin D|mitomycin
+6|Topoisomerase Inhibitors|topoisomerase inhibitors?|etoposide|teniposide|irinotecan|topotecan
+7|Mitotic Inhibitors|vinca alkaloids?|vincristine|vinblastine|taxanes?|paclitaxel|docetaxel|eribulin
+@12|Kinase Inhibitors & Monoclonal Antibodies
+15|Kinase Inhibitors|tyrosine kinase inhibitors?|imatinib|dasatinib|nilotinib|erlotinib|gefitinib|afatinib|osimertinib|vemurafenib|dabrafenib|trametinib|sorafenib|sunitinib|ibrutinib|ruxolitinib|tofacitinib|lapatinib|palbociclib|bortezomib|carfilzomib
+23|Monoclonal Antibody Therapy|rituximab|trastuzumab|pertuzumab|cetuximab|panitumumab|bevacizumab|ramucirumab|alemtuzumab|daratumumab|ipilimumab|nivolumab|pembrolizumab|atezolizumab|checkpoint inhibitors?
+@12|Immunology
+10|Interferons|interferon alfa|interferon alpha|interferon beta|interferon gamma|peginterferon|=IFN-alpha|=IFN-beta|=IFN-gamma|aldesleukin
+@13|Pharmacokinetic Basics
+12|Membranes: Partition Coefficient, Passive Diffusion, and Active Transport|partition coefficient
+9|Plasma Concentration & Therapeutic Range|therapeutic range|therapeutic window|therapeutic index
+@13|Absorption
+13|Oral Drug Absorption & Bioavailability (F)|bioavailability|first-pass metabolism|first-pass effect|first pass metabolism|first pass effect
+16|Intro to Drug Absorption via Parenteral Routes|parenteral routes?|parenteral administration
+@13|Distribution
+16|Drug Distribution & Protein Binding|plasma protein binding|protein binding|drug distribution
+11|Volume of Distribution|volume of distribution|=Vd|loading doses?
+@13|Metabolism
+10|Intro to CYP450 Enzymes|=CYP450|=P450|cytochrome P450|=CYP3A4|=CYP2D6|=CYP2C9|=CYP2C19|=CYP1A2|CYP450 inducers?|CYP450 inhibitors?
+8|P-Glycoprotein & Enterohepatic Recycling|P-glycoprotein|=P-gp|enterohepatic recycling|enterohepatic circulation
+@13|Elimination
+8|Clearance & Area Under the Curve|area under the curve|=AUC
+12|Elimination-Rate Constant, Half-Life, Steady State|elimination rate constant|elimination-rate constant|first-order elimination|first-order kinetics|zero-order elimination|zero-order kinetics|steady-state concentration|steady state concentration
+@13|Pharmacodynamic Basics
+11|Agonists, Antagonists, Allosteric Modulators|partial agonists?|inverse agonists?|competitive antagonists?|noncompetitive antagonists?|non-competitive antagonists?|allosteric modulators?|=EC50|=ED50
+@13|Drug-Drug Interactions
+11|Intro to Pharmacodynamic & Pharmacokinetic Drug Interactions|drug-drug interactions?|drug interactions?`;
 const skSlug = t => String(t).toLowerCase().replace(/\[[^\]]*\]/g, '').replace(/['’/]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const SK_CATALOG = (() => {
     const out = [];
@@ -3971,10 +4111,30 @@ function skTagLabels(tags) {
 }
 // The catalog lesson for one of those labels: exact title first, then the bug or drug it names, then the closest title
 const skTagCache = new Map();
+// AnKing SketchyPharm tags whose wording differs from the lesson title in Sketchy (normTitle of the tag -> Sketchy title)
+const SK_TAG_ALIASES = Object.fromEntries([
+    ['Class I A-C', 'Class I A-C Antiarrhythmics'], ['Class II', 'Class II Antiarrhythmics'], ['Class III', 'Class III Antiarrhythmics'],
+    ['Class IV', 'Class IV Antiarrhythmics'], ['Class V', 'Class V Antiarrhythmics'], ['K+ sparing diuretics', 'Potassium-Sparing Diuretics'],
+    ['Opiates, Naloxone, Naltrexone', 'Opioids, Naloxone, Naltrexone'], ['Introduction to CYP450', 'Intro to CYP450 Enzymes'],
+    ['Introduction to Drug Absorption via Parenteral Routes', 'Intro to Drug Absorption via Parenteral Routes'],
+    ['Introduction to Pharmacodynamic & Pharmacokinetic Drug Interactions', 'Intro to Pharmacodynamic & Pharmacokinetic Drug Interactions'],
+    ['P-Glycoprotein & Enterhepatic Recycling', 'P-Glycoprotein & Enterohepatic Recycling'],
+    ['Carbamazepine, Phenytoin, Gabapentin, Tiagabine, Vigabatrin', 'Carbamazepine, Oxcarbazepine, Phenytoin, Tiagabine, Vigabatrin'],
+    ['Non-Steroidal Antiandrogens (NSAA)', 'Non-Steroidal Antiandrogens (NSAAs)'], ['colchicine', 'Gout Drugs'],
+    ['Transplant-Rejection-Prophylaxis', 'Immunosuppressants'], ['Immunostimulants-(Interferons,Cytokine-Therapy)', 'Interferons'],
+    ['SmallMoleculeInhibitors(TyrosineKinase ProteasomeInhibitors CDKInhibitors)', 'Kinase Inhibitors'], ['Cancer Immunotherapy', 'Monoclonal Antibody Therapy'],
+    // AnKing groups with no single Sketchy lesson (null: don't guess one from the words)
+    ['General-Immunotherapy', null], ['Retinoids BCG', null], ['General Pharmacology', null], ['FA Anesthetics', null], ['FA-Cardio', null], ['FA-GI', null],
+    ['FA-Neuro', null], ['FA-pulm', null], ['Miscellaneous Pharm', null], ['toxins', null], ['Reproductive', null], ['Overview', null],
+].map(([a, b]) => [normTitle(a), b]));
 function skFromTagLabel(label) {
     if (skTagCache.has(label)) return skTagCache.get(label);
-    const segs = String(label).split(' › ').slice(1), leaf = segs[segs.length - 1] || '';
-    const exact = SK_CATALOG.find(x => normTitle(x.title) === normTitle(leaf) || skSlug(x.title) === skSlug(leaf));
+    const segs = String(label).split(' › ').slice(1);
+    while (segs.length > 1 && /^(zanki extra|akadds|extra)$/i.test(segs[segs.length - 1])) segs.pop();   // AnKing's add-on subtags belong to the lesson above them
+    const leaf = segs[segs.length - 1] || '';
+    const alias = SK_TAG_ALIASES[normTitle(leaf)];
+    if (alias === null && /^sketchy[\s_-]*pharm/i.test(label)) { skTagCache.set(label, null); return null; }
+    const exact = SK_CATALOG.find(x => normTitle(x.title) === normTitle(alias || leaf) || skSlug(x.title) === skSlug(alias || leaf));
     const named = !exact && segs.length ? sketchyInText(leaf)[0] || sketchyInText(segs.join(' '))[0] : null;
     const out = exact || (named ? skById(named[0]) : sketchyByName(leaf));
     skTagCache.set(label, out || null);
@@ -5174,7 +5334,7 @@ function lectureBc(l) {
 //   (each with a few mentions at least). An introductory lecture names a dozen or more bugs a few times each as examples, so none
 //   of them clears that bar; a lecture about staph and strep is mostly those two, so they do.
 // passing: every other lesson that came up, most mentioned first (hidden until you ask)
-const SK_VERSION = 3;   // bump to re-read every lecture's picked cards for Sketchy names
+const SK_VERSION = 4;   // bump to re-read every lecture's picked cards for Sketchy names
 const SK_BAR = { cards: [3, 0.15], slides: [5, 0.25], file: [3, 0.3] };   // [at least this many, and at least this share of that source's mentions]
 const skFileCache = new Map();
 // Your own new cards for the lecture (and its name): how many of them name each lesson
