@@ -5956,8 +5956,31 @@ function cleanQuestions(raw) {
         let rationale = q.rationale || q.distractors || {};
         if (Array.isArray(rationale)) rationale = Object.fromEntries(rationale.map((r, i) => r && typeof r === 'object' ? [String(r.letter || 'ABCDE'[i]).charAt(0).toUpperCase(), String(r.why || r.text || '')] : ['ABCDE'[i], String(r || '')]));
         else if (typeof rationale === 'string') rationale = { _: rationale };
-        return { v: vignette, o: options, a: answer, p: String(q.pathway || q.mechanism || '').trim(), r: rationale, s: String(q.source || q.slide || '').trim() };
+        return shuffleOptions({ v: vignette, o: options, a: answer, p: String(q.pathway || q.mechanism || '').trim(), r: rationale, s: String(q.source || q.slide || '').trim() });
     }).filter(Boolean);
+}
+// Gemini tends to put the right answer in A or B, so the options are reshuffled here with a uniform
+// random order (Fisher–Yates, crypto random). The answer letter, the per-letter distractor rationale
+// and any "option B"-style mentions in the explanation text move with their options.
+function randInt(n) {
+    try {
+        const buf = new Uint32Array(1), lim = Math.floor(0x100000000 / n) * n;
+        do crypto.getRandomValues(buf); while (buf[0] >= lim);   // reject the tail so every value is equally likely
+        return buf[0] % n;
+    } catch { return Math.floor(Math.random() * n); }
+}
+function shuffleOptions(q) {
+    const L = 'ABCDE', perm = [0, 1, 2, 3, 4];   // perm[newIndex] = oldIndex
+    for (let i = perm.length - 1; i > 0; i--) { const j = randInt(i + 1); [perm[i], perm[j]] = [perm[j], perm[i]]; }
+    const newOf = {};                             // old letter -> new letter
+    perm.forEach((oldI, newI) => { newOf[L[oldI]] = L[newI]; });
+    const relabel = t => String(t || '').replace(/\b([Oo]ptions?|[Cc]hoices?|[Aa]nswers?)(\s*\(?)([A-E])\b/g, (m, w, sp, x) => w + sp + newOf[x]);
+    const r = {};
+    for (const [k, t] of Object.entries(q.r || {})) {
+        const K = String(k).trim().toUpperCase();
+        r[newOf[K] || k] = relabel(t);
+    }
+    return { ...q, o: perm.map(i => q.o[i]), a: newOf[q.a], p: relabel(q.p), r };
 }
 function geminiError(status, body) {
     const msg = (body && body.error && body.error.message) || '';
