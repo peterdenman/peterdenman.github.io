@@ -241,6 +241,26 @@
         .qt-coming ul { margin: 4px 0 0; padding-left: 18px; }
         .qt-coming li { margin-bottom: 2px; }
         .qt-add { margin: 0 0 10px; max-width: 420px; }
+        .ex-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        .ex-box { border: 1px solid #e2e8f0; border-radius: 6px; padding: 10px 12px; background: #f7fafc; min-width: 0; font-size: 0.88em; }
+        .ex-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 6px; color: #2d3748; }
+        .ex-head .link-btn { font-size: 0.95em; }
+        input.ex-filter { padding: 5px 8px; font-size: 0.95em; margin-bottom: 6px; }
+        .ex-lecs { max-height: 240px; overflow: auto; background: white; border: 1px solid #e2e8f0; border-radius: 4px; padding: 2px 8px; }
+        .ex-lecs label { display: flex; gap: 7px; align-items: baseline; padding: 4px 0; border-bottom: 1px solid #edf2f7; cursor: pointer; }
+        .ex-lecs label:last-child { border-bottom: 0; }
+        .ex-lecs label.off { color: #a0aec0; cursor: default; }
+        .ex-note { margin: 6px 0 0; font-size: 0.95em; }
+        .ex-file { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 4px 0; border-bottom: 1px solid #e2e8f0; overflow-wrap: anywhere; }
+        .ex-upload { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; font-weight: 600; color: #4a5568; }
+        .ex-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; margin-top: 12px; }
+        .ex-row .ex-name { flex: 1 1 220px; }
+        .ex-row .ex-num { flex: 0 0 110px; }
+        .ex-row .ex-go { flex: 0 0 auto; padding: 10px 20px; }
+        .ex-item { align-items: flex-start; }
+        .ex-item .muted { font-size: 0.92em; }
+        .ex-btns { display: flex; gap: 6px; flex-shrink: 0; }
+        @media (max-width: 700px) { .ex-grid { grid-template-columns: 1fr; } }
         .lec-guide { margin-top: 5px; font-size: 0.82em; color: #2d3748; }
         .lec-guide > summary { cursor: pointer; color: #2b6cb0; }
         .lec-guide[open] { background: white; border: 1px solid #e2e8f0; border-radius: 6px; padding: 6px 10px 8px; }
@@ -588,6 +608,38 @@
                 <span style="font-size:0.6em; color:#718096; font-weight:normal;"><span id="quizLecSummary"></span> <a style="margin-left:8px;" href="quiz.html" target="_blank" rel="noopener" title="Every written quiz, for anyone, no key needed">Share page</a></span>
             </h2>
             <div id="quizLectures"></div>
+        </div>
+        <div class="card" id="examCard">
+            <h2 style="display:flex; justify-content:space-between; align-items:baseline; gap:10px;">
+                <span>Practice exams</span>
+                <span style="font-size:0.6em; color:#718096; font-weight:normal;"><span id="examSummary"></span> <a style="margin-left:8px;" href="quiz.html?tab=exams" target="_blank" rel="noopener" title="Take the exams here, on any device">Share page</a></span>
+            </h2>
+            <p class="muted" style="margin-top:-4px;">Pick lectures and Gemini writes a full exam from their slides, in the style of any past exams you add, with images on some questions. Take it on the share page, under Exams.</p>
+            <div id="examCreator"></div>
+            <div id="examList"></div>
+            <details class="help" style="margin-top:12px;">
+                <summary>Exam settings</summary>
+                <div class="settings-grid" style="margin-top:8px;">
+                    <label class="field full">Image model <span class="qhint">a Gemini model that can draw (image generation usually needs billing turned on for your key)</span>
+                        <input type="text" id="examImgModelInput" spellcheck="false">
+                    </label>
+                    <label class="field full">Exam prompt <span class="qhint">the page adds the files, which lectures each batch of 10 covers, how many images, and the answer format</span>
+                        <textarea id="examPromptInput" rows="10" spellcheck="false"></textarea>
+                    </label>
+                </div>
+                <div class="btn-group">
+                    <button class="btn-primary" data-act="exam-save-settings">Save</button>
+                    <button class="btn-small" data-act="exam-reset-prompt">Reset prompt</button>
+                </div>
+                <div id="examSetStatus" class="status-msg"></div>
+                <ol>
+                    <li>Questions are written 10 at a time from the slides of the lectures you pick, spread evenly across them. Past exams only set the style, difficulty and which topics get weight.</li>
+                    <li>Every question's answer choices are shuffled, so the right answer is equally likely to be A to E.</li>
+                    <li>For questions with images, Gemini describes the figure, then the image model draws it. Images are saved in your GitHub repo (exam-images folder). If one can't be drawn, the question shows a short description of the image instead.</li>
+                    <li>Writing an exam takes a few minutes; keep this page open. If it stops (closed tab, quota), click <b>Continue</b>: it picks up where it left off.</li>
+                    <li>AI-drawn medical images can be inaccurate, and AI-written answer keys can be wrong. Each question names the lecture and slide it comes from.</li>
+                </ol>
+            </details>
         </div>
         <details class="card tool" id="quizCard">
             <summary class="tool-summary">Gemini settings <span class="tool-sub">API key, model, schedule and your prompt</span></summary>
@@ -5819,8 +5871,10 @@ async function loadLocalQuizFiles() {
     try {
         const keys = await idbKeys();
         const ids = new Set(lectureList(loadDb()).map(l => l.id));
-        for (const k of keys) if (!ids.has(String(k).split('|')[0])) await idbDel(k);   // lecture removed
+        const examKey = k => /^(pexam|eimg)\|/.test(String(k));   // past exams and not-yet-uploaded exam images
+        for (const k of keys) if (!examKey(k) && !ids.has(String(k).split('|')[0])) await idbDel(k);   // lecture removed
         localQuizFiles = new Set(keys.filter(k => ids.has(String(k).split('|')[0])));
+        localExamFiles = new Set(keys.filter(k => String(k).startsWith('pexam|')).map(k => String(k).slice(6)));
     } catch (err) { console.error(err); }
 }
 const hasLocalSlides = l => localQuizFiles.has(`${l.id}|slides`);
@@ -5956,7 +6010,10 @@ function cleanQuestions(raw) {
         let rationale = q.rationale || q.distractors || {};
         if (Array.isArray(rationale)) rationale = Object.fromEntries(rationale.map((r, i) => r && typeof r === 'object' ? [String(r.letter || 'ABCDE'[i]).charAt(0).toUpperCase(), String(r.why || r.text || '')] : ['ABCDE'[i], String(r || '')]));
         else if (typeof rationale === 'string') rationale = { _: rationale };
-        return shuffleOptions({ v: vignette, o: options, a: answer, p: String(q.pathway || q.mechanism || '').trim(), r: rationale, s: String(q.source || q.slide || '').trim() });
+        const f = q.figure && typeof q.figure === 'object' ? q.figure : null;
+        const fig = f && String(f.prompt || '').trim() ? { prompt: String(f.prompt).trim(), alt: String(f.caption || f.alt || '').trim() } : null;
+        const lec = parseInt(q.lecture, 10);
+        return shuffleOptions({ v: vignette, o: options, a: answer, p: String(q.pathway || q.mechanism || '').trim(), r: rationale, s: String(q.source || q.slide || '').trim(), ...(fig ? { fig } : {}), ...(lec > 0 ? { lec } : {}) });
     }).filter(Boolean);
 }
 // Gemini tends to put the right answer in A or B, so the options are reshuffled here with a uniform
@@ -6424,7 +6481,7 @@ function quizClick(act, el) {
         case 'qz-end': quizView.summary = true; renderQuiz(); return true;
         case 'qz-goto': quizView.summary = false; quizView.i = +el.dataset.i; renderQuiz(); return true;
     }
-    return false;
+    return examClick(act, el);
 }
 // Finished quizzes older than QUIZ_KEEP_DAYS keep only their score
 function pruneQuizzes(db) {
@@ -6435,6 +6492,678 @@ function pruneQuizzes(db) {
     }));
     return changed;
 }
+
+// ============================================================
+// PRACTICE EXAMS (Gemini) — one exam from several lectures' slides, styled on past exams you upload,
+// with Gemini-drawn images for some questions. Exams are taken on the share page (quiz.html, Exams tab).
+// Past exams stay on this device (IndexedDB, keys "pexam|<id>"); questions sync in database.json (db.exams);
+// images go to the GitHub repo as exam-images/<exam id>/<n>.jpg, since they're too big for database.json.
+// ============================================================
+const DEFAULT_EXAM_PROMPT = `You are writing questions for a practice block exam for a second-year medical student in a pre-clinical course. The exam covers several lectures. You receive all the lecture materials with every request, and the questions are written in batches of 10. Each request says which lectures the batch covers, how many questions come from each, and how many use an image.
+
+The practice exam is only useful if it matches the real block exam in look, wording, and above all difficulty. The usual way a generated exam fails is by being harder, wordier, and more obscure than the real one. Read "WHAT THE REAL EXAM IS LIKE" and Step 4 with that in mind.
+
+======================================================
+INPUTS
+======================================================
+1. LECTURES (headed "LECTURE n: name"): slide decks, with speaker notes when included. They are the ONLY source of tested content. Speaker notes count as lecture content. They often hold the answers to the study questions and the explanations for the cases.
+2. TOPIC QUIZZES (headed "TOPIC QUIZ FOR LECTURE n"), when provided: the readiness or practice quiz the course faculty wrote for that lecture. They show which points the instructor thinks deserve a question and how the instructor phrases them.
+3. PAST EXAMS (headed "PAST EXAM"), when provided: past graded weekly quizzes or block exams. They are the best guide to format, length, tone, difficulty, and how many questions a lecture's content gets. Most of their content comes from lectures that are not in this exam, so use them for style only.
+4. ALREADY IN THIS EXAM, when present: the questions written in earlier batches. Step 2 says how to avoid repeating them.
+5. THIS BATCH: how many questions to write, from which lectures, and how many use an image. Follow the counts exactly.
+
+======================================================
+WHAT THE REAL EXAM IS LIKE
+======================================================
+- The same faculty write the weekly quizzes and the block exam, largely by reusing their own material. An end-of-lecture case comes back with the same clinical picture and a different lead-in. A practice-quiz question comes back with a new patient. A study question from an SLO review slide becomes a multiple-choice question.
+- Treat the block exam as closed book: the student has studied the slides but does not have them open. Recall of the points the lecture stresses is the whole challenge, which is one more reason to keep every question on those points.
+- Questions from different lectures are mixed together, so each stem must make clear on its own what it is about. Nothing in it may depend on knowing which lecture it came from.
+- Most questions take one step. The stem often states the diagnosis, the defective protein, or the drug, and then asks one thing about it: its mechanism, the normal function, a lab finding, or a treatment. When the diagnosis is withheld, the findings are the classic ones from the slides, and the question asks either what the condition is or one fact about it.
+- Stems are plain. The thing being tested is described by its textbook features, the way the slide describes it.
+- The course director has annotated past quizzes to say that he tries to remove "picky little details" and that certain items were "over the top." Hold yourself to that standard: mainstream points, asked directly.
+
+======================================================
+STEP 1: DECIDE WHAT KIND OF LECTURE EACH ONE IS (internal; do not output)
+======================================================
+For each lecture in this batch:
+- CLINICAL: teaches disorders, deficiencies, or drugs through patients (for example vitamin deficiencies or lipid disorders). A lecture that names a disease or drug for most of its mechanisms counts as clinical.
+- MECHANISM: teaches a pathway or process with few or no patients (for example transcription or DNA replication).
+- QUANTITATIVE: teaches a calculation, or how to read a graph or data set (for example pharmacokinetics, enzyme kinetics, or acid-base).
+A lecture can be a blend. The type decides that lecture's question mix in Step 3.
+
+======================================================
+STEP 2: BUILD A TEST BLUEPRINT (internal; do not output)
+======================================================
+For each lecture in this batch, list its anchors. In order of yield:
+  1. End-of-lecture cases and practice questions on the slides.
+  2. Questions in that lecture's topic quiz.
+  3. SLO review slides: the instructor's study questions and their answers in the notes.
+  4. Comparison tables and anything marked "be able to differentiate."
+  5. Content in red or bold, repeated across slides, or called important in the notes.
+
+Allocate this batch's questions:
+- Write exactly the number THIS BATCH gives for each lecture. Set each question's "lecture" to the lecture its correct answer comes from.
+- At least 7 of every 10 questions come from anchors 1-4 when the lectures have that many. The rest come from anchor 5.
+- Spread each lecture's questions across its SLOs. Check ALREADY IN THIS EXAM first, and give SLOs that have no question yet priority. Once every SLO of a lecture has a question, heavily emphasized comparison topics may get a second or third.
+- No two questions in the whole exam (this batch plus ALREADY IN THIS EXAM) share the same correct answer or test the same fact. In a quantitative lecture, no two questions use the same calculation.
+
+How to reuse an anchor:
+- Keep the clinical picture recognizable, and keep the cause one that the lecture names for that condition. Change the patient's age, sex, and setting.
+- Change what is asked by moving sideways on the same slide: from the vitamin to its coenzyme form, the enzyme that depends on it, the type of reaction, the distinguishing lab finding, the inheritance pattern, or the treatment.
+- Never copy or lightly reword an anchor's stem. Opposition questions (below) are the one case where the lead-in and options are kept.
+
+Using more than one lecture:
+- Block exams draw distractors from neighboring lectures. A distractor may come from another lecture in this exam when it belongs to the same category as the answer and that lecture teaches it. The correct answer and every fact the student needs from the stem come from the lecture the question is assigned to.
+
+OPPOSITION QUESTIONS (about 1 per batch of 10; 2 or 3 in a 30-question exam)
+The instructor often reuses one option set across several questions and changes the stem so that a different option is correct: three vignettes that share the same five gene defects, or the same drug problem asked for first-order and then zero-order elimination. Students learn the differences between look-alike items this way.
+- Pick a source question from a topic quiz, a lecture case, or a past-exam question on one of these lectures' topics. Pick one of its INCORRECT options that the lecture teaches well enough to support a full stem. Prefer the option the lecture contrasts most directly with the original answer, such as its neighbor in a comparison table.
+- Keep the source question's lead-in and its options. If the source has 4 options, add one from the same family. If it has 6, drop the least plausible distractor.
+- Rewrite the stem so that the chosen option is now the single best answer. Change the findings the lecture uses to tell the two items apart, and remove every clue that pointed to the original answer. Change the patient's age and sex. For a calculation, change one condition and adjust the numeric options so that the new answer is among them.
+- The new stem must stand on its own. A student who never saw the source question should find it a normal, fair question that passes every Step 4 test.
+- Do not build an opposition question on an option the lecture mentions only in passing, and do not alter a non-numeric option to make the flip work. If no source question qualifies in this batch, write none rather than force one.
+- Each opposition question in the exam uses a different source question (check ALREADY IN THIS EXAM), and its correct answer is shared by no other question.
+- In the explanation, include one sentence naming the finding that separates this answer from the source question's answer. End the source line with "Opposition of [quiz, case or exam name] Q[number]".
+- Opposition questions count toward the anchor questions and toward the Step 3 mix in whatever format they take.
+
+SKIP: slides or notes labeled trivia, history of discovery, epidemiology percentages, cartoons, "Other Resources," optional reading, and anything the instructor says will not be tested, calls "not a take-home point," or marks as beyond scope.
+
+======================================================
+STEP 3: QUESTION MIX
+======================================================
+Question formats:
+- Clinical vignette: a patient, 2-5 sentences plus any lab list.
+- Scenario: one or two sentences about a student, a researcher, or a lab observation, followed by a direct question. Use it when there is no patient.
+- Short conceptual: a one- or two-sentence stem with no framing. Examples of the format: "Which compound regulates both X and Y?" or "Which of the following is true regarding the regulation of X?"
+- Data interpretation: a lab panel, lipid panel, acylcarnitine profile, ABG, short sequence, or small table that the student must interpret. Use only the data types the lecture teaches.
+- Calculation: a numeric problem solved with the lecture's formulas.
+
+Mix by lecture type, applied to each lecture's share of the batch and rounded:
+- CLINICAL: 6 clinical vignettes, 2 short conceptual, 2 data interpretation (per 10).
+- MECHANISM: 5 short conceptual, 3 scenario, 2 data interpretation. Use a patient only where the lecture ties the mechanism to a named disease or drug.
+- QUANTITATIVE: 4 calculation, 3 data interpretation, 3 short conceptual.
+For a blended lecture, split in proportion. If the lecture teaches no data to interpret, give those slots to the main format for that lecture type. Across the whole exam, keep the mix close to these ratios; use ALREADY IN THIS EXAM to even it out. Image questions count in the format they take (usually clinical vignette or data interpretation).
+
+======================================================
+STEP 4: DIFFICULTY (the part that most often goes wrong)
+======================================================
+Count the inferences a student must make between the stem and the answer.
+- Diagnosis, defect, or drug stated in the stem: one inference.
+- Diagnosis withheld: at most two. The student recognizes the condition, then names one fact about it. In an image question, recognizing what the image shows is the first inference.
+- Never chain through a third link. Disorder -> depleted precursor -> vitamin -> coenzyme -> function is a chain, not a question. If an anchor needs that chain, state the middle links in the stem or ask about a nearer link.
+
+Describe the tested item by the positive, classic features the slides use. A stem that identifies something by what it does not do, or by a list of oblique properties the student has to decode, is a riddle. If working out what the stem is talking about is harder than answering the question, rewrite the stem.
+
+State the diagnosis, mutation, or drug in the stem whenever the question is about mechanism, normal physiology, a lab finding, or treatment. Withhold it only when recognizing it is the point of the question.
+
+Do not make an answer depend on a memorized number (a storage time, rate, size, repeat count, or percentage) unless an SLO or study question asks for that comparison. When one does, ask it the simple way (which lasts longest, which comes first) and keep the numbers out of the options.
+
+Do not invent a disease, experiment, mutation, or drug that the lecture does not mention in order to frame a question. With no patient available, use a scenario stem or a short conceptual stem.
+
+Every question must pass two tests:
+- One-slide test: a student who recognizes the topic could confirm the answer on one slide, with its notes.
+- Cover-the-options test: a prepared student can answer from the stem and lead-in (and the image, if there is one) before seeing the options.
+
+Difficulty should come only from telling apart closely related items that the lecture teaches side by side.
+
+======================================================
+STEP 5: IMAGE QUESTIONS
+======================================================
+THIS BATCH says how many questions use an image. Put the images on the questions where a real exam would most naturally show one. If these lectures truly have nothing a real exam would show as an image, write fewer image questions rather than invent one.
+
+What can be an image:
+- Only something the lecture itself shows as an image or figure: a photomicrograph, gross specimen, clinical photo (a rash or physical finding), radiograph or CT, blood smear, ECG strip, pedigree, graph (for example a Lineweaver-Burk plot or a dose-response curve), or a pathway schematic.
+- The image shows the same finding the slide shows, with the classic, unmistakable look the slide teaches. Never test a fine visual detail that a drawing could get wrong: exact cell counts, subtle shades of a stain, small structures, or anything that needs a scale bar.
+
+How the question uses it:
+- The image replaces words. The stem names what is shown ("A photomicrograph of the patient's peripheral blood smear is shown.") and gives the context the student needs, but does not state the image's key finding in words.
+- Every Step 4 rule still applies. Recognizing the image is the first inference, and the question asks one fact about what it shows.
+- Data tables, lab panels, and sequences are never images. Write them in the stem as text.
+
+The "figure" field:
+- "prompt": a description for an illustrator who has never seen the lecture. Give the subject; the modality, stain, or view; the magnification where it matters; the key finding and where it sits in the frame; the normal background around it; and the style (a realistic photomicrograph, a realistic clinical photo, a clean textbook schematic). For a graph, give the axes with their exact titles and units, the shape and position of each curve, and any labels on the curves. For a pedigree, give each generation, the symbols, and which are shaded.
+- No words, letters, or labels in the image, except axis titles and curve labels on a graph, pedigree symbols, or a single arrow when the question needs one. Never put the answer in the image: no label naming the structure, cell, drug, or diagnosis.
+- "caption": one plain sentence describing what the image shows, including the key finding. It is shown only if the image cannot be drawn, so a student must be able to answer from the caption in place of the image.
+
+======================================================
+STEP 6: HOUSE STYLE
+======================================================
+CLINICAL VIGNETTES
+- Open with "A [age]-year-old [man/woman/infant/boy/girl]..." Include the setting, relevant history (diet, alcohol, medications, surgery, family history), symptoms, and exam findings, using the classic descriptors the lecture uses.
+- When labs matter, list them one per line (with a line break) with values and units. Add the normal range in parentheses when the student needs it to read the value, e.g.:
+    Triglycerides: 750 mg/dL (normal <150)
+    MCV: 110 fL
+    Serum methylmalonic acid: elevated
+- All clues point to the same answer. Do not plant trick red herrings.
+- Every clinical detail should help the student recognize the condition. Do not attach a patient to a pure recall question.
+
+SCENARIO STEMS
+- One or two sentences, then the question. The scenario describes the item plainly. The question asks the student to name it or to state one fact about it.
+
+LEAD-INS
+- The lead-in is its own final sentence and makes sense when read alone. Do not fold the question into a sentence that is still delivering clues.
+- Use the course's plain phrasings:
+    "Which of the following is the most likely diagnosis?"
+    "Which of the following is most likely deficient in this patient?"
+    "Which of the following enzyme activities is most likely decreased in this patient?"
+    "Which of the following best explains...?"
+    "Which of the following best describes the normal mechanism by which...?"
+    "Which of the following best describes the inheritance pattern of this patient's condition?"
+    "Which of the following is the most appropriate treatment?"
+- Word the lead-in as plainly as the course does. Keep an adjective or adverb only when the meaning depends on it.
+
+CALCULATIONS
+- Use the formulas and rules of thumb exactly as the lecture gives them. For example, if the slides use t1/2 = 0.7 x Vd / CL, use 0.7.
+- One or two calculation steps. Choose numbers so that each step comes out clean, and space the options so that rounding cannot change the answer.
+- The stem may include one routine value that is not needed, such as body weight, as the real exam does. Include no other unused numbers.
+- The explanation shows every line of the arithmetic.
+
+SEQUENCES AND DATA
+- Sequences are 12 nucleotides or fewer, written in codon groups when the reading frame matters.
+- Present a table as a small text table in the stem. Only image questions refer to an image.
+
+ANSWER OPTIONS
+- Exactly 5 options, single best answer.
+- All 5 options come from the same category: vitamins, enzymes, lipoproteins, transporters, disorder names, inheritance patterns, organelles, drugs, lab changes, or mechanisms.
+- When the answer is a thing, each option is short and concrete. When the answer is a mechanism or process, each option is a single-clause phrase of 12 words or fewer.
+- Paired options are encouraged when the lecture teaches a contrast, with each half 6 words or fewer. Examples: "Free carnitine decreased / long-chain acylcarnitines increased"; "Enterocytes; lymphatic system".
+- Distractors come from the lecture itself, ideally from the same slide, table, or family as the answer (other vitamins covered, other hyperlipidemia types, other carnitine-shuttle defects), or from another lecture in this exam as Step 2 allows. The best distractors are the conditions the lecture explicitly asks students to differentiate. Each distractor must be wrong for a reason the lectures give.
+- A value or phrase that appears in every option tests nothing. Remove it.
+- Do not use genetics or biochemistry jargon that does not appear on the slides.
+- Keep options parallel in length and grammar. The correct answer must not be the longest or most specific option.
+- Never use "all of the above," "none of the above," or EXCEPT/NOT stems.
+- The page shuffles the options after you write them, so their order does not matter. For the same reason, never refer to an option by its letter in the explanation or the rationale; name it instead ("Spectrin is wrong because...").
+
+======================================================
+SOURCE RULES
+======================================================
+- Every fact in the stem, correct answer, distractors, explanation, and figure must be stated in or directly derivable from the lecture slides or their notes. If a classic board fact is not in the lectures, do not use it.
+- You MAY test the same core concepts that the topic quizzes and lecture cases test, because the real exam does this. Follow "How to reuse an anchor" in Step 2.
+- Do not write a question on content that appears only in the past exams and not in these lectures.
+- If a slide appears to conflict with standard references, do not build a question on that point.
+- Do not test ATP-yield arithmetic or exact prevalence numbers.
+
+======================================================
+FINAL CHECK (internal; do not output)
+======================================================
+Answer each question yourself from the stem (and the figure description) alone, then confirm:
+- Which slide or note supports the correct answer, and that each distractor is wrong according to the lectures.
+- The inference count is within the Step 4 limit.
+- The question passes the one-slide test and the cover-the-options test.
+- The lead-in stands alone, the options are parallel, and the correct answer is not the longest.
+- For a calculation, recompute from scratch and confirm that exactly one option matches.
+- For an opposition question, no clue still points to the source question's original answer, and that original answer is now wrong for a reason the lecture gives.
+- For an image question, the stem does not give away in words what the image shows, the figure matches a figure in the lecture, the image contains no answer, and the caption alone would let a student answer.
+Replace any question that fails rather than patching it. Then check the batch as a whole: the count from each lecture matches THIS BATCH, the number of image questions, the format mix, SLO coverage, and no repeated answers or facts with ALREADY IN THIS EXAM.
+
+======================================================
+STYLE EXEMPLARS
+======================================================
+These are real quiz questions from OTHER lectures (Example H was written to show the image format). They show format and difficulty only. Never reuse their content, even if one happens to come from a lecture you were given. Notice how little decoding each stem needs.
+
+Example A (clinical vignette with labs; diagnosis withheld; two steps):
+A 22-year-old man presents with fatigue, jaundice, and dark urine two days after starting trimethoprim-sulfamethoxazole for a urinary tract infection. Laboratory studies show:
+  Hemoglobin: 8.5 g/dL
+  Reticulocyte count: elevated
+  Haptoglobin: decreased
+  Peripheral smear: bite cells
+Which of the following best describes the inheritance pattern of this patient's underlying condition?
+A. Autosomal dominant  B. Autosomal recessive  C. X-linked recessive  D. X-linked dominant  E. Mitochondrial
+Answer: C
+
+Example B (clinical vignette; diagnosis stated; one step):
+A 58-year-old man with chronic granulomatous disease is at increased risk for infections with catalase-positive organisms. Which of the following enzymes normally converts superoxide anion into hydrogen peroxide to allow downstream killing of bacteria?
+A. Myeloperoxidase  B. Superoxide dismutase  C. Glutathione peroxidase  D. Catalase  E. NADPH oxidase
+Answer: B
+
+Example C (clinical vignette; mechanism-phrase options):
+A 3-day-old term newborn with poorly controlled hyperbilirubinemia becomes lethargic and develops a high-pitched cry. Physical exam reveals hypotonia and poor feeding. Which of the following best explains the underlying mechanism responsible for this infant's neurologic findings?
+A. Direct bilirubin accumulation causing hepatocellular toxicity
+B. Unconjugated bilirubin deposition in the basal ganglia and brainstem nuclei
+C. Increased intracranial pressure from cerebral edema
+D. Antibody-mediated demyelination of peripheral nerves
+E. Complement-mediated hemolysis of neuronal cells
+Answer: B
+
+Example D (scenario; the item is described by its classic features and the student names it):
+A researcher is studying the regulation of a eukaryotic gene involved in immune signaling. She identifies a highly conserved DNA sequence approximately 25 base pairs upstream of the transcription start site that binds general transcription factors and facilitates RNA polymerase II recruitment. Which of the following gene elements is most likely being described?
+A. TATA box  B. Polyadenylation signal  C. CAAT box  D. Enhancer  E. Splice acceptor site
+Answer: A
+
+Example E (short conceptual):
+Which compound regulates both the pyruvate dehydrogenase complex and the TCA cycle?
+A. NADH  B. NADPH  C. FADH2  D. Malonyl-CoA  E. Acetyl-CoA
+Answer: A
+
+Example F (data interpretation):
+A 35-year-old woman presents with persistent vomiting for 3 days. Arterial blood gas reveals:
+  pH: 7.52
+  PaCO2: 46 mm Hg
+  HCO3-: 34 mEq/L
+Which of the following is the best classification of this acid-base disorder?
+A. Chronic respiratory alkalosis  B. Acute metabolic acidosis  C. Metabolic alkalosis  D. Mixed metabolic and respiratory acidosis  E. Acute respiratory acidosis
+Answer: C
+
+Example G (calculation; note the unused body weight and the worked explanation):
+A 60-year-old man who weighs 80 kg is administered 400 mg of a drug by slow IV push. The drug undergoes rapid distribution. Thirty minutes later the serum concentration is 40 mg/dL. An hour after that, the serum concentration is 30 mg/dL. If the drug follows first-order elimination, what would the serum concentration be in another hour?
+A. 17.5 mg/dL  B. 18.5 mg/dL  C. 20.0 mg/dL  D. 22.5 mg/dL  E. 25.0 mg/dL
+Answer: D
+Explanation: First-order elimination removes a constant proportion of drug per unit time. Going from 40 to 30 mg/dL is a 25% decrease, so the next hour leaves 75% of 30 mg/dL = 22.5 mg/dL.
+
+Example H (image question; diagnosis withheld; two steps):
+A 7-year-old boy is brought to the clinic for fatigue and episodes of jaundice. His father had his spleen removed as a teenager. Examination shows splenomegaly. A photomicrograph of his peripheral blood smear is shown. Which of the following proteins is most likely defective in this patient?
+A. Spectrin  B. Glucose-6-phosphate dehydrogenase  C. Pyruvate kinase  D. Beta-globin chain  E. Ferrochelatase
+Answer: A
+figure: {"prompt": "Realistic light-microscopy photomicrograph of a Wright-Giemsa-stained peripheral blood smear at oil immersion. Many small, round, densely red cells with no central pallor (spherocytes) are scattered among a few normal biconcave red cells that have central pallor. One slightly larger, bluish-gray red cell (polychromasia). Pale neutral background. No text, labels, or arrows.", "caption": "Peripheral blood smear with many small, round red cells that lack central pallor."}
+
+======================================================
+OUTPUT
+======================================================
+Return each batch in the JSON format given at the end of the request ("HOW TO RETURN THE QUESTIONS"), with no other text. The fields hold:
+- "lecture": the number of the lecture the question is assigned to.
+- "vignette": the stem and lead-in. Put each lab value on its own line.
+- "options": the 5 option texts, without letters.
+- "answer": the letter of the correct option.
+- "pathway": the Explanation: 2-4 sentences in the voice of a course answer key, explaining why the answer is correct using the mechanism taught on the slides. For a calculation, every line of the arithmetic. For an opposition question, the sentence naming the separating finding.
+- "rationale": one sentence per incorrect option, keyed by its letter, naming the option rather than its letter.
+- "source": "[Lecture name] - [SLO number and slide title]", ending with "Opposition of [name] Q[number]" for an opposition question.
+- "figure": null, or {"prompt": ..., "caption": ...} for an image question as Step 5 describes.`;
+
+const EXAM_FORMAT = `=== HOW TO RETURN THE QUESTIONS ===
+Return JSON only (no Markdown, no other text), in exactly this shape:
+{"questions":[{"lecture":1,"vignette":"the clinical vignette and lead-in question","options":["option A text","option B text","option C text","option D text","option E text"],"answer":"C","pathway":"Step 1 (...) -> Step 2 (...)","rationale":{"A":"why A is incorrect","B":"why B is incorrect","D":"why D is incorrect","E":"why E is incorrect"},"source":"lecture name and slide number or title","figure":null}]}
+- "lecture": the number of the lecture the question comes from (from the LECTURE headings).
+- "options": exactly 5 strings in order A to E, without the letters.
+- "answer": the single letter of the correct option.
+- "pathway": the explanation of why the answer is correct.
+- "rationale": one sentence per incorrect option, keyed by letter (name the option in the sentence, not its letter).
+- "source": the lecture name and the SLO or slide the fact comes from.
+- "figure": null for a question without an image. For a question with an image: {"prompt":"full description of the image for the illustrator","caption":"one plain sentence describing what the image shows, shown to the student only if the image can't be drawn"}.`;
+
+const EXAM_IMAGE_PREFIX = 'Create one image for a medical board exam question (USMLE style). It must look like a real exam figure: accurate, clean, neutral background, no captions, no watermark, and no words or letters in the image except what the description asks for (axis titles, curve labels, pedigree symbols, an arrow). Description: ';
+const EXAM_BATCH = 10;                  // questions per Gemini request
+const EXAM_DEFAULTS = { imageModel: 'gemini-nano-banana-2.1', prompt: DEFAULT_EXAM_PROMPT };
+const examSettings = (db = loadDb()) => {
+    const s = db.examSettings || {};
+    return { imageModel: (s.imageModel || EXAM_DEFAULTS.imageModel).trim(), prompt: s.prompt && s.prompt.trim() ? s.prompt : EXAM_DEFAULTS.prompt };
+};
+const examList = db => Array.isArray(db.exams) ? db.exams : [];
+const examFiles = db => Array.isArray(db.examFiles) ? db.examFiles : [];
+let localExamFiles = new Set();         // past-exam ids saved on this device
+let examForm = { name: '', lec: new Set(), skip: new Set(), n: 30, imgs: 6 };   // skip: past exams left out of this exam
+let examBuilding = null;                // { id, text }
+const examMsgs = new Map();             // exam id -> last error, for its row
+let examCreatorSig = '';
+
+function setExam(id, fn) {
+    const db = loadDb();
+    const e = examList(db).find(x => x.id === id);
+    if (!e) return null;
+    e.q = e.q || [];
+    fn(e, db);
+    saveDb(db);
+    return e;
+}
+const getExam = id => examList(loadDb()).find(x => x.id === id);
+const examReady = e => !!(e && e.done && Array.isArray(e.q) && e.q.length);
+const examShareUrl = id => new URL(`quiz.html?e=${encodeURIComponent(id)}`, location.href).href;
+function examStep(text) { if (examBuilding) examBuilding.text = text; renderExamList(); }
+
+// ---------- past exams on this device ----------
+async function addPastExams(files) {
+    let bad = 0;
+    for (const file of files) {
+        if (/\.(ppt|doc)$/i.test(file.name) || !/\.(pdf|pptx|docx|txt|md)$/i.test(file.name)) { bad++; continue; }
+        const id = 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+        try { await idbPut(`pexam|${id}`, { name: file.name, type: file.type, blob: file, added: new Date().toISOString() }); }
+        catch (err) { console.error(err); examMsg('This browser couldn’t save the file (private window or storage full).', true); return; }
+        localExamFiles.add(id);
+        const db = loadDb();
+        db.examFiles = [...examFiles(db), { id, name: file.name, size: file.size, added: todayKey() }];
+        saveDb(db);
+    }
+    examMsg(bad ? `${bad} file${bad === 1 ? '' : 's'} skipped: use PDF, PowerPoint (.pptx), Word (.docx) or text. Old .ppt/.doc files can’t be read.` : '', !!bad);
+    renderExamTab(true);
+}
+async function removePastExam(id) {
+    try { await idbDel(`pexam|${id}`); } catch {}
+    localExamFiles.delete(id);
+    examForm.skip.delete(id);
+    const db = loadDb();
+    db.examFiles = examFiles(db).filter(f => f.id !== id);
+    saveDb(db);
+    renderExamTab(true);
+}
+
+// ---------- writing the questions ----------
+// Which lecture each question comes from: round-robin, so every batch of 10 is spread across the lectures
+const examPlan = (nLecs, n) => Array.from({ length: n }, (_, i) => i % nLecs);
+async function examSourceParts(lecs, pastIds, inlineBytes) {
+    const budget = { left: inlineBytes };
+    const parts = [{ text: examSettings().prompt }];
+    for (const [i, l] of lecs.entries()) {
+        const f = await idbGet(`${l.id}|slides`);
+        if (!f) throw new Error(`The slides for “${l.name}” aren’t saved on this device.`);
+        parts.push({ text: `\n\n=== LECTURE ${i + 1}: ${l.name} ===` });
+        parts.push(...await fileParts(f, budget));
+    }
+    for (const [i, l] of lecs.entries()) {   // each lecture's practice quiz, when it has one: the faculty's own questions on it
+        const f = await idbGet(`${l.id}|practice`).catch(() => null);
+        if (!f) continue;
+        parts.push({ text: `\n\n=== TOPIC QUIZ FOR LECTURE ${i + 1}: ${l.name} ===` });
+        parts.push(...await fileParts(f, budget));
+    }
+    for (const id of pastIds) {
+        const f = await idbGet(`pexam|${id}`);
+        if (!f) continue;
+        parts.push({ text: `\n\n=== PAST EXAM: ${f.name} (style, difficulty and topic weighting only; do not reuse its questions or scenarios) ===` });
+        parts.push(...await fileParts(f, budget));
+    }
+    return { parts, sentPdf: budget.left < inlineBytes };
+}
+function examBatchParts(e, lecs, start, k) {
+    const plan = examPlan(lecs.length, e.n).slice(start, start + k);
+    const counts = lecs.map((l, i) => [i, plan.filter(x => x === i).length]).filter(([, c]) => c);
+    const figsSoFar = e.q.filter(q => q.fig).length;
+    const batchesLeft = Math.ceil((e.n - start) / EXAM_BATCH);
+    const wantImgs = Math.min(k, Math.max(0, Math.ceil((e.imgs - figsSoFar) / batchesLeft)));
+    const parts = [];
+    if (e.q.length) parts.push({ text: `\n\n=== ALREADY IN THIS EXAM ===\nThese questions are already written. Test different facts and write new vignettes:\n${e.q.map((q, i) => `${i + 1}. ${q.v.slice(0, 220)}`).join('\n')}` });
+    parts.push({ text: `\n\n=== THIS BATCH ===\nWrite exactly ${k} new questions (questions ${start + 1}–${start + k} of a ${e.n}-question exam):\n${counts.map(([i, c]) => `- ${c} from Lecture ${i + 1} (${lecs[i].name})`).join('\n')}\n${wantImgs ? `Exactly ${wantImgs} of these ${k} questions must be built around an image (fill in "figure"); the rest have "figure": null.` : 'None of these questions use an image: "figure" is null for every question.'}` });
+    parts.push({ text: '\n\n' + EXAM_FORMAT });
+    return parts;
+}
+
+// ---------- drawing the images ----------
+async function drawExamImage(prompt) {
+    const key = gemKey(), model = examSettings().imageModel;
+    const call = withConfig => fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+        body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: EXAM_IMAGE_PREFIX + prompt }] }], generationConfig: { responseModalities: ['TEXT', 'IMAGE'], ...(withConfig ? { imageConfig: { aspectRatio: '4:3' } } : {}) } })
+    });
+    let res = await call(true);
+    if (res.status === 400) res = await call(false);   // older image models don't take imageConfig
+    let body = null;
+    try { body = await res.json(); } catch {}
+    if (!res.ok) {
+        const msg = (body && body.error && body.error.message) || '';
+        const fatal = Object.assign(new Error(
+            res.status === 404 ? `Gemini doesn’t know the image model “${model}”. Check it in Exam settings.`
+            : res.status === 429 ? 'Gemini’s image quota is used up (image models usually need billing turned on for your key). Click Continue later; for new exams you can set “With images” to 0.'
+            : geminiError(res.status, body)), { fatal: true });
+        if (res.status === 400 && !/api key/i.test(msg)) { fatal.fatal = false; fatal.message = `Gemini couldn’t draw this image${msg ? ` (${msg})` : ''}.`; }
+        throw fatal;
+    }
+    const cand = body && body.candidates && body.candidates[0];
+    const part = cand && ((cand.content && cand.content.parts) || []).find(p => p.inlineData || p.inline_data);
+    if (!part) throw new Error(`Gemini didn’t draw this image${cand && cand.finishReason && cand.finishReason !== 'STOP' ? ` (${cand.finishReason})` : ''}.`);
+    const d = part.inlineData || part.inline_data;
+    return shrinkImage(await (await fetch(`data:${d.mimeType || d.mime_type || 'image/png'};base64,${d.data}`)).blob());
+}
+// JPEG, at most 1100 px on the long side, so each image is ~100–200 KB in the repo
+async function shrinkImage(blob) {
+    const bmp = await createImageBitmap(blob);
+    const s = Math.min(1, 1100 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement('canvas');
+    c.width = Math.round(bmp.width * s); c.height = Math.round(bmp.height * s);
+    const g = c.getContext('2d');
+    g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+    g.drawImage(bmp, 0, 0, c.width, c.height);
+    return new Promise((resolve, reject) => c.toBlob(b => b ? resolve(b) : reject(new Error('Couldn’t save the image.')), 'image/jpeg', 0.85));
+}
+const ghPathUrl = (gh, path) => gh.url.replace(/database\.json$/, path);
+async function uploadExamImage(id, j, blob) {
+    const gh = ghInfo();
+    if (!gh) throw new Error('Exam images are saved to your GitHub repo, and GitHub sync isn’t set up on this device. Add it in Settings and click Continue, or write exams with Images set to 0.');
+    const path = `exam-images/${id}/${j + 1}.jpg`, url = ghPathUrl(gh, path);
+    const content = await blobToBase64(blob);
+    let sha;
+    for (let tries = 0; tries < 4; tries++) {
+        const res = await fetch(url, { method: 'PUT', headers: { ...gh.headers, 'Content-Type': 'application/json' }, body: JSON.stringify({ message: 'Exam image', content, ...(sha ? { sha } : {}) }) });
+        if (res.ok) return path;
+        if (res.status === 401 || res.status === 403) throw new Error('GitHub didn’t accept the token for uploading exam images (it needs Contents: write).');
+        const r = await fetch(url, { headers: gh.headers, cache: 'no-store' });   // file already there (422) or the branch moved (409)
+        sha = r.ok ? (await r.json()).sha : undefined;
+        await new Promise(ok => setTimeout(ok, 1200 * (tries + 1)));
+    }
+    throw new Error('Couldn’t upload an exam image to GitHub. Click Continue to try again.');
+}
+async function deleteExamImages(id) {
+    const gh = ghInfo();
+    if (!gh) return;
+    try {
+        const r = await fetch(ghPathUrl(gh, `exam-images/${id}`), { headers: gh.headers, cache: 'no-store' });
+        if (!r.ok) return;
+        for (const f of await r.json()) {
+            await fetch(ghPathUrl(gh, f.path), { method: 'DELETE', headers: { ...gh.headers, 'Content-Type': 'application/json' }, body: JSON.stringify({ message: 'Delete exam image', sha: f.sha }) });
+        }
+    } catch (err) { console.error(err); }
+}
+
+// ---------- the whole exam: questions first, then images; picks up where it stopped ----------
+async function buildExam(id) {
+    if (examBuilding) return;
+    let e = getExam(id);
+    if (!e) return;
+    examBuilding = { id, text: 'Starting…' };
+    examMsgs.delete(id);
+    setExam(id, x => { delete x.err; });
+    renderExamTab(true);
+    try {
+        if (!gemKey()) throw new Error('Add your Gemini API key in Gemini settings first.');
+        const all = lectureList(loadDb());
+        const lecs = e.lectures.map(x => all.find(l => l.id === x.id) || { id: x.id, name: x.name });
+        const missing = lecs.filter(l => !localQuizFiles.has(`${l.id}|slides`));
+        if (missing.length && e.q.length < e.n) throw new Error(`The slides for ${missing.map(l => `“${l.name}”`).join(', ')} aren’t on this device.`);
+        let src = null, inline = INLINE_BUDGET, tries = 0;
+        while ((e = getExam(id)) && e.q.length < e.n) {
+            if (++tries > Math.ceil(e.n / EXAM_BATCH) + 3) throw new Error('Gemini kept returning too few usable questions. Click Continue to try again.');
+            if (!src) { examStep('Reading the lecture slides and past exams…'); src = await examSourceParts(lecs, e.pastExams.map(p => p.id), inline); }
+            const start = e.q.length, k = Math.min(EXAM_BATCH, e.n - start);
+            examStep(`Writing questions ${start + 1}–${start + k} of ${e.n}…`);
+            let qs;
+            try { qs = await askGemini([...src.parts, ...examBatchParts(e, lecs, start, k)]); }
+            catch (err) {
+                if (err && err.blocked && src.sentPdf) { inline = 0; src = null; continue; }   // blocked with PDFs: try again with the slides as text
+                throw err;
+            }
+            qs = qs.slice(0, k).map(q => { const L = lecs[(q.lec || 0) - 1], out = { ...q }; delete out.lec; if (L) out.ln = L.name; return out; });
+            if (qs.length) setExam(id, x => { x.q.push(...qs); });
+        }
+        // images
+        const todo = e.q.map((q, j) => [q, j]).filter(([q]) => q.fig && !q.fig.src && !q.fig.err);
+        for (const [n, [q, j]] of todo.entries()) {
+            const key = `eimg|${id}|${j}`;
+            let saved = await idbGet(key).catch(() => null);
+            if (!saved) {
+                examStep(`Drawing image ${n + 1} of ${todo.length}…`);
+                try { saved = { blob: await drawExamImage(q.fig.prompt) }; }
+                catch (err) {
+                    if (err.fatal) throw err;
+                    setExam(id, x => { x.q[j].fig.err = String(err.message || err); });   // the share page shows the caption instead
+                    continue;
+                }
+                await idbPut(key, saved).catch(() => {});
+            }
+            examStep(`Uploading image ${n + 1} of ${todo.length}…`);
+            const path = await uploadExamImage(id, j, saved.blob);
+            setExam(id, x => { x.q[j].fig.src = path; });
+            idbDel(key).catch(() => {});
+        }
+        setExam(id, x => { x.done = new Date().toISOString(); delete x.err; });
+    } catch (err) {
+        console.error(err);
+        const msg = String((err && err.message) || err);
+        setExam(id, x => { x.err = msg; });
+        examMsgs.set(id, msg);
+    } finally {
+        examBuilding = null;
+        renderExamTab(true);
+    }
+}
+
+// ---------- the Exams card on the Quizzes tab ----------
+function examMsg(html, err = false) { const st = $('examStatus'); if (st) { st.innerHTML = html; st.classList.toggle('status-err', err); } }
+function renderExamTab(force = false) {
+    if (!$('examCreator')) return;
+    const db = loadDb();
+    const lecs = lectureList(db).slice().sort((a, b) => (b.date || '').localeCompare(a.date || '') || a.name.localeCompare(b.name));
+    const files = examFiles(db);
+    const sig = JSON.stringify([lecs.map(l => [l.id, l.name, hasLocalSlides(l)]), files.map(f => [f.id, localExamFiles.has(f.id)]), !!gemKey(), !!examBuilding]);
+    if (force || sig !== examCreatorSig) {
+        examCreatorSig = sig;
+        const active = document.activeElement && document.activeElement.id;
+        const filterVal = ($('examLecFilter') || {}).value || '';
+        const usable = lecs.filter(hasLocalSlides);
+        [...examForm.lec].forEach(id => { if (!usable.some(l => l.id === id)) examForm.lec.delete(id); });
+        const fmtD = d => d ? new Date(d + 'T00:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '';
+        const lecRows = lecs.map(l => {
+            const ok = hasLocalSlides(l);
+            return `<label class="${ok ? '' : 'off'}" data-name="${escHtml((l.name + ' ' + (l.type || '')).toLowerCase())}"><input type="checkbox" data-examlec="${escHtml(l.id)}" ${examForm.lec.has(l.id) ? 'checked' : ''} ${ok ? '' : 'disabled'}>
+                <span>${l.type ? `<span class="res-badge">${escHtml(l.type)}</span>` : ''}${escHtml(l.name)} <span class="muted">${escHtml(fmtD(l.date))}${ok ? '' : ' · no slides on this device'}</span></span></label>`;
+        }).join('');
+        const fileRows = files.length ? files.map(f => {
+            const here = localExamFiles.has(f.id);
+            return `<div class="ex-file"><label><input type="checkbox" data-examfile="${escHtml(f.id)}" ${here && !examForm.skip.has(f.id) ? 'checked' : ''} ${here ? '' : 'disabled'}> ${escHtml(f.name)}${here ? '' : ' <span class="muted">(on another device)</span>'}</label>
+                <button class="btn-small" data-act="exam-file-del" data-id="${escHtml(f.id)}" title="Remove this past exam">✕</button></div>`;
+        }).join('') : '<p class="muted" style="margin:4px 0;">None yet. Past exams are optional: they teach Gemini the real exam’s style, difficulty and what gets tested.</p>';
+        const can = gemKey() && !examBuilding;
+        $('examCreator').innerHTML = `
+            <div class="ex-grid">
+                <div class="ex-box">
+                    <div class="ex-head"><b>Lectures</b> <span><span class="muted" id="examLecCount"></span> <button class="link-btn" data-act="exam-lec-all">All</button> <button class="link-btn" data-act="exam-lec-none">None</button></span></div>
+                    ${lecs.length > 8 ? `<input type="text" id="examLecFilter" class="ex-filter" placeholder="Filter lectures" value="${escHtml(filterVal)}">` : ''}
+                    <div class="ex-lecs">${lecRows || '<p class="muted">No lectures yet.</p>'}</div>
+                    ${usable.length < lecs.length ? '<p class="muted ex-note">Greyed-out lectures have no slides on this device. Add them with <b>Files</b> under Lecture quizzes.</p>' : ''}
+                </div>
+                <div class="ex-box">
+                    <div class="ex-head"><b>Past exams</b> <span class="muted">style reference</span></div>
+                    <div class="ex-files">${fileRows}</div>
+                    <label class="ex-upload">Add past exams <input type="file" id="examFileInput" multiple accept=".pdf,.pptx,.docx,.txt,.md,application/pdf"></label>
+                </div>
+            </div>
+            <div class="ex-row">
+                <label class="field ex-name">Exam name <input type="text" id="examName" placeholder="Practice exam ${examList(db).length + 1}" value="${escHtml(examForm.name)}"></label>
+                <label class="field ex-num">Questions <input type="number" id="examN" min="5" max="60" step="5" value="${examForm.n}"></label>
+                <label class="field ex-num">With images <input type="number" id="examImgs" min="0" max="15" value="${examForm.imgs}"></label>
+                <button class="btn-primary ex-go" data-act="exam-write" ${can ? '' : 'disabled'}>${examBuilding ? 'Writing…' : 'Write exam'}</button>
+            </div>
+            <div id="examStatus" class="status-msg">${gemKey() ? '' : 'Add your Gemini API key in <b>Gemini settings</b> below to write exams.'}</div>`;
+        if (active && $(active)) $(active).focus();
+        filterExamLecs();
+        countExamLecs();
+    }
+    renderExamList();
+}
+function filterExamLecs() {
+    const f = (($('examLecFilter') || {}).value || '').trim().toLowerCase();
+    document.querySelectorAll('#examCreator .ex-lecs label').forEach(el => { el.style.display = !f || el.dataset.name.includes(f) ? '' : 'none'; });
+}
+function countExamLecs() { const el = $('examLecCount'); if (el) el.textContent = examForm.lec.size ? `${examForm.lec.size} picked` : ''; }
+function renderExamList() {
+    const box = $('examList');
+    if (!box) return;
+    const exams = examList(loadDb());
+    const fmt = d => new Date(d).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+    $('examSummary').textContent = exams.length ? `${exams.filter(examReady).length} ready` : '';
+    box.innerHTML = exams.length ? `<div class="res-title" style="margin-top:14px;">Your exams</div>` + exams.map(e => {
+        const building = examBuilding && examBuilding.id === e.id;
+        const figs = e.q.filter(q => q.fig), drawn = figs.filter(q => q.fig.src).length, failed = figs.filter(q => q.fig.err).length;
+        const lecNames = e.lectures.map(l => l.name);
+        const status = building ? `<b>${escHtml(examBuilding.text)}</b>`
+            : examReady(e) ? `${e.q.length} questions${figs.length ? ` · ${drawn} image${drawn === 1 ? '' : 's'}${failed ? ` (${failed} couldn’t be drawn; ${failed === 1 ? 'its question shows' : 'their questions show'} a description instead)` : ''}` : ''}`
+            : `<span class="nc-warn">${e.q.length} of ${e.n} questions written${e.err ? `: ${escHtml(e.err)}` : ''}</span>`;
+        const btns = examReady(e)
+            ? `<a class="btn-small" style="text-decoration:none;" href="${escHtml(examShareUrl(e.id))}" target="_blank" rel="noopener">Open</a> <button class="btn-small" data-act="exam-copy" data-id="${escHtml(e.id)}">Copy link</button>`
+            : building ? '' : `<button class="btn-small btn-go" data-act="exam-continue" data-id="${escHtml(e.id)}" ${gemKey() && !examBuilding ? '' : 'disabled'}>Continue</button>`;
+        return `<div class="qf-quiz ex-item"><span><b>${escHtml(e.name)}</b> <span class="muted">· ${escHtml(fmt(e.at))} · ${escHtml(lecNames.slice(0, 3).join(', '))}${lecNames.length > 3 ? ` +${lecNames.length - 3} more` : ''}${e.pastExams.length ? ` · styled on ${e.pastExams.length} past exam${e.pastExams.length === 1 ? '' : 's'}` : ''}</span><br>${status}</span>
+            <span class="ex-btns">${btns}${building ? '' : ` <button class="btn-small" data-act="exam-del" data-id="${escHtml(e.id)}" title="Delete this exam">✕</button>`}</span></div>`;
+    }).join('') : '';
+}
+function fillExamSettings() {
+    const s = examSettings();
+    if ($('examImgModelInput')) $('examImgModelInput').value = s.imageModel;
+    if ($('examPromptInput')) $('examPromptInput').value = s.prompt;
+}
+function examClick(act, el) {
+    switch (act) {
+        case 'exam-lec-all':
+            lectureList(loadDb()).filter(hasLocalSlides).forEach(l => {
+                const box = document.querySelector(`[data-examlec="${CSS.escape(l.id)}"]`);
+                if (box && box.closest('label').style.display !== 'none') examForm.lec.add(l.id);   // only the ones the filter shows
+            });
+            renderExamTab(true); return true;
+        case 'exam-lec-none': examForm.lec.clear(); renderExamTab(true); return true;
+        case 'exam-file-del': removePastExam(el.dataset.id); return true;
+        case 'exam-write': {
+            if (!gemKey()) { examMsg('Add your Gemini API key in Gemini settings first.', true); return true; }
+            const db = loadDb();
+            const lecs = lectureList(db).filter(l => examForm.lec.has(l.id) && hasLocalSlides(l)).sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+            if (!lecs.length) { examMsg('Pick at least one lecture.', true); return true; }
+            const n = Math.max(5, Math.min(60, parseInt(examForm.n, 10) || 30));
+            const imgs = Math.max(0, Math.min(n, parseInt(examForm.imgs, 10) || 0));
+            if (imgs && !ghInfo()) { examMsg('Images are saved to your GitHub repo, and GitHub sync isn’t set up on this device. Set it up in Settings, or set “With images” to 0.', true); return true; }
+            const past = examFiles(db).filter(f => localExamFiles.has(f.id) && !examForm.skip.has(f.id));
+            const e = {
+                id: 'e' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
+                name: examForm.name.trim() || `Practice exam ${examList(db).length + 1}`,
+                at: new Date().toISOString(), n, imgs,
+                lectures: lecs.map(l => ({ id: l.id, name: l.name })),
+                pastExams: past.map(f => ({ id: f.id, name: f.name })),
+                model: quizSettings().model, q: []
+            };
+            db.exams = [e, ...examList(db)];
+            saveDb(db);
+            examForm.name = '';
+            examMsg('');
+            buildExam(e.id);
+            return true;
+        }
+        case 'exam-continue': buildExam(el.dataset.id); return true;
+        case 'exam-copy': {
+            const url = examShareUrl(el.dataset.id);
+            navigator.clipboard.writeText(url).then(() => { el.textContent = 'Link copied'; setTimeout(() => { el.textContent = 'Copy link'; }, 2000); }, () => prompt('Copy this link:', url));
+            return true;
+        }
+        case 'exam-del': {
+            if (!el.dataset.sure) { el.dataset.sure = '1'; el.textContent = 'Delete?'; return true; }
+            const id = el.dataset.id, e = getExam(id);
+            const db = loadDb();
+            db.exams = examList(db).filter(x => x.id !== id);
+            saveDb(db);
+            if (e && e.q.some(q => q.fig && q.fig.src)) deleteExamImages(id);
+            idbKeys().then(keys => keys.filter(k => String(k).startsWith(`eimg|${id}|`)).forEach(k => idbDel(k))).catch(() => {});
+            renderExamTab(true);
+            return true;
+        }
+        case 'exam-save-settings': {
+            const db = loadDb();
+            const p = $('examPromptInput').value;
+            db.examSettings = { imageModel: $('examImgModelInput').value.trim() || EXAM_DEFAULTS.imageModel, prompt: p.trim() === DEFAULT_EXAM_PROMPT.trim() ? '' : p };
+            saveDb(db);
+            fillExamSettings();
+            $('examSetStatus').textContent = 'Saved.';
+            return true;
+        }
+        case 'exam-reset-prompt': $('examPromptInput').value = DEFAULT_EXAM_PROMPT; $('examSetStatus').textContent = 'Prompt reset. Click Save to keep it.'; return true;
+    }
+    return false;
+}
+document.addEventListener('change', e => {
+    const t = e.target;
+    if (t.dataset && t.dataset.examlec) { t.checked ? examForm.lec.add(t.dataset.examlec) : examForm.lec.delete(t.dataset.examlec); countExamLecs(); }
+    else if (t.dataset && t.dataset.examfile) { t.checked ? examForm.skip.delete(t.dataset.examfile) : examForm.skip.add(t.dataset.examfile); }
+    else if (t.id === 'examFileInput' && t.files && t.files.length) addPastExams([...t.files]);
+});
+document.addEventListener('input', e => {
+    const t = e.target;
+    if (t.id === 'examName') examForm.name = t.value;
+    else if (t.id === 'examN') examForm.n = t.value;
+    else if (t.id === 'examImgs') examForm.imgs = t.value;
+    else if (t.id === 'examLecFilter') filterExamLecs();
+});
+fillExamSettings();
 
 // ---------- settings ----------
 function fillQuizSettings() {
@@ -6513,6 +7242,7 @@ function renderQuizTab({ rows, due, done, qq, lectures, today }) {
             ${quizPanelId === l.id ? quizPanel(l, false) : ''}
         </div>`;
     }).join('') : '<p class="muted" style="margin:4px 0;">No lecture quizzes yet. Pick a lecture above (or click <b>Quiz</b> on its row in Lectures) and add its slides and practice quiz.</p>');
+    renderExamTab();
 }
 document.addEventListener('change', e => {
     if (e.target.id === 'quizAddSelect' && e.target.value) { quizPanelId = e.target.value; renderUpcoming(); }
