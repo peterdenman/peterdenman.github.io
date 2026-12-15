@@ -6852,6 +6852,7 @@ Return JSON only (no Markdown, no other text), in exactly this shape:
 const LIB_SOURCE_NAMES = { slides: 'Lecture slides and practice quizzes', exam: 'Past exams', anking: 'AnKing cards', web: 'Online (Wikimedia Commons, Open-i)', mine: 'Your own pictures' };
 const libSrcGroup = src => src === 'practice' ? 'slides' : src;
 const EXAM_BATCH = 10;                  // questions per Gemini request
+const EXAM_MAX_Q = 200;                 // most questions in one exam
 const EXAM_DEFAULTS = { prompt: DEFAULT_EXAM_PROMPT };
 const examSettings = (db = loadDb()) => {
     const s = db.examSettings || {};
@@ -6865,6 +6866,7 @@ let examForm = { name: '', lec: new Set(), skip: new Set(), n: 30, imgs: 6 };   
 let examBuilding = null;                // { id, text }
 const examMsgs = new Map();             // exam id -> last error, for its row
 let examCreatorSig = '';
+let examNote = '';                      // a note about the last exam you started (e.g. its size was capped), kept across redraws
 
 function setExam(id, fn) {
     const db = loadDb();
@@ -7126,11 +7128,11 @@ function renderExamTab(force = false) {
             </div>
             <div class="ex-row">
                 <label class="field ex-name">Exam name <input type="text" id="examName" placeholder="Practice exam ${examList(db).length + 1}" value="${escHtml(examForm.name)}"></label>
-                <label class="field ex-num">Questions <input type="number" id="examN" min="5" max="60" step="5" value="${examForm.n}"></label>
-                <label class="field ex-num" title="The most questions that get a picture. Gemini adds one only where it helps answer the question, so an exam often has fewer.">Images, at most <input type="number" id="examImgs" min="0" max="15" value="${examForm.imgs}"><span class="qhint" id="examLibHint"></span></label>
+                <label class="field ex-num">Questions <input type="number" id="examN" min="5" max="200" step="5" value="${examForm.n}"></label>
+                <label class="field ex-num" title="The most questions that get a picture. Gemini adds one only where it helps answer the question, so an exam often has fewer.">Images, at most <input type="number" id="examImgs" min="0" max="100" value="${examForm.imgs}"><span class="qhint" id="examLibHint"></span></label>
                 <button class="btn-primary ex-go" data-act="exam-write" ${can ? '' : 'disabled'}>${examBuilding ? 'Writing…' : 'Write exam'}</button>
             </div>
-            <div id="examStatus" class="status-msg">${gemKey() ? '' : 'Add your Gemini API key in <b>Gemini settings</b> below to write exams.'}</div>`;
+            <div id="examStatus" class="status-msg">${gemKey() ? escHtml(examNote) : 'Add your Gemini API key in <b>Gemini settings</b> below to write exams.'}</div>`;
         if (active && $(active)) $(active).focus();
         filterExamLecs();
         countExamLecs();
@@ -7252,7 +7254,9 @@ function examClick(act, el) {
             const db = loadDb();
             const lecs = lectureList(db).filter(l => examForm.lec.has(l.id) && hasLocalSlides(l)).sort((a, b) => (a.date || '').localeCompare(b.date || ''));
             if (!lecs.length) { examMsg('Pick at least one lecture.', true); return true; }
-            const n = Math.max(5, Math.min(60, parseInt(examForm.n, 10) || 30));
+            const want = parseInt(examForm.n, 10) || 30;
+            const n = Math.max(5, Math.min(EXAM_MAX_Q, want));
+            examNote = want > EXAM_MAX_Q ? `Exams can have up to ${EXAM_MAX_Q} questions, so this one has ${EXAM_MAX_Q}.` : '';
             const imgs = Math.max(0, Math.min(n, parseInt(examForm.imgs, 10) || 0));
             if (imgs && !ghInfo()) { examMsg('Images are saved to your GitHub repo, and GitHub sync isn’t set up on this device. Set it up in Settings, or set “With images” to 0.', true); return true; }
             const past = examFiles(db).filter(f => localExamFiles.has(f.id) && !examForm.skip.has(f.id));
@@ -7267,7 +7271,7 @@ function examClick(act, el) {
             db.exams = [e, ...examList(db)];
             saveDb(db);
             examForm.name = '';
-            examMsg('');
+            examMsg(examNote);
             buildExam(e.id);
             return true;
         }
