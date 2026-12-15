@@ -267,6 +267,7 @@
         .ex-item { align-items: flex-start; }
         .ex-item .muted { font-size: 0.92em; }
         .ex-btns { display: flex; gap: 6px; flex-shrink: 0; }
+        .ex-use { font-size: 0.85em; }
         @media (max-width: 700px) { .ex-grid { grid-template-columns: 1fr; } }
         .lib-bar { margin: 12px 0 8px; max-width: 320px; }
         .lib-sources { max-height: 320px; overflow: auto; }
@@ -698,8 +699,11 @@
                     <label class="field full">Gemini API key <span class="qhint">saved only in this browser, never synced</span>
                         <input type="password" id="gemKeyInput" autocomplete="off" spellcheck="false" placeholder="AIza…">
                     </label>
-                    <label class="field">Model
+                    <label class="field">Model <span class="qhint">writes quizzes and exams</span>
                         <input type="text" id="gemModelInput" spellcheck="false">
+                    </label>
+                    <label class="field">Model for the Picture library <span class="qhint">finds and describes pictures; a cheaper model is fine</span>
+                        <input type="text" id="gemPicModelInput" spellcheck="false">
                     </label>
                     <label class="field">Quiz days after the lecture
                         <input type="text" id="gemDaysInput" placeholder="1, 7">
@@ -5874,7 +5878,7 @@ const DEFAULT_QUIZ_PROMPT = "You are an expert medical education assessment spec
 // ============================================================
 const GEM_KEY = 'gemini_key';
 const QUIZ_SLOTS = [['slides', 'Lecture slides'], ['practice', 'Practice quiz']];
-const QUIZ_DEFAULTS = { model: 'gemini-3.8-flash', days: [1, 7], max: 2, prompt: DEFAULT_QUIZ_PROMPT };
+const QUIZ_DEFAULTS = { model: 'gemini-3.8-flash', picModel: 'gemini-4-hydrogen', days: [1, 7], max: 2, prompt: DEFAULT_QUIZ_PROMPT };
 const QUIZ_KEEP_DAYS = 60;              // finished quizzes keep their questions this long, then only the score
 const INLINE_BUDGET = 14 * 1024 * 1024; // PDF bytes sent as-is per request (Gemini's ~20 MB request limit, after base64)
 const PDFJS_URL = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf.min.js';
@@ -5887,6 +5891,7 @@ function quizSettings(db = loadDb()) {
     const days = Array.isArray(q.days) && q.days.length ? q.days.filter(n => Number.isFinite(n) && n >= 0) : QUIZ_DEFAULTS.days;
     return {
         model: (q.model || QUIZ_DEFAULTS.model).trim(),
+        picModel: (q.picModel || QUIZ_DEFAULTS.picModel).trim(),   // Picture library: finding, describing and choosing pictures
         days: days.length ? days : QUIZ_DEFAULTS.days,
         max: Number.isFinite(q.max) && q.max > 0 ? q.max : QUIZ_DEFAULTS.max,
         prompt: q.prompt && q.prompt.trim() ? q.prompt : QUIZ_DEFAULTS.prompt
@@ -6102,19 +6107,21 @@ function geminiError(status, body) {
     if (status >= 500) return 'Gemini had a server error. The page tries again later.';
     return `Gemini error ${status}${msg ? `: ${msg}` : ''}`;
 }
-async function askGemini(parts) { return cleanQuestions(await askGeminiJson(parts)); }
-async function askGeminiJson(parts) {
+async function askGemini(parts, opts = {}) { return cleanQuestions(await askGeminiJson(parts, opts)); }
+// opts.model: another model than the quiz one; opts.onUsage(usageMetadata): what Gemini charged for this request
+async function askGeminiJson(parts, opts = {}) {
     const key = gemKey();
     if (!key) throw new Error('Add your Gemini API key in Gemini settings on the Quizzes tab first.');
-    const s = quizSettings();
-    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(s.model)}:generateContent`, {
+    const model = opts.model || quizSettings().model;
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
         body: JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig: { responseMimeType: 'application/json' } })
     });
     let body = null;
     try { body = await res.json(); } catch {}
-    if (!res.ok) throw new Error(geminiError(res.status, body));
+    if (!res.ok) throw new Error(res.status === 404 && opts.model ? `Gemini doesn’t know the model “${model}”. Check “Model for the Picture library” in Gemini settings.` : geminiError(res.status, body));
+    if (opts.onUsage && body && body.usageMetadata) { try { opts.onUsage(body.usageMetadata); } catch {} }
     const cand = body && body.candidates && body.candidates[0];
     const blockErr = reason => Object.assign(new Error(`Gemini returned no quiz${reason ? ` (blocked: ${reason})` : ''}.`), { blocked: reason || 'UNKNOWN' });
     if (!cand) throw blockErr(body && body.promptFeedback && body.promptFeedback.blockReason);
@@ -6945,6 +6952,19 @@ function examEarlierQuestions(e, lecs) {
     for (const x of others) for (const q of x.q) if (q && q.v && (!q.ln || names.has(q.ln))) out.push(q);
     return out.slice(0, 400);
 }
+function addUsage(x, u) {
+    const t = x.usage = x.usage || { in: 0, cached: 0, out: 0, think: 0, calls: 0 };
+    t.in += u.promptTokenCount || 0;
+    t.cached += u.cachedContentTokenCount || 0;
+    t.out += u.candidatesTokenCount || 0;
+    t.think += u.thoughtsTokenCount || 0;
+    t.calls++;
+}
+const fmtTok = n => n >= 1e6 ? `${(n / 1e6).toFixed(n >= 1e7 ? 0 : 1)}M` : n >= 1e3 ? `${Math.round(n / 1e3)}k` : String(n);
+function usageText(u) {
+    if (!u || !u.calls) return '';
+    return `Gemini: ${fmtTok(u.in)} tokens in${u.in ? ` (${Math.round(100 * u.cached / u.in)}% from its cache)` : ''} · ${fmtTok(u.out + u.think)} out${u.think ? ` (${fmtTok(u.think)} of it thinking)` : ''} · ${u.calls} request${u.calls === 1 ? '' : 's'}`;
+}
 function examBatchParts(e, lecs, start, k) {
     const plan = examPlan(lecs.length, e.n, e.rot || 0).slice(start, start + k);
     const counts = lecs.map((l, i) => [i, plan.filter(x => x === i).length]).filter(([, c]) => c);
@@ -7048,7 +7068,8 @@ async function buildExam(id) {
             const start = e.q.length, k = Math.min(EXAM_BATCH, e.n - start);
             examStep(`Writing questions ${start + 1}–${start + k} of ${e.n}…`);
             let qs;
-            try { qs = await askGemini([...src.parts, ...examBatchParts(e, lecs, start, k)]); }
+            // the same opening (prompt, slides, quizzes, past exams, earlier exams) goes first in every batch, so Gemini's automatic cache can reuse it
+            try { qs = await askGemini([...src.parts, ...examBatchParts(e, lecs, start, k)], { onUsage: u => setExam(id, x => addUsage(x, u)) }); }
             catch (err) {
                 if (err && err.blocked && src.sentPdf) { inline = 0; src = null; continue; }   // blocked with PDFs: try again with the slides as text
                 throw err;
@@ -7191,7 +7212,8 @@ function renderExamList() {
         const btns = examReady(e)
             ? `<a class="btn-small" style="text-decoration:none;" href="${escHtml(examShareUrl(e.id))}" target="_blank" rel="noopener">Open</a> <button class="btn-small" data-act="exam-copy" data-id="${escHtml(e.id)}">Copy link</button> <button class="btn-small" data-act="exam-download" data-id="${escHtml(e.id)}" title="One HTML file with the questions and images inside: works offline, and you can send it to anyone">Download</button>`
             : building ? '' : `<button class="btn-small btn-go" data-act="exam-continue" data-id="${escHtml(e.id)}" ${gemKey() && !examBuilding ? '' : 'disabled'}>Continue</button>`;
-        return `<div class="qf-quiz ex-item"><span><b>${escHtml(e.name)}</b> <span class="muted">· ${escHtml(fmt(e.at))} · ${escHtml(lecNames.slice(0, 3).join(', '))}${lecNames.length > 3 ? ` +${lecNames.length - 3} more` : ''}${e.pastExams.length ? ` · styled on ${e.pastExams.length} past exam${e.pastExams.length === 1 ? '' : 's'}` : ''}</span><br>${status}</span>
+        const use = usageText(e.usage);
+        return `<div class="qf-quiz ex-item"><span><b>${escHtml(e.name)}</b> <span class="muted">· ${escHtml(fmt(e.at))} · ${escHtml(lecNames.slice(0, 3).join(', '))}${lecNames.length > 3 ? ` +${lecNames.length - 3} more` : ''}${e.pastExams.length ? ` · styled on ${e.pastExams.length} past exam${e.pastExams.length === 1 ? '' : 's'}` : ''}</span><br>${status}${use ? `<br><span class="muted ex-use" title="Tokens Gemini reported for writing this exam. “From its cache” is the part of the input Gemini reused from the previous batch, which it bills at a lower rate.">${escHtml(use)}</span>` : ''}</span>
             <span class="ex-btns">${btns}${building ? '' : ` <button class="btn-small" data-act="exam-del" data-id="${escHtml(e.id)}" title="Delete this exam">✕</button>`}</span></div>`;
     }).join('') : '';
 }
@@ -7472,7 +7494,7 @@ async function scanPdf(blob, context, step) {
             parts.push({ inline_data: { mime_type: 'image/jpeg', data: await blobToBase64(await canvasJpeg(scaledCanvas(pg.c, 1100), 0.8)) } });
         }
         let res;
-        try { res = await askGeminiJson(parts); }
+        try { res = await askGeminiJson(parts, { model: quizSettings().picModel }); }
         catch (err) { if (err && err.blocked) { console.warn('Pages skipped (blocked)', p, last); continue; } throw err; }
         for (const f of figList(res)) {
             const pg = pages.find(x => x.n === parseInt(f.page, 10));
@@ -7527,7 +7549,7 @@ async function describePictures(pics, context, step, keepAll = false) {
             parts.push({ inline_data: { mime_type: 'image/jpeg', data: await blobToBase64(await canvasJpeg(c, 0.8)) } });
         }
         let res;
-        try { res = await askGeminiJson(parts); }
+        try { res = await askGeminiJson(parts, { model: quizSettings().picModel }); }
         catch (err) { if (err && err.blocked) continue; throw err; }
         for (const f of figList(res)) {
             const j = parseInt(f.image, 10) - 1, c = canvases[j];
@@ -7779,7 +7801,7 @@ async function webPictures(l, step) {
     const f = await idbGet(`${l.id}|slides`);
     if (!f) throw new Error(`The slides for “${l.name}” aren’t on this device.`);
     step('reading the slides for what to search');
-    const plan = await askGeminiJson([{ text: `${WEB_PLAN_PROMPT}\n\nWrite at most ${WEB_SEARCHES} searches.\n\n=== LECTURE: ${l.name} ===` }, ...await fileParts(f, { left: INLINE_BUDGET })]);
+    const plan = await askGeminiJson([{ text: `${WEB_PLAN_PROMPT}\n\nWrite at most ${WEB_SEARCHES} searches.\n\n=== LECTURE: ${l.name} ===` }, ...await fileParts(f, { left: INLINE_BUDGET })], { model: quizSettings().picModel });
     const searches = (Array.isArray(plan && plan.searches) ? plan.searches : []).filter(s => s && String(s.query || '').trim()).slice(0, WEB_SEARCHES);
     const out = [], hashes = [];
     webNote = '';
@@ -7810,7 +7832,7 @@ async function webPictures(l, step) {
             parts.push({ inline_data: { mime_type: 'image/jpeg', data: await blobToBase64(await canvasJpeg(c, 0.8)) } });
         }
         let res;
-        try { res = await askGeminiJson(parts); }
+        try { res = await askGeminiJson(parts, { model: quizSettings().picModel }); }
         catch (err) { if (err && err.blocked) continue; throw err; }
         const k = parseInt(res && res.pick, 10) - 1, c = canvases[k];
         if (!c) continue;
@@ -8143,6 +8165,7 @@ function fillQuizSettings() {
     const s = quizSettings();
     $('gemKeyInput').value = gemKey();
     $('gemModelInput').value = s.model;
+    $('gemPicModelInput').value = s.picModel;
     $('gemDaysInput').value = s.days.join(', ');
     $('gemMaxInput').value = s.max;
     $('gemPromptInput').value = s.prompt;
@@ -8155,6 +8178,7 @@ $('gemSaveBtn').addEventListener('click', () => {
     db.quizSettings = {
         v: 2,
         model: $('gemModelInput').value.trim() || QUIZ_DEFAULTS.model,
+        picModel: $('gemPicModelInput').value.trim() || QUIZ_DEFAULTS.picModel,
         days: days.length ? days : QUIZ_DEFAULTS.days,
         max: Math.max(1, Math.min(10, parseInt($('gemMaxInput').value, 10) || QUIZ_DEFAULTS.max)),
         prompt: $('gemPromptInput').value.trim() === DEFAULT_QUIZ_PROMPT.trim() ? '' : $('gemPromptInput').value
