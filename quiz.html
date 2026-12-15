@@ -116,6 +116,8 @@
     .stem { padding: 26px 32px 8px; line-height: 1.75; white-space: pre-wrap; }
     .fig { margin: 12px 32px 6px; }
     .fig img { display: block; max-width: 100%; max-height: 340px; border: 1px solid var(--line); border-radius: 4px; cursor: zoom-in; background: #fafafa; }
+    .fig-credit { font-size: .72em; color: var(--muted); margin-top: 4px; }
+    .fig-credit a { color: inherit; }
     .fig-alt { border: 1px dashed var(--line-2); border-radius: 6px; padding: 12px 14px; color: var(--muted); font-size: .9em; background: #fafbfc; }
     .fig-alt b { color: var(--fg); }
     .keyinfo { margin: 18px 32px 6px; border-top: 1px solid var(--line); }
@@ -352,7 +354,8 @@ function figHtml(q) {
     if (!q.fig) return '';
     const alt = esc(q.fig.alt || 'Image for this question');
     if (!q.fig.src) return `<div class="fig"><div class="fig-alt"><b>Image:</b> ${alt}</div></div>`;
-    return `<div class="fig"><img src="${esc(q.fig.src)}" alt="${alt}" data-raw="${esc(rawBase() ? rawBase() + q.fig.src : '')}" data-zoom="1" onerror="imgFail(this)"></div>`;
+    const credit = q.fig.credit ? `<div class="fig-credit">${q.fig.creditUrl && /^https:\/\//.test(q.fig.creditUrl) ? `<a href="${esc(q.fig.creditUrl)}" target="_blank" rel="noopener noreferrer">${esc(q.fig.credit)}</a>` : esc(q.fig.credit)}</div>` : '';
+    return `<div class="fig"><img src="${esc(q.fig.src)}" alt="${alt}" data-raw="${esc(rawBase() ? rawBase() + q.fig.src : '')}" data-zoom="1" onerror="imgFail(this)">${credit}</div>`;
 }
 function imgFail(img) {
     if (img.dataset.raw && !img.dataset.tried) { img.dataset.tried = '1'; img.src = img.dataset.raw; return; }   // the site may not have published it yet
