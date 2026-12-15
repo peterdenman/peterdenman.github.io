@@ -8307,6 +8307,22 @@ const NEW_QUESTIONS = 10;        // most questions in the AMBOSS follow-up on re
 const WEAK_BELOW = 0.85;          // weak-area AMBOSS only for lectures/areas below this retention
 const FOLLOW_UP_DAYS = [3, 14];   // AMBOSS questions this many days after a lecture (Gemini quizzes default to days 1 and 7, so each lecture is quizzed at ~1, 3, 7, 14)
 const dayNumber = key => Math.floor(Date.parse(key + 'T00:00:00Z') / 864e5);
+// Random reviews: on about 1 in 3 days, each AMBOSS session also takes a random lecture or area, however well you know it,
+// so strong material gets checked too. The dice are rolled from the date, so every device and reload agrees on the day.
+const RANDOM_CHANCE = 1 / 3;
+function dayRand(day, salt) {   // 0..1, fixed for a given day and salt
+    let h = 2166136261;
+    for (const c of `${day}|${salt}`) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); }
+    h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995); h ^= h >>> 15;
+    return (h >>> 0) / 4294967296;
+}
+// The random lecture added to today's "recent lectures" AMBOSS session (or null): one you've watched, not already in it
+function randomReviewLecture(lectures, dueIds, today) {
+    if (dayRand(today, 'new') >= RANDOM_CHANCE) return null;
+    const pool = lectures.filter(l => l.watched && l.watched <= today && !quizPaused(l) && !dueIds.has(l.id) && lecHasCards(l))
+        .sort((a, b) => String(a.id).localeCompare(String(b.id)));
+    return pool.length ? pool[Math.floor(dayRand(today, 'new-pick') * pool.length)] : null;
+}
 
 // ---------- weak-area practice: which area, which question bank, which cards ----------
 const WEAK_POOL = 8;          // rotate among this many of your weakest lectures/areas
@@ -8733,17 +8749,21 @@ function renderToday() {
     });
     const latestPer = list => { const mm = new Map(); list.forEach(x => { const p = mm.get(x.l.id); if (!p || x.k > p.k) mm.set(x.l.id, x); }); return [...mm.values()]; };
     const fuList = latestPer(fuDue.length ? fuDue : fuToday);
+    const extraLec = fuList.length ? randomReviewLecture(lectures, new Set(fuList.map(x => x.l.id)), today) : null;
+    if (extraLec) fuList.push({ l: extraLec, k: -1 });   // k -1: the random review, not a 3-day / 2-week check
     if (fuList.length) {
         const d = !fuDue.length;
         const qs = NEW_QUESTIONS;   // capped at 10 however many lectures are due
-        const title = `${qs} questions on ${fuList.length} recent lecture${fuList.length === 1 ? '' : 's'}`;
+        const nDue = fuList.filter(x => x.k >= 0).length;
+        const title = `${qs} questions on ${nDue} recent lecture${nDue === 1 ? '' : 's'}${extraLec ? ' + 1 random review' : ''}`;
         count(d);
         note('amboss-new', title, d);
-        const names = fuList.slice(0, 4).map(x => `${escHtml(x.l.name)} <span class="muted">(${x.k === 0 ? `${FOLLOW_UP_DAYS[0]}-day` : `${Math.round(FOLLOW_UP_DAYS[1] / 7)}-week`} check)</span>`).join(', ')
-            + (fuList.length > 4 ? `, +${fuList.length - 4} more` : '');
+        const shownLecs = extraLec ? [...fuList.filter(x => x.k >= 0).slice(0, 3), fuList[fuList.length - 1]] : fuList.slice(0, 4);   // the random one always shows
+        const names = shownLecs.map(x => `${escHtml(x.l.name)} <span class="muted">(${x.k < 0 ? 'random review: a lecture you may know well, mixed in on about 1 day in 3' : x.k === 0 ? `${FOLLOW_UP_DAYS[0]}-day check` : `${Math.round(FOLLOW_UP_DAYS[1] / 7)}-week check`})</span>`).join(', ')
+            + (fuList.length > shownLecs.length ? `, +${fuList.length - shownLecs.length} more` : '');
         const hasCards = fuList.some(x => lecHasCards(x.l));
         const gEntries = guideEntries();
-        const bnbParts = fuList.slice(0, 4).map(x => {
+        const bnbParts = shownLecs.map(x => {
             const t = bnbTopicsFor(x.l, gEntries);
             return t.length ? `${fuList.length > 1 ? `<b>${escHtml(x.l.name)}:</b> ` : ''}${t.slice(0, 4).join(', ')}` : '';
         }).filter(Boolean);
@@ -8769,13 +8789,18 @@ function renderToday() {
     const pool = weakPool(areas, below);
     const tlog = db.todayLog || {};
     const tEntry = tlog[today] || {};
-    const area = pool.find(a => a.path === tEntry.weakPath) || pickWeakArea(pool, tlog, today);
+    // today's pick sticks for the day; on a random day it's a lecture/area outside your weak pool, picked at random
+    const strong = areas.filter(a => a.retention != null && !pool.includes(a)).sort((a, b) => String(a.path).localeCompare(String(b.path)));
+    const randomArea = !tEntry.weakPath && dayRand(today, 'weak') < RANDOM_CHANCE && strong.length ? strong[Math.floor(dayRand(today, 'weak-pick') * strong.length)] : null;
+    const saved = tEntry.weakPath && (tEntry.weakRandom ? areas : pool).find(a => a.path === tEntry.weakPath);
+    const area = saved || randomArea || pickWeakArea(pool, tlog, today);
+    const isRandom = !!area && (saved ? !!tEntry.weakRandom : area === randomArea);
     const what = useLec ? 'lecture' : 'area';
     if (area) {
         const weakLec = useLec ? lectures.find(l => l.id === area.lecId) : null;
         const ch = weakChoice(db, area, weakLec, today, tEntry.weakPath === area.path ? tEntry : null);
-        if (tEntry.weakPath !== area.path || tEntry.weakBank !== ch.bank.id || JSON.stringify(tEntry.weakItems || []) !== JSON.stringify(ch.items)) {
-            db.todayLog = { ...tlog, [today]: { ...tEntry, weakPath: area.path, weakBank: ch.bank.id, weakItems: ch.items } };   // fixed for the day
+        if (tEntry.weakPath !== area.path || tEntry.weakBank !== ch.bank.id || !!tEntry.weakRandom !== isRandom || JSON.stringify(tEntry.weakItems || []) !== JSON.stringify(ch.items)) {
+            db.todayLog = { ...tlog, [today]: { ...tEntry, weakPath: area.path, weakBank: ch.bank.id, weakItems: ch.items, weakRandom: isRandom } };   // fixed for the day
             Object.keys(db.todayLog).filter(k => daysBetween(k, today) > 30).forEach(k => delete db.todayLog[k]);
             saveDb(db, syncReady);
         }
@@ -8786,12 +8811,12 @@ function renderToday() {
         const n = WEAK_QUESTIONS;
         const others = ch.avail.filter(b => b.id !== ch.bank.id);
         count(d);
-        note('amboss-weak', `${n} ${ch.bank.name} questions on ${area.label}`, d);
+        note('amboss-weak', `${n} ${ch.bank.name} questions on ${area.label}${isRandom ? ' (random review)' : ''}`, d);
         qpush(d, todayRow({
-            kicker: `${escHtml(ch.bank.name)} · weak area`,
+            kicker: `${escHtml(ch.bank.name)} · ${isRandom ? 'random review' : 'weak area'}`,
             title: `${n} ${escHtml(ch.bank.name)} questions on ${escHtml(area.label)}`,
             detail: [`Retention ${pct(area.retention)}`, `${pct(area.struggle)} of cards with 3+ lapses`,
-                rank ? `#${rank} of ${below.length} ${what}${below.length === 1 ? '' : 's'} below ${pct(WEAK_BELOW)}` : `in the mix for variety (at or above ${pct(WEAK_BELOW)})`,
+                isRandom ? `random review: a ${what} you know well, picked at random on about 1 day in 3` : rank ? `#${rank} of ${below.length} ${what}${below.length === 1 ? '' : 's'} below ${pct(WEAK_BELOW)}` : `in the mix for variety (at or above ${pct(WEAK_BELOW)})`,
                 lastDone ? `last practiced ${daysBetween(lastDone, today)}d ago` : 'not practiced here lately'].join(' · ')
                 + `<div class="today-alt">${weakBankDetail(ch, weakLec)}</div>`
                 + `<div class="today-alt">${others.length ? `Switch today to: ${others.map(b => `<button class="link-btn" data-act="weak-bank" data-bank="${b.id}">${escHtml(b.name)}</button>`).join(' · ')} · ` : ''}<button class="link-btn" data-act="open-banks">Choose your question banks</button></div>`,
@@ -8875,8 +8900,11 @@ function toggleToday(kind, on) {
 }
 
 function openNewVideoCards() {
-    const today = todayKey();
-    openLectureCards(lectureList(loadDb()).filter(l => l.watched && !quizPaused(l) && FOLLOW_UP_DAYS.some((n, k) => addDays(l.watched, n) <= today && !(l.fu || [])[k])));
+    const today = todayKey(), all = lectureList(loadDb());
+    const due = all.filter(l => l.watched && !quizPaused(l) && FOLLOW_UP_DAYS.some((n, k) => addDays(l.watched, n) <= today && !(l.fu || [])[k]));
+    const shown = due.length ? due : all.filter(l => (l.fu || []).includes(today));   // all checked off today: the same set as the row
+    const extra = shown.length ? randomReviewLecture(all, new Set(shown.map(l => l.id)), today) : null;
+    openLectureCards(extra ? [...shown, extra] : shown);
 }
 
 document.addEventListener('change', e => {
