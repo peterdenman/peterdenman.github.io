@@ -6564,7 +6564,8 @@ INPUTS
 1. LECTURES (headed "LECTURE n: name"): slide decks, with speaker notes when included. They are the ONLY source of tested content. Speaker notes count as lecture content. They often hold the answers to the study questions and the explanations for the cases.
 2. TOPIC QUIZZES (headed "TOPIC QUIZ FOR LECTURE n"), when provided: the readiness or practice quiz the course faculty wrote for that lecture. They show which points the instructor thinks deserve a question and how the instructor phrases them.
 3. PAST EXAMS (headed "PAST EXAM"), when provided: past graded weekly quizzes or block exams. They are the best guide to format, length, tone, difficulty, and how many questions a lecture's content gets. Most of their content comes from lectures that are not in this exam, so use them for style only.
-4. ALREADY IN THIS EXAM, when present: the questions written in earlier batches. Step 2 says how to avoid repeating them.
+4. ALREADY IN THIS EXAM, when present: the questions written in earlier batches of this exam, each with its correct answer. Step 2 says how to avoid repeating them.
+   EARLIER EXAMS, when present: questions (with their correct answers) from other practice exams the student has taken on these lectures. Step 2 says how to avoid repeating them.
 5. PICTURE LIBRARY, when present (only when this batch may use images): pictures gathered for these lectures, each with an id, where it comes from, and a note on what it shows. They come from the lecture slides and topic quizzes, the AnKing flashcards picked for each lecture, openly licensed images found online (Wikimedia Commons, open-access journal figures), past exams, and the student's own collection. Step 5 says how to use it.
 6. THIS BATCH: how many questions to write and from which lectures (follow these counts exactly), and the most questions that may use an image (a ceiling, not a target).
 
@@ -6602,6 +6603,7 @@ Allocate this batch's questions:
 - At least 7 of every 10 questions come from anchors 1-4 when the lectures have that many. The rest come from anchor 5.
 - Spread each lecture's questions across its SLOs. Check ALREADY IN THIS EXAM first, and give SLOs that have no question yet priority. Once every SLO of a lecture has a question, heavily emphasized comparison topics may get a second or third.
 - No two questions in the whole exam (this batch plus ALREADY IN THIS EXAM) share the same correct answer or test the same fact. In a quantitative lecture, no two questions use the same calculation.
+- The student takes several practice exams on the same lectures, so each exam must feel new. Do not repeat a question from EARLIER EXAMS: not its vignette, not its lead-in with the same correct answer, and not a lightly reworded version. Prefer facts and SLOs that EARLIER EXAMS did not test. When a high-yield anchor was already tested there, it may come back only from a clearly different angle: a different patient and presentation, and a different thing asked (moving sideways on the slide as "How to reuse an anchor" describes), with a different correct answer when the lecture allows. Opposition questions should flip to options that earlier exams have not used.
 
 How to reuse an anchor:
 - Keep the clinical picture recognizable, and keep the cause one that the lecture names for that condition. Change the patient's age, sex, and setting.
@@ -6678,7 +6680,7 @@ Choosing a library picture:
 - Prefer a picture listed under the lecture the question is assigned to: from its slides first, then its AnKing cards or the online pictures found for it. A past-exam picture or one of the student's own pictures may be used only when it shows exactly what that lecture teaches, described the way that lecture describes it.
 - A picture from AnKing or online only supplies the image. The lecture is still the only source of what the question tests: use such a picture only for a finding the lecture teaches, and test it the way the lecture does.
 - Pictures are shown as they are, so use only pictures whose labels or arrows cannot give the answer away.
-- Never use a picture that ALREADY IN THIS EXAM used, or the same picture twice in a batch.
+- Never use a picture that ALREADY IN THIS EXAM used, or the same picture twice in a batch. Prefer pictures not marked "used in an earlier exam".
 - If no library picture fits a question, that question has no image. Never invent an id.
 
 How the question uses it:
@@ -6762,7 +6764,7 @@ Answer each question yourself from the stem (and the figure description) alone, 
 - For a calculation, recompute from scratch and confirm that exactly one option matches.
 - For an opposition question, no clue still points to the source question's original answer, and that original answer is now wrong for a reason the lecture gives.
 - For an image question: a real exam would show this image here; "ref" is an id from the PICTURE LIBRARY whose note matches what the question tests; "helps" names what it adds; the picture's labels cannot give the answer away; the caption alone would let a student answer. Across the exam, most image questions can be answered from the stem alone, and none had an image added just to reach the number.
-Replace any question that fails rather than patching it. Then check the batch as a whole: the count from each lecture matches THIS BATCH, the number of image questions, the format mix, SLO coverage, and no repeated answers or facts with ALREADY IN THIS EXAM.
+Replace any question that fails rather than patching it. Then check the batch as a whole: no question repeats one in EARLIER EXAMS or ALREADY IN THIS EXAM, the count from each lecture matches THIS BATCH, the number of image questions, the format mix, SLO coverage, and no repeated answers or facts with ALREADY IN THIS EXAM.
 
 ======================================================
 STYLE EXEMPLARS
@@ -6910,7 +6912,7 @@ async function removePastExam(id) {
 
 // ---------- writing the questions ----------
 // Which lecture each question comes from: round-robin, so every batch of 10 is spread across the lectures
-const examPlan = (nLecs, n) => Array.from({ length: n }, (_, i) => i % nLecs);
+const examPlan = (nLecs, n, rot = 0) => Array.from({ length: n }, (_, i) => (i + rot) % nLecs);
 async function examSourceParts(lecs, pastIds, inlineBytes) {
     const budget = { left: inlineBytes };
     const parts = [{ text: examSettings().prompt }];
@@ -6934,24 +6936,37 @@ async function examSourceParts(lecs, pastIds, inlineBytes) {
     }
     return { parts, sentPdf: budget.left < inlineBytes };
 }
+// Questions from your other exams that share a lecture with this one (newest first, at most 400), so a new exam doesn't repeat them
+function examEarlierQuestions(e, lecs) {
+    const ids = new Set(lecs.map(l => l.id)), names = new Set(lecs.map(l => l.name));
+    const others = examList(loadDb()).filter(x => x.id !== e.id && Array.isArray(x.q) && x.q.length && (x.lectures || []).some(l => ids.has(l.id)))
+        .sort((a, b) => String(b.at || '').localeCompare(String(a.at || '')));
+    const out = [];
+    for (const x of others) for (const q of x.q) if (q && q.v && (!q.ln || names.has(q.ln))) out.push(q);
+    return out.slice(0, 400);
+}
 function examBatchParts(e, lecs, start, k) {
-    const plan = examPlan(lecs.length, e.n).slice(start, start + k);
+    const plan = examPlan(lecs.length, e.n, e.rot || 0).slice(start, start + k);
     const counts = lecs.map((l, i) => [i, plan.filter(x => x === i).length]).filter(([, c]) => c);
     const figsSoFar = e.q.filter(q => q.fig).length;
     const batchesLeft = Math.ceil((e.n - start) / EXAM_BATCH);
     const wantImgs = Math.min(k, Math.max(0, Math.ceil((e.imgs - figsSoFar) / batchesLeft)));
     const parts = [];
-    if (e.q.length) parts.push({ text: `\n\n=== ALREADY IN THIS EXAM ===\nThese questions are already written. Test different facts and write new vignettes:\n${e.q.map((q, i) => `${i + 1}. ${q.v.slice(0, 220)}`).join('\n')}` });
+    const answerOf = q => q.o && q.a ? q.o['ABCDE'.indexOf(q.a)] : '';
+    const earlier = examEarlierQuestions(e, lecs);
+    if (earlier.length) parts.push({ text: `\n\n=== EARLIER EXAMS ===\nThe student has already taken other practice exams on these lectures. Do not repeat these questions: no same correct answer with the same lead-in, no same vignette, no lightly reworded copy. Write new questions on other facts, or on the same high-yield topic from a different angle.\n${earlier.map((q, i) => `${i + 1}. [Answer: ${answerOf(q)}] ${q.v.replace(/\s+/g, ' ').slice(0, 180)}`).join('\n')}` });
+    if (e.q.length) parts.push({ text: `\n\n=== ALREADY IN THIS EXAM ===\nThese questions are already written. Test different facts and write new vignettes:\n${e.q.map((q, i) => `${i + 1}. [Answer: ${answerOf(q)}] ${q.v.slice(0, 220)}`).join('\n')}` });
     let pick = [];
     if (wantImgs) {
         const used = new Set(e.q.map(q => q.fig && q.fig.ref).filter(Boolean));
         const lib = libForExam(lecs.map(l => l.id)).filter(it => !used.has(it.id) && it.shows && !it.labels);   // shown as they are: no giveaway labels
-        const rank = it => it.lec && lecs.some(l => l.id === it.lec) ? 0 : it.src === 'mine' ? 1 : 2;
+        const usedBefore = new Set(examList(loadDb()).filter(x => x.id !== e.id).flatMap(x => (x.q || []).map(q => q.fig && q.fig.ref)).filter(Boolean));
+        const rank = it => (usedBefore.has(it.id) ? 3 : 0) + (it.lec && lecs.some(l => l.id === it.lec) ? 0 : it.src === 'mine' ? 1 : 2);
         pick = lib.sort((a, b) => rank(a) - rank(b)).slice(0, 150);
         if (pick.length) parts.push({ text: `\n\n=== PICTURE LIBRARY ===\nThe only pictures this batch's questions can use (set "ref" to the id). Each is shown to students exactly as it is.\n${pick.map(it => {
                 const i = lecs.findIndex(l => l.id === it.lec);
                 const from = i >= 0 ? `Lecture ${i + 1}${it.src === 'anking' ? ' (AnKing card)' : it.src === 'web' ? ` (online, ${it.credit ? it.credit.site : 'web'})` : it.src === 'mine' ? ' (student\'s own picture)' : `${it.page ? `, slide ${it.page}` : ''}${it.src === 'practice' ? ' (practice quiz)' : ''}`}` : it.src === 'exam' ? 'past exam' : 'student\'s own picture';
-                return `${it.id} · ${it.type} · ${from} · ${it.shows.replace(/\s+/g, ' ')}`;
+                return `${it.id} · ${it.type} · ${from} · ${it.shows.replace(/\s+/g, ' ')}${usedBefore.has(it.id) ? ' · used in an earlier exam' : ''}`;
             }).join('\n')}` });
     }
     parts.push({ text: `\n\n=== THIS BATCH ===\nWrite exactly ${k} new questions (questions ${start + 1}–${start + k} of a ${e.n}-question exam):\n${counts.map(([i, c]) => `- ${c} from Lecture ${i + 1} (${lecs[i].name})`).join('\n')}\n${wantImgs && pick.length ? `Up to ${wantImgs} of these ${k} questions may use an image, and only a PICTURE LIBRARY picture. This is a ceiling, not a target: add one only where a real exam would show it and it helps the student answer (say how in "helps"); fewer, or none, is fine. Every other question has "figure": null.` : 'None of these questions use an image: "figure" is null for every question.'}` });
@@ -7266,7 +7281,7 @@ function examClick(act, el) {
                 at: new Date().toISOString(), n, imgs,
                 lectures: lecs.map(l => ({ id: l.id, name: l.name })),
                 pastExams: past.map(f => ({ id: f.id, name: f.name })),
-                model: quizSettings().model, q: []
+                model: quizSettings().model, rot: Math.floor(Math.random() * lecs.length), q: []
             };
             db.exams = [e, ...examList(db)];
             saveDb(db);
