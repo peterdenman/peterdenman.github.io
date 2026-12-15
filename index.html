@@ -147,6 +147,13 @@
         }
         .card > h2 { flex-wrap: wrap; row-gap: 4px; }
         .tools { margin-top: 4px; }
+        details.fold > summary.fold-head { list-style: none; cursor: pointer; }
+        details.fold > summary.fold-head::-webkit-details-marker { display: none; }
+        details.fold > summary.fold-head h2 > span:first-child::before { content: '▾'; display: inline-block; width: 20px; color: #a0aec0; font-size: 0.8em; transition: transform .15s; }
+        details.fold:not([open]) > summary.fold-head h2 > span:first-child::before { transform: rotate(-90deg); }
+        details.fold:not([open]) > summary.fold-head h2 { border-bottom: 0; margin-bottom: 0; padding-bottom: 0; }
+        details.fold > summary.fold-head:hover h2 > span:first-child::before { color: #4a5568; }
+        details.fold:not([open]) { padding-top: 14px; padding-bottom: 14px; }
         details.tool { padding: 0; }
         details.tool > summary.tool-summary { list-style: none; cursor: pointer; padding: 14px 20px; font-weight: bold; color: #4a5568; margin: 0; }
         details.tool > summary.tool-summary::-webkit-details-marker { display: none; }
@@ -263,6 +270,10 @@
         @media (max-width: 700px) { .ex-grid { grid-template-columns: 1fr; } }
         .lib-bar { margin: 12px 0 8px; max-width: 320px; }
         .lib-sources { max-height: 320px; overflow: auto; }
+        .lib-qbar { background: #ebf8ff; border: 1px solid #bee3f8; border-radius: 6px; padding: 8px 10px; margin-bottom: 8px; color: #2c5282; }
+        .lib-running { background: #f0fff4; }
+        .lib-now { color: #276749; }
+        .lib-q { color: #2b6cb0; font-weight: 600; }
         .ex-srcs { display: flex; flex-wrap: wrap; gap: 4px 16px; font-weight: normal; color: #2d3748; font-size: 1.1em; }
         .ex-srcs label { display: flex; gap: 6px; align-items: center; }
         .lib-from a { color: inherit; }
@@ -414,15 +425,15 @@
         <!-- LEFT PANEL -->
         <div>
             <!-- WEAK AREAS / PRIORITY -->
-            <div class="card">
-                <h2 style="display:flex; justify-content:space-between; align-items:baseline; gap:10px;">
+            <details class="card fold" id="foldPriority" open>
+                <summary class="fold-head"><h2 style="display:flex; justify-content:space-between; align-items:baseline; gap:10px;">
                     <span>Priority: Weakest Areas</span>
                     <span style="display:flex; align-items:baseline; gap:8px;">
                         <span id="lastSynced" style="font-size:0.6em; color:#718096; font-weight:normal;"></span>
                         <button class="btn-small" id="refreshStatsBtn" style="font-size:12px;" title="Re-analyze your Anki stats">Refresh</button>
                         <button class="btn-small hidden" id="clearStatsBtn" style="font-size:12px;" title="Remove these stats from the homepage">Remove</button>
                     </span>
-                </h2>
+                </h2></summary>
                 <div class="seg" id="prioViewSeg" role="tablist" aria-label="Rank by">
                     <button data-prio-view="lecture">By lecture</button>
                     <button data-prio-view="subject">By AnKing subject</button>
@@ -435,7 +446,7 @@
                     <summary id="allAreasSummary">All subdivisions</summary>
                     <div style="overflow-x:auto;"><table id="allAreasTable"></table></div>
                 </details>
-            </div>
+            </details>
 
         </div>
 
@@ -607,26 +618,26 @@
 
     <!-- LEECHES VIEW -->
     <div id="viewQuizzes" class="hidden">
-        <div class="card">
-            <h2 style="display:flex; justify-content:space-between; align-items:baseline; gap:10px;">
+        <details class="card fold" id="foldQuizToday" open>
+            <summary class="fold-head"><h2 style="display:flex; justify-content:space-between; align-items:baseline; gap:10px;">
                 <span>Quizzes today</span>
                 <span id="quizTabSummary" style="font-size:0.6em; color:#718096; font-weight:normal;"></span>
-            </h2>
+            </h2></summary>
             <div id="quizToday"></div>
             <div id="quizComing"></div>
-        </div>
-        <div class="card">
-            <h2 style="display:flex; justify-content:space-between; align-items:baseline; gap:10px;">
+        </details>
+        <details class="card fold" id="foldLecQuizzes" open>
+            <summary class="fold-head"><h2 style="display:flex; justify-content:space-between; align-items:baseline; gap:10px;">
                 <span>Lecture quizzes</span>
                 <span style="font-size:0.6em; color:#718096; font-weight:normal;"><span id="quizLecSummary"></span> <a style="margin-left:8px;" href="quiz.html" target="_blank" rel="noopener" title="Every written quiz, for anyone, no key needed">Share page</a></span>
-            </h2>
+            </h2></summary>
             <div id="quizLectures"></div>
-        </div>
-        <div class="card" id="examCard">
-            <h2 style="display:flex; justify-content:space-between; align-items:baseline; gap:10px;">
+        </details>
+        <details class="card fold" id="examCard" open>
+            <summary class="fold-head"><h2 style="display:flex; justify-content:space-between; align-items:baseline; gap:10px;">
                 <span>Practice exams</span>
                 <span style="font-size:0.6em; color:#718096; font-weight:normal;"><span id="examSummary"></span> <a style="margin-left:8px;" href="quiz.html?tab=exams" target="_blank" rel="noopener" title="Take the exams here, on any device">Share page</a></span>
-            </h2>
+            </h2></summary>
             <p class="muted" style="margin-top:-4px;">Pick lectures and Gemini writes a full exam from their slides, in the style of any past exams you add, with images on some questions. Take it on the share page, under Exams.</p>
             <div id="examCreator"></div>
             <div id="examList"></div>
@@ -659,11 +670,12 @@
                     <li>AI-drawn medical images can be inaccurate, and AI-written answer keys can be wrong. Each question names the lecture and slide it comes from.</li>
                 </ol>
             </details>
-        </div>
+        </details>
         <details class="card tool" id="libCard">
             <summary class="tool-summary">Picture library <span class="tool-sub" id="libSub">figures from your slides and past exams, for exam images</span></summary>
             <div class="tool-body">
                 <p class="muted" style="margin-top:0;">Exams build their image questions on these pictures. For each lecture, Gemini can: cut the figures out of its slides and practice quiz; take the pictures on its AnKing cards (Anki must be open on this computer); and search Wikimedia Commons and Open-i (NLM’s search of open-access journal figures) for the classic images the lecture would be tested on, keeping only clear matches and their license. Past exams are scanned the same way. An exam does this for its own lectures the first time it needs pictures; do it here to check what was found, remove bad ones, or add your own.</p>
+                <div id="libQueueBar"></div>
                 <div id="libSources" class="lib-sources"></div>
                 <div class="ex-row">
                     <label class="field" style="flex:1 1 240px;">Add your own pictures <input type="file" id="libUpload" multiple accept="image/*"></label>
@@ -7026,21 +7038,23 @@ async function buildExam(id) {
         if (missing.length && e.q.length < e.n) throw new Error(`The slides for ${missing.map(l => `“${l.name}”`).join(', ')} aren’t on this device.`);
         // exam with images: find the pictures in its lectures and past exams first (once per file; the library keeps them)
         await libLoad();
-        if (e.imgs && e.q.length < e.n && examSettings().imgSrc !== 'scratch' && !libBusy) {
+        if (e.imgs && e.q.length < e.n && examSettings().imgSrc !== 'scratch') {
             const on = examSettings().srcs;
             const want = new Set([
                 ...(on.includes('slides') ? lecs.flatMap(l => [`slides|${l.id}`, `practice|${l.id}`]) : []),
                 ...(on.includes('anking') ? lecs.map(l => `anking|${l.id}`) : []),
                 ...(on.includes('web') ? lecs.map(l => `web|${l.id}`) : []),
                 ...(on.includes('exam') ? e.pastExams.map(p => `exam|${p.id}`) : [])]);
-            const todoScan = libSources().filter(s => want.has(s.key) && !libScanned(s));
-            libBusy = todoScan.length ? { text: '' } : null;
-            try {
-                for (const s of todoScan) {
-                    try { await scanSource(s, t => examStep(t)); }
-                    catch (err) { if (/API key|quota|rate limit|model/i.test(String(err.message))) throw err; console.warn('Picture search skipped', s.key, err); examMsgs.set(id, String(err.message || err)); }
-                }
-            } finally { libBusy = null; }
+            const keys = libSources().filter(s => want.has(s.key) && (!libScanned(s) || libIsQueued(s.key) || libIsRunning(s.key))).map(s => s.key);
+            if (keys.length) {
+                examBuilding.waitingLib = true;
+                examStep(libJob && !keys.includes(libJob.key) ? `Waiting for the scan of ${libJob.label} to finish…` : 'Finding pictures…');
+                try {
+                    const settled = await Promise.allSettled(keys.slice().reverse().map(k => libScan([k], true)));
+                    const fatal = settled.find(r => r.status === 'rejected' && libFatal(r.reason && r.reason.message));
+                    if (fatal) throw fatal.reason;   // key or quota problem: writing would fail the same way
+                } finally { examBuilding.waitingLib = false; }
+            }
         }
         let src = null, inline = INLINE_BUDGET, tries = 0;
         while ((e = getExam(id)) && e.q.length < e.n) {
@@ -7330,7 +7344,13 @@ async function libLoad() {
 const libSave = () => idbPut('libmeta', libMeta);
 const libItem = id => libMeta && libMeta.items.find(x => x.id === id);
 const libId = () => 'f' + Math.random().toString(36).slice(2, 7);
-const libStatusText = t => { if (libBusy) libBusy.text = t; const el = $('libStatus'); if (el) { el.textContent = t; el.classList.remove('status-err'); } renderExamList(); };
+const libStatusText = t => {
+    if (libBusy) libBusy.text = t;
+    if (examBuilding && examBuilding.waitingLib) examBuilding.text = t;
+    const el = $('libStatus');
+    if (el) { el.textContent = t + (libQueue.length ? ` · ${libQueue.length} more in the queue` : ''); el.classList.remove('status-err'); }
+    renderExamList();
+};
 
 // Files on this device that can be scanned
 function libSources(db = loadDb()) {
@@ -7524,53 +7544,94 @@ async function scanSource(s, step = libStatusText) {
     await libSave();
     return found.length;
 }
-async function libScan(keys) {
-    if (libBusy || !keys.length) return;
-    if (!gemKey()) { libMsg('Add your Gemini API key in Gemini settings first.', true); return; }
-    libBusy = { text: 'Starting…' };
-    renderLibrary();
-    let total = 0, done = 0;
-    try {
-        for (const key of keys) {
-            const s = libSources().find(x => x.key === key);
-            if (!s) continue;
-            total += await scanSource(s);
-            done++;
-            renderLibrary();
-        }
-        libBusy = null;
-        libMsg(`Done: ${total} picture${total === 1 ? '' : 's'} from ${done} source${done === 1 ? '' : 's'}.${webNote ? ' ' + escHtml(webNote) : ''}`);
-    } catch (err) {
-        console.error(err);
-        libBusy = null;
-        libMsg(escHtml(String(err.message || err)), true);
+// ---------- the scan queue: scans run one at a time, in the order you asked for them ----------
+const libQueue = [];          // jobs waiting: { key, label, run, wait }
+let libJob = null;            // the job running now
+const libErrs = new Map();    // source key -> why its last scan failed
+let libRunTotals = { pics: 0, jobs: 0, stopped: false };
+function libDeferred() { let resolve, reject; const promise = new Promise((a, b) => { resolve = a; reject = b; }); promise.catch(() => {}); return { promise, resolve, reject }; }
+const libIsQueued = key => libQueue.some(j => j.key === key);
+const libIsRunning = key => !!(libJob && libJob.key === key);
+const libFatal = msg => /API key|quota|rate limit|model/i.test(String(msg));
+function libEnqueue(job, front = false) {
+    if (libIsRunning(job.key)) return libJob.wait.promise;
+    const had = libQueue.find(j => j.key === job.key);
+    if (had) {
+        if (front) { libQueue.splice(libQueue.indexOf(had), 1); libQueue.unshift(had); }
+        return had.wait.promise;
     }
+    job.wait = libDeferred();
+    front ? libQueue.unshift(job) : libQueue.push(job);
+    libErrs.delete(job.key);
+    libRun();
     renderLibrary();
-    renderExamTab(true);
+    return job.wait.promise;
 }
-async function libAddOwn(files, lecId) {
-    if (libBusy) return;
-    if (!gemKey()) { libMsg('Add your Gemini API key in Gemini settings first: Gemini describes each picture so exams can use it.', true); return; }
-    await libLoad();
-    const l = lecId && lectureList(loadDb()).find(x => x.id === lecId);
-    libBusy = { text: 'Reading your pictures…' };
-    renderLibrary();
-    try {
-        const pics = [];
-        for (const f of files) { try { pics.push({ bmp: await createImageBitmap(f), page: null }); } catch {} }
-        if (!pics.length) throw new Error('Those files couldn’t be opened as pictures. Use JPEG, PNG, GIF or WebP.');
-        const found = await describePictures(pics, l ? `the student's own pictures for the lecture “${l.name}”` : 'the student\'s own collection of pictures', t => libStatusText(`Describing your pictures: ${t}…`), true);
-        await libAdd(found, { from: 'mine', src: 'mine', lec: l ? l.id : null, lecName: l ? l.name : '', file: '' });
-        await libSave();
-        libBusy = null;
-        libMsg(`Added ${found.length} picture${found.length === 1 ? '' : 's'}.`);
-    } catch (err) {
-        console.error(err);
-        libBusy = null;
-        libMsg(escHtml(String(err.message || err)), true);
+// Queue scans of these sources; resolves when they're all done (each one's number of pictures)
+function libScan(keys, front = false) {
+    if (!gemKey()) { libMsg('Add your Gemini API key in Gemini settings first.', true); return Promise.resolve([]); }
+    const srcs = libSources();
+    const order = front ? keys.slice().reverse() : keys;   // front: keep their order at the head of the queue
+    const waits = order.map(key => {
+        const s = srcs.find(x => x.key === key);
+        return s ? libEnqueue({ key, label: `${s.label} (${s.sub})`, run: () => scanSource(s) }, front) : Promise.resolve(0);
+    });
+    return Promise.all(front ? waits.reverse() : waits);
+}
+async function libRun() {
+    if (libJob) return;
+    while (libQueue.length) {
+        libJob = libQueue.shift();
+        libBusy = { text: `${libJob.label}: starting…` };
+        renderLibrary();
+        try {
+            const n = await libJob.run();
+            libRunTotals.pics += n || 0;
+            libRunTotals.jobs++;
+            libJob.wait.resolve(n || 0);
+        } catch (err) {
+            console.error(err);
+            const msg = String((err && err.message) || err);
+            libErrs.set(libJob.key, msg);
+            libJob.wait.reject(err);
+            if (libFatal(msg)) {   // the rest would fail the same way
+                libQueue.splice(0).forEach(j => j.wait.reject(err));
+                libRunTotals.stopped = msg;
+            }
+        }
+        libJob = null;
+        renderExamTab(true);
     }
+    libBusy = null;
+    const t = libRunTotals;
+    if (t.stopped) libMsg(`${escHtml(t.stopped)} The scans still waiting were taken off the queue.`, true);
+    else if (libErrs.size) libMsg(`Done: ${t.pics} picture${t.pics === 1 ? '' : 's'} from ${t.jobs} source${t.jobs === 1 ? '' : 's'}; ${libErrs.size} couldn’t be scanned (see the list).${webNote ? ' ' + escHtml(webNote) : ''}`, true);
+    else if (t.jobs) libMsg(`Done: ${t.pics} picture${t.pics === 1 ? '' : 's'} from ${t.jobs} source${t.jobs === 1 ? '' : 's'}.${webNote ? ' ' + escHtml(webNote) : ''}`);
+    libRunTotals = { pics: 0, jobs: 0, stopped: false };
     renderLibrary();
-    renderExamTab(true);
+}
+function libCancel(key) {
+    const out = key ? libQueue.filter(j => j.key === key) : libQueue.slice();
+    out.forEach(j => { libQueue.splice(libQueue.indexOf(j), 1); j.wait.resolve(0); });
+    renderLibrary();
+}
+function libAddOwn(files, lecId) {
+    if (!gemKey()) { libMsg('Add your Gemini API key in Gemini settings first: Gemini describes each picture so exams can use it.', true); return; }
+    const l = lecId && lectureList(loadDb()).find(x => x.id === lecId);
+    libEnqueue({
+        key: 'mine|' + Date.now() + Math.random().toString(36).slice(2, 5),
+        label: `Your ${files.length} picture${files.length === 1 ? '' : 's'}${l ? ` for ${l.name}` : ''}`,
+        run: async () => {
+            await libLoad();
+            const pics = [];
+            for (const f of files) { try { pics.push({ bmp: await createImageBitmap(f), page: null }); } catch {} }
+            if (!pics.length) throw new Error('Those files couldn’t be opened as pictures. Use JPEG, PNG, GIF or WebP.');
+            const found = await describePictures(pics, l ? `the student's own pictures for the lecture “${l.name}”` : 'the student\'s own collection of pictures', t => libStatusText(`Describing your pictures: ${t}…`), true);
+            await libAdd(found, { from: 'mine', src: 'mine', lec: l ? l.id : null, lecName: l ? l.name : '', file: '' });
+            await libSave();
+            return found.length;
+        }
+    }).catch(() => {});
 }
 
 // ---------- more picture sources: AnKing cards in your Anki, and openly licensed pictures online ----------
@@ -7725,14 +7786,20 @@ async function renderLibrary() {
     $('libSub').textContent = items.length ? `${items.length} picture${items.length === 1 ? '' : 's'} · ${nSrc('slides') + nSrc('practice')} from slides, ${nSrc('anking')} AnKing, ${nSrc('web')} online, ${nSrc('exam')} past exams, ${nSrc('mine')} yours` : 'pictures from your slides, AnKing, online and past exams, for exam images';
     if (!card.open) return;
     const srcs = libSources();
-    const fresh = srcs.filter(s => !libScanned(s));
-    const can = gemKey() && !libBusy;
+    const fresh = srcs.filter(s => !libScanned(s) && !libIsQueued(s.key) && !libIsRunning(s.key));
+    const can = !!gemKey();
     $('libSources').innerHTML = (srcs.length ? srcs.map(s => {
         const r = libScanned(s), old = libMeta.scans[s.key];
-        const status = r ? `${r.n} picture${r.n === 1 ? '' : 's'} · scanned ${escHtml(new Date(r.at + 'T00:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' }))}` : old ? '<span class="nc-warn">new file since the last scan</span>' : '<span class="muted">not scanned</span>';
-        return `<div class="qf-quiz"><span><b>${escHtml(s.label)}</b> <span class="muted">· ${escHtml(s.sub)}</span> · ${status}</span><button class="btn-small" data-act="lib-scan" data-key="${escHtml(s.key)}" ${can ? '' : 'disabled'}>${r ? 'Rescan' : 'Scan'}</button></div>`;
+        const running = libIsRunning(s.key), place = libQueue.findIndex(j => j.key === s.key), err = libErrs.get(s.key);
+        const done = r ? `${r.n} picture${r.n === 1 ? '' : 's'} · scanned ${escHtml(new Date(r.at + 'T00:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' }))}` : old ? '<span class="nc-warn">new file since the last scan</span>' : '<span class="muted">not scanned</span>';
+        const status = running ? '<b class="lib-now">scanning now…</b>' : place >= 0 ? `<span class="lib-q">queued #${place + 1}</span>` : err ? `<span class="nc-warn">couldn’t scan: ${escHtml(err)}</span>` : done;
+        const btn = running ? '' : place >= 0 ? `<button class="btn-small" data-act="lib-cancel" data-key="${escHtml(s.key)}">Cancel</button>`
+            : `<button class="btn-small" data-act="lib-scan" data-key="${escHtml(s.key)}" ${can ? '' : 'disabled'}>${err ? 'Try again' : r ? 'Rescan' : 'Scan'}</button>`;
+        return `<div class="qf-quiz${running ? ' lib-running' : ''}"><span><b>${escHtml(s.label)}</b> <span class="muted">· ${escHtml(s.sub)}</span> · ${status}</span>${btn}</div>`;
     }).join('') : '<p class="muted">No slides, practice quizzes or past exams on this device yet. Add them under Lecture quizzes (Files) and Practice exams.</p>')
-        + (fresh.length > 1 ? `<div class="qf-foot"><span class="muted">${fresh.length} files not scanned yet.</span><button class="btn-small btn-go" data-act="lib-scan-all" ${can ? '' : 'disabled'}>Scan all ${fresh.length}</button></div>` : '');
+        + (fresh.length > 1 ? `<div class="qf-foot"><span class="muted">${fresh.length} not scanned yet.</span><button class="btn-small btn-go" data-act="lib-scan-all" ${can ? '' : 'disabled'}>${libJob ? 'Queue' : 'Scan'} all ${fresh.length}</button></div>` : '');
+    const others = libQueue.filter(j => !srcs.some(x => x.key === j.key));   // your own pictures waiting
+    $('libQueueBar').innerHTML = libJob || libQueue.length ? `<div class="qf-foot lib-qbar"><span>${libJob ? `Scanning <b>${escHtml(libJob.label)}</b>` : ''}${libQueue.length ? `${libJob ? ' · ' : ''}${libQueue.length} waiting${others.length ? ` (including ${others.map(j => escHtml(j.label)).join(', ')})` : ''}` : ''}. Scans run one at a time; you can keep queueing more.</span>${libQueue.length ? '<button class="btn-small" data-act="lib-cancel-all">Clear the queue</button>' : ''}</div>` : '';
     const lecs = lectureList(loadDb()).slice().sort((a, b) => (b.date || '').localeCompare(a.date || ''));
     const up = $('libUpLec');
     if (up) { const v = up.value; up.innerHTML = `<option value="">Any lecture</option>${lecs.map(l => `<option value="${escHtml(l.id)}">${escHtml(l.name)}</option>`).join('')}`; up.value = v; }
@@ -7761,12 +7828,14 @@ async function renderLibrary() {
     if (tok !== libRenderTok) { urls.forEach(u => URL.revokeObjectURL(u)); return; }
     libUrls.forEach(u => URL.revokeObjectURL(u));
     libUrls = urls;
-    $('libGrid').innerHTML = (tiles.join('') || (items.length ? '' : '<p class="muted">No pictures yet. Scan a file above, or add your own.</p>')) + (shown.length > 300 ? `<p class="muted">and ${shown.length - 300} more</p>` : '');
+    $('libGrid').innerHTML = (tiles.join('') || (items.length ? '' : '<p class="muted" style="grid-column:1/-1;">No pictures yet. Scan a file above, or add your own.</p>')) + (shown.length > 300 ? `<p class="muted">and ${shown.length - 300} more</p>` : '');
 }
 function libClick(act, el) {
     switch (act) {
-        case 'lib-scan': libScan([el.dataset.key]); return true;
-        case 'lib-scan-all': libScan(libSources().filter(s => !libScanned(s)).map(s => s.key)); return true;
+        case 'lib-scan': libScan([el.dataset.key]).catch(() => {}); return true;
+        case 'lib-scan-all': libScan(libSources().filter(s => !libScanned(s) && !libIsQueued(s.key) && !libIsRunning(s.key)).map(s => s.key)).catch(() => {}); return true;
+        case 'lib-cancel': libCancel(el.dataset.key); return true;
+        case 'lib-cancel-all': libCancel(null); return true;
         case 'lib-del': (async () => { await libLoad(); await libRemoveWhere(it => it.id === el.dataset.id); await libSave(); renderLibrary(); renderExamTab(true); })(); return true;
     }
     return false;
@@ -8839,6 +8908,17 @@ $('refreshStatsBtn').addEventListener('click', () => analyze({ manual: true }));
         d.addEventListener('toggle', () => {
             open[d.id] = d.open;
             try { localStorage.setItem('tools_open', JSON.stringify(open)); } catch {}
+        });
+    });
+})();
+(function rememberFolds() {
+    let closed = {};
+    try { closed = JSON.parse(localStorage.getItem('folds_closed') || '{}'); } catch {}
+    document.querySelectorAll('details.fold').forEach(d => {
+        if (closed[d.id]) d.open = false;
+        d.addEventListener('toggle', () => {
+            if (d.open) delete closed[d.id]; else closed[d.id] = true;
+            try { localStorage.setItem('folds_closed', JSON.stringify(closed)); } catch {}
         });
     });
 })();
