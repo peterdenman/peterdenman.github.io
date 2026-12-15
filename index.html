@@ -262,6 +262,10 @@
         .ex-btns { display: flex; gap: 6px; flex-shrink: 0; }
         @media (max-width: 700px) { .ex-grid { grid-template-columns: 1fr; } }
         .lib-bar { margin: 12px 0 8px; max-width: 320px; }
+        .lib-sources { max-height: 320px; overflow: auto; }
+        .ex-srcs { display: flex; flex-wrap: wrap; gap: 4px 16px; font-weight: normal; color: #2d3748; font-size: 1.1em; }
+        .ex-srcs label { display: flex; gap: 6px; align-items: center; }
+        .lib-from a { color: inherit; }
         .lib-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
         .lib-tile { position: relative; border: 1px solid #e2e8f0; border-radius: 6px; overflow: hidden; background: white; font-size: 0.78em; }
         .lib-tile img { display: block; width: 100%; height: 120px; object-fit: contain; background: #f7fafc; }
@@ -635,6 +639,9 @@
                     <label class="field full">Exam images come from <span class="qhint">library pictures come from the Picture library below</span>
                         <select id="examImgSrcInput"></select>
                     </label>
+                    <div class="field full">Library pictures an exam may use <span class="qhint">an exam finds its own pictures from these the first time it needs them</span>
+                        <div class="ex-srcs" id="examSrcBoxes"></div>
+                    </div>
                     <label class="field full">Exam prompt <span class="qhint">the page adds the files, which lectures each batch of 10 covers, how many images, and the answer format</span>
                         <textarea id="examPromptInput" rows="10" spellcheck="false"></textarea>
                     </label>
@@ -656,8 +663,8 @@
         <details class="card tool" id="libCard">
             <summary class="tool-summary">Picture library <span class="tool-sub" id="libSub">figures from your slides and past exams, for exam images</span></summary>
             <div class="tool-body">
-                <p class="muted" style="margin-top:0;">Exams build their image questions on these pictures. Scan a file and Gemini finds the figures in it (micrographs, smears, gross specimens, imaging, graphs, pedigrees, schematics), cuts them out and notes what each shows. An exam scans its own lectures and past exams the first time it needs pictures; scan here to check what was found, remove bad ones, or add your own.</p>
-                <div id="libSources"></div>
+                <p class="muted" style="margin-top:0;">Exams build their image questions on these pictures. For each lecture, Gemini can: cut the figures out of its slides and practice quiz; take the pictures on its AnKing cards (Anki must be open on this computer); and search Wikimedia Commons and Open-i (NLM’s search of open-access journal figures) for the classic images the lecture would be tested on, keeping only clear matches and their license. Past exams are scanned the same way. An exam does this for its own lectures the first time it needs pictures; do it here to check what was found, remove bad ones, or add your own.</p>
+                <div id="libSources" class="lib-sources"></div>
                 <div class="ex-row">
                     <label class="field" style="flex:1 1 240px;">Add your own pictures <input type="file" id="libUpload" multiple accept="image/*"></label>
                     <label class="field" style="flex:1 1 200px;">For lecture <select id="libUpLec"><option value="">Any lecture</option></select></label>
@@ -6540,7 +6547,7 @@ INPUTS
 2. TOPIC QUIZZES (headed "TOPIC QUIZ FOR LECTURE n"), when provided: the readiness or practice quiz the course faculty wrote for that lecture. They show which points the instructor thinks deserve a question and how the instructor phrases them.
 3. PAST EXAMS (headed "PAST EXAM"), when provided: past graded weekly quizzes or block exams. They are the best guide to format, length, tone, difficulty, and how many questions a lecture's content gets. Most of their content comes from lectures that are not in this exam, so use them for style only.
 4. ALREADY IN THIS EXAM, when present: the questions written in earlier batches. Step 2 says how to avoid repeating them.
-5. PICTURE LIBRARY, when present: figures already cut out of these lectures, their topic quizzes, past exams, and the student's own collection, each with an id and a note on what it shows. Step 5 says how to use it.
+5. PICTURE LIBRARY, when present: pictures gathered for these lectures, each with an id, where it comes from, and a note on what it shows. They come from the lecture slides and topic quizzes, the AnKing flashcards picked for each lecture, openly licensed images found online (Wikimedia Commons, open-access journal figures), past exams, and the student's own collection. Step 5 says how to use it.
 6. THIS BATCH: how many questions to write, from which lectures, and how many use an image. Follow the counts exactly.
 
 ======================================================
@@ -6644,7 +6651,8 @@ THIS BATCH says how many questions use an image. Put the images on the questions
 
 Using the PICTURE LIBRARY:
 - When a library is provided, build image questions on its figures first. Set "ref" to the figure's id. The library note tells you what the figure shows; the question tests that finding.
-- Prefer a figure from the lecture the question is assigned to. A past-exam figure or one of the student's own pictures may be used only when it shows exactly what that lecture teaches, described the way that lecture describes it.
+- Prefer a figure listed under the lecture the question is assigned to: from its slides first, then its AnKing cards or the online pictures found for it. A past-exam figure or one of the student's own pictures may be used only when it shows exactly what that lecture teaches, described the way that lecture describes it.
+- A picture from AnKing or online only supplies the image. The lecture is still the only source of what the question tests: use such a picture only for a finding the lecture teaches, and test it the way the lecture does.
 - Never use a figure that ALREADY IN THIS EXAM used, or the same figure twice in a batch.
 - The library header says whether figures are redrawn as new images (labels removed) or shown as they are. When they are shown as they are, use only figures whose labels cannot give the answer away.
 - When no library figure fits an image question that the lecture supports, set "ref" to null and describe a new figure in "prompt" as below.
@@ -6822,12 +6830,15 @@ Return JSON only (no Markdown, no other text), in exactly this shape:
 
 const EXAM_IMAGE_PREFIX = 'Create one image for a medical board exam question (USMLE style). It must look like a real exam figure: accurate, clean, neutral background, no captions, no watermark, and no words or letters in the image except what the description asks for (axis titles, curve labels, pedigree symbols, an arrow). Description: ';
 const EXAM_REDRAW_PREFIX = 'The attached picture is a figure from the course material. Draw a NEW image for a medical board exam question (USMLE style) that shows the same finding the same way: same modality, stain, view and visual style, so a student who studied the original would recognize it. Make it a different specimen or patient, with a new arrangement and framing, not a copy. Leave out every word, letter, number, label, arrow, caption, title and logo in the original, except what the instructions below ask for. Accurate, clean, neutral background, no watermark. What the new image must show: ';
+const LIB_SOURCE_NAMES = { slides: 'Lecture slides and practice quizzes', exam: 'Past exams', anking: 'AnKing cards', web: 'Online (Wikimedia Commons, Open-i)', mine: 'Your own pictures' };
+const libSrcGroup = src => src === 'practice' ? 'slides' : src;
 const EXAM_IMG_SOURCES = { redraw: 'Redraw a library picture as a new image', asis: 'Use the library picture as it is', scratch: 'Draw every image from scratch' };
 const EXAM_BATCH = 10;                  // questions per Gemini request
 const EXAM_DEFAULTS = { imageModel: 'gemini-nano-banana-2.1', prompt: DEFAULT_EXAM_PROMPT };
 const examSettings = (db = loadDb()) => {
     const s = db.examSettings || {};
-    return { imageModel: (s.imageModel || EXAM_DEFAULTS.imageModel).trim(), prompt: s.prompt && s.prompt.trim() ? s.prompt : EXAM_DEFAULTS.prompt, imgSrc: EXAM_IMG_SOURCES[s.imgSrc] ? s.imgSrc : 'redraw' };
+    const srcs = Array.isArray(s.srcs) ? s.srcs.filter(k => LIB_SOURCE_NAMES[k]) : Object.keys(LIB_SOURCE_NAMES);
+    return { imageModel: (s.imageModel || EXAM_DEFAULTS.imageModel).trim(), prompt: s.prompt && s.prompt.trim() ? s.prompt : EXAM_DEFAULTS.prompt, imgSrc: EXAM_IMG_SOURCES[s.imgSrc] ? s.imgSrc : 'redraw', srcs };
 };
 const examList = db => Array.isArray(db.exams) ? db.exams : [];
 const examFiles = db => Array.isArray(db.examFiles) ? db.examFiles : [];
@@ -6921,7 +6932,7 @@ function examBatchParts(e, lecs, start, k) {
             ? 'Each is shown to students exactly as it is.'
             : 'Each is redrawn as a new image with every label, arrow and word removed, so a figure with labels is fine; say in "prompt" anything the new image must keep or change.'}\n${pick.map(it => {
                 const i = lecs.findIndex(l => l.id === it.lec);
-                const from = i >= 0 ? `Lecture ${i + 1}${it.page ? `, slide ${it.page}` : ''}${it.src === 'practice' ? ' (practice quiz)' : ''}` : it.src === 'exam' ? 'past exam' : 'student\'s own picture';
+                const from = i >= 0 ? `Lecture ${i + 1}${it.src === 'anking' ? ' (AnKing card)' : it.src === 'web' ? ` (online, ${it.credit ? it.credit.site : 'web'})` : it.src === 'mine' ? ' (student\'s own picture)' : `${it.page ? `, slide ${it.page}` : ''}${it.src === 'practice' ? ' (practice quiz)' : ''}`}` : it.src === 'exam' ? 'past exam' : 'student\'s own picture';
                 return `${it.id} · ${it.type} · ${from} · ${it.shows.replace(/\s+/g, ' ')}${it.labels && mode !== 'asis' ? ' · has labels' : ''}`;
             }).join('\n')}` });
     }
@@ -7016,13 +7027,18 @@ async function buildExam(id) {
         // exam with images: find the pictures in its lectures and past exams first (once per file; the library keeps them)
         await libLoad();
         if (e.imgs && e.q.length < e.n && examSettings().imgSrc !== 'scratch' && !libBusy) {
-            const want = new Set([...lecs.map(l => `slides|${l.id}`), ...lecs.map(l => `practice|${l.id}`), ...e.pastExams.map(p => `exam|${p.id}`)]);
+            const on = examSettings().srcs;
+            const want = new Set([
+                ...(on.includes('slides') ? lecs.flatMap(l => [`slides|${l.id}`, `practice|${l.id}`]) : []),
+                ...(on.includes('anking') ? lecs.map(l => `anking|${l.id}`) : []),
+                ...(on.includes('web') ? lecs.map(l => `web|${l.id}`) : []),
+                ...(on.includes('exam') ? e.pastExams.map(p => `exam|${p.id}`) : [])]);
             const todoScan = libSources().filter(s => want.has(s.key) && !libScanned(s));
             libBusy = todoScan.length ? { text: '' } : null;
             try {
                 for (const s of todoScan) {
                     try { await scanSource(s, t => examStep(t)); }
-                    catch (err) { if (/API key|quota|rate limit|model/i.test(String(err.message))) throw err; console.warn('Picture scan skipped', s.key, err); }
+                    catch (err) { if (/API key|quota|rate limit|model/i.test(String(err.message))) throw err; console.warn('Picture search skipped', s.key, err); examMsgs.set(id, String(err.message || err)); }
                 }
             } finally { libBusy = null; }
         }
@@ -7083,7 +7099,9 @@ async function buildExam(id) {
             }
             examStep(`Uploading image ${n + 1} of ${todo.length}…`);
             const path = await uploadExamImage(id, j, saved.blob);
-            setExam(id, x => { x.q[j].fig.src = path; if (saved.how) x.q[j].fig.how = saved.how; });
+            const used = q.fig.ref && saved.how !== 'drawn' ? libItem(q.fig.ref) : null;
+            const credit = creditText(used, saved.how);
+            setExam(id, x => { x.q[j].fig.src = path; if (saved.how) x.q[j].fig.how = saved.how; if (credit) { x.q[j].fig.credit = credit; if (used.credit.url) x.q[j].fig.creditUrl = used.credit.url; } });
             idbDel(key).catch(() => {});
         }
         setExam(id, x => { x.done = new Date().toISOString(); delete x.err; });
@@ -7186,6 +7204,7 @@ function fillExamSettings() {
     if ($('examImgModelInput')) $('examImgModelInput').value = s.imageModel;
     if ($('examPromptInput')) $('examPromptInput').value = s.prompt;
     if ($('examImgSrcInput') && $('examImgSrcInput').options.length) $('examImgSrcInput').value = s.imgSrc;
+    document.querySelectorAll('[data-libsrc]').forEach(x => { x.checked = s.srcs.includes(x.dataset.libsrc); });
 }
 function examClick(act, el) {
     switch (act) {
@@ -7241,7 +7260,7 @@ function examClick(act, el) {
         case 'exam-save-settings': {
             const db = loadDb();
             const p = $('examPromptInput').value;
-            db.examSettings = { imageModel: $('examImgModelInput').value.trim() || EXAM_DEFAULTS.imageModel, prompt: p.trim() === DEFAULT_EXAM_PROMPT.trim() ? '' : p, imgSrc: $('examImgSrcInput').value };
+            db.examSettings = { imageModel: $('examImgModelInput').value.trim() || EXAM_DEFAULTS.imageModel, prompt: p.trim() === DEFAULT_EXAM_PROMPT.trim() ? '' : p, imgSrc: $('examImgSrcInput').value, srcs: [...document.querySelectorAll('[data-libsrc]')].filter(x => x.checked).map(x => x.dataset.libsrc) };
             saveDb(db);
             fillExamSettings();
             $('examSetStatus').textContent = 'Saved.';
@@ -7320,6 +7339,8 @@ function libSources(db = loadDb()) {
         const files = (l.quiz && l.quiz.files) || {};
         if (localQuizFiles.has(`${l.id}|slides`)) out.push({ key: `slides|${l.id}`, idb: `${l.id}|slides`, src: 'slides', lec: l.id, lecName: l.name, name: (files.slides || {}).name || '', label: l.name, sub: 'slides' });
         if (localQuizFiles.has(`${l.id}|practice`)) out.push({ key: `practice|${l.id}`, idb: `${l.id}|practice`, src: 'practice', lec: l.id, lecName: l.name, name: (files.practice || {}).name || '', label: l.name, sub: 'practice quiz' });
+        if (lectureQuery(l)) out.push({ key: `anking|${l.id}`, src: 'anking', lec: l.id, lecName: l.name, name: `cards:${picksSig(l)}`, label: l.name, sub: 'AnKing cards' });
+        if (localQuizFiles.has(`${l.id}|slides`)) out.push({ key: `web|${l.id}`, src: 'web', lec: l.id, lecName: l.name, name: (files.slides || {}).name || '', label: l.name, sub: 'online search' });
     });
     examFiles(db).filter(f => localExamFiles.has(f.id)).forEach(f => out.push({ key: `exam|${f.id}`, idb: `pexam|${f.id}`, src: 'exam', lec: null, lecName: '', name: f.name, label: f.name, sub: 'past exam' }));
     return out;
@@ -7444,7 +7465,7 @@ async function describePictures(pics, context, step, keepAll = false) {
         for (const [j, p] of batch.entries()) {
             const c = scaledCanvas(p.bmp, 1100);
             canvases.push(c);
-            parts.push({ text: `IMAGE ${j + 1}${p.page ? ` (slide ${p.page})` : ''}` });
+            parts.push({ text: `IMAGE ${j + 1}${p.page ? ` (slide ${p.page})` : ''}${p.hint ? ` (on the card: “${p.hint}”)` : ''}` });
             parts.push({ inline_data: { mime_type: 'image/jpeg', data: await blobToBase64(await canvasJpeg(c, 0.8)) } });
         }
         let res;
@@ -7456,7 +7477,7 @@ async function describePictures(pics, context, step, keepAll = false) {
             const h = picHash(c);
             if (!keepAll && hashes.some(x => hashNear(x, h))) continue;
             hashes.push(h);
-            out.push({ blob: await canvasJpeg(c), page: batch[j].page, w: c.width, h: c.height, ...figMeta(f) });
+            out.push({ blob: await canvasJpeg(c), page: batch[j].page, w: c.width, h: c.height, ...figMeta(f), ...(batch[j].note ? { note: batch[j].note, credit: { site: 'AnKing deck' } } : {}) });
         }
     }
     return out;
@@ -7465,7 +7486,7 @@ async function libAdd(found, base) {
     for (const f of found) {
         const id = libId();
         await idbPut(`limg|${id}`, { blob: f.blob });
-        libMeta.items.push({ id, ...base, page: f.page || null, type: f.type, shows: f.shows, labels: f.labels, w: f.w, h: f.h, added: todayKey() });
+        libMeta.items.push({ id, ...base, page: f.page || null, type: f.type, shows: f.shows, labels: f.labels, w: f.w, h: f.h, added: todayKey(), ...(f.credit ? { credit: f.credit } : {}), ...(f.note ? { note: f.note } : {}) });
     }
 }
 async function libRemoveWhere(test) {
@@ -7476,6 +7497,18 @@ async function libRemoveWhere(test) {
 // Scan one source; replaces what an earlier scan of it found
 async function scanSource(s, step = libStatusText) {
     await libLoad();
+    if (s.src === 'anking' || s.src === 'web') {
+        const l = lectureList(loadDb()).find(x => x.id === s.lec);
+        if (!l) throw new Error('That lecture is gone.');
+        const say = t => step(`${s.src === 'web' ? 'Searching online for' : 'Taking pictures from the AnKing cards of'} ${l.name}: ${t}…`);
+        const found = s.src === 'web' ? await webPictures(l, say)
+            : await describePictures(await ankingPictures(l, say), `the AnKing flashcards picked for the lecture “${l.name}”`, say);
+        await libRemoveWhere(it => it.from === s.key);
+        await libAdd(found, { from: s.key, src: s.src, lec: s.lec, lecName: s.lecName, file: '' });
+        libMeta.scans[s.key] = { name: s.name, at: todayKey(), n: found.length };
+        await libSave();
+        return found.length;
+    }
     const f = await idbGet(s.idb);
     if (!f) throw new Error(`${s.label}: the file isn’t on this device.`);
     const context = s.src === 'exam' ? `a past exam (${f.name})` : s.src === 'practice' ? `the practice quiz for the lecture “${s.lecName}”` : `the lecture “${s.lecName}”`;
@@ -7506,7 +7539,7 @@ async function libScan(keys) {
             renderLibrary();
         }
         libBusy = null;
-        libMsg(`Done: ${total} picture${total === 1 ? '' : 's'} from ${done} file${done === 1 ? '' : 's'}.`);
+        libMsg(`Done: ${total} picture${total === 1 ? '' : 's'} from ${done} source${done === 1 ? '' : 's'}.${webNote ? ' ' + escHtml(webNote) : ''}`);
     } catch (err) {
         console.error(err);
         libBusy = null;
@@ -7540,6 +7573,146 @@ async function libAddOwn(files, lecId) {
     renderExamTab(true);
 }
 
+// ---------- more picture sources: AnKing cards in your Anki, and openly licensed pictures online ----------
+const WEB_PLAN_PROMPT = `You are finding real images for board-style (USMLE Step 1) exam questions on the attached lecture. Read the lecture and list the figures a real exam on it would most likely show: classic micrographs, blood smears, gross specimens, clinical photos, radiographs, CT or MRI, ECG strips, pedigrees, or graphs, for the conditions and structures the lecture stresses (its cases, SLOs, comparison tables, and content it calls important). Skip anything the lecture covers only in passing, and skip figures a search could not find as a real picture.
+
+For each figure, write a search that would find it on Wikimedia Commons and in the open-access medical literature: 2 to 6 plain English words, the condition or structure plus the kind of image (e.g. "hereditary spherocytosis blood smear", "Barrett esophagus histology", "tetralogy of Fallot chest radiograph").
+
+Return JSON only: {"searches":[{"query":"...","type":"one of micrograph, smear, gross, clinical photo, radiograph, CT, MRI, ultrasound, ECG, pedigree, graph, schematic","finding":"one sentence on what the picture must show, in the lecture's terms","slide":"slide number or title"}]}, most important first.`;
+const WEB_PICK_PROMPT = `You are choosing a real image for a board-style (USMLE Step 1) exam question. Below are candidate pictures from an online search, each preceded by "CANDIDATE n".
+
+Pick the single candidate that shows the requested finding most clearly and typically, the way a textbook or board exam would show it. Reject candidates that show something else, are blurry or tiny, are multi-panel figures, are mostly text, or are drawings when a real image was asked for. If none is good, pick 0.
+
+Return JSON only: {"pick": n, "type": "micrograph, smear, gross, clinical photo, radiograph, CT, MRI, ultrasound, ECG, pedigree, graph, schematic or other", "shows": "one or two sentences on what the chosen picture shows and its key finding", "labels": true if it contains words, labels or arrows that name the finding, otherwise false}.`;
+const WEB_SEARCHES = 8;      // searches per lecture
+const WEB_CANDIDATES = 4;    // pictures per site per search
+const stripHtml = h => String(h || '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\s+/g, ' ').trim();
+const blobFromB64 = (b64, type) => { const bin = atob(b64), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i); return new Blob([u8], { type }); };
+const extMime = name => ({ png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', bmp: 'image/bmp' })[String(name).split('.').pop().toLowerCase()] || '';
+
+// Pictures on a lecture's AnKing cards (the cards picked for it), read from Anki on this computer
+async function ankingPictures(l, step) {
+    const q = lectureQuery(l);
+    if (!q) return [];
+    let ids;
+    try { ids = await anki('findNotes', { query: q }); }
+    catch (err) { throw new Error('Open Anki on this computer (with AnkiConnect) to take pictures from its AnKing cards.'); }
+    const seen = new Map();   // file name -> { note, hint }
+    for (const batch of chunk(ids.slice(0, 600), 100)) {
+        for (const n of await anki('notesInfo', { notes: batch })) {
+            if (!n || !n.fields) continue;
+            const fields = Object.values(n.fields).sort((a, b) => (a.order || 0) - (b.order || 0)).map(f => f.value || '');
+            const hint = stripHtml(fields[0]).replace(/\{\{c\d+::(.*?)(::[^}]*)?\}\}/g, '$1').slice(0, 160);
+            for (const v of fields) for (const m of v.matchAll(/<img[^>]+src=["']?([^"'>]+)/gi)) {
+                const file = m[1].replace(/&amp;/g, '&');
+                if (extMime(file) && !seen.has(file)) seen.set(file, { note: n.noteId, hint });
+            }
+        }
+    }
+    const out = [];
+    let i = 0;
+    for (const [file, info] of seen) {
+        if (out.length >= 60) break;
+        step(`reading card pictures ${++i} of ${Math.min(seen.size, 60)}`);
+        const b64 = await anki('retrieveMediaFile', { filename: file }).catch(() => false);
+        if (!b64) continue;
+        const blob = blobFromB64(b64, extMime(file));
+        if (blob.size < 8000) continue;   // icons
+        try {
+            const bmp = await createImageBitmap(blob);
+            if (Math.min(bmp.width, bmp.height) < 180) continue;
+            out.push({ bmp, page: null, hint: info.hint, note: info.note, file });
+        } catch {}
+    }
+    return out;
+}
+
+// Openly licensed pictures online: Wikimedia Commons, and Open-i (NLM's search of open-access journal figures)
+async function wikimediaSearch(query) {
+    const url = 'https://commons.wikimedia.org/w/api.php?' + new URLSearchParams({
+        action: 'query', format: 'json', origin: '*', generator: 'search', gsrnamespace: '6', gsrlimit: String(WEB_CANDIDATES * 2),
+        gsrsearch: `${query} filetype:bitmap`, prop: 'imageinfo', iiprop: 'url|mime|size|extmetadata', iiurlwidth: '900',
+        iiextmetadatafilter: 'LicenseShortName|Artist|UsageTerms'
+    });
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`Wikimedia Commons ${res.status}`);
+    const pages = Object.values(((await res.json()).query || {}).pages || {}).sort((a, b) => (a.index || 0) - (b.index || 0));
+    return pages.map(p => {
+        const ii = (p.imageinfo || [])[0] || {}, md = ii.extmetadata || {};
+        if (!/^image\/(jpeg|png|gif|webp)$/.test(ii.mime || '') || (ii.width || 0) < 300) return null;
+        return { img: ii.thumburl || ii.url, credit: { site: 'Wikimedia Commons', author: stripHtml((md.Artist || {}).value).slice(0, 80), license: stripHtml((md.LicenseShortName || md.UsageTerms || {}).value), url: ii.descriptionurl || '', title: String(p.title || '').replace(/^File:/, '') } };
+    }).filter(Boolean).slice(0, WEB_CANDIDATES);
+}
+const OPENI_TYPES = { micrograph: 'mc', smear: 'mc', radiograph: 'x', ct: 'c', mri: 'm', ultrasound: 'u', 'clinical photo': 'ph', gross: 'ph', graph: 'g', schematic: 'g' };
+async function openiSearch(query, type) {
+    const it = OPENI_TYPES[String(type || '').toLowerCase()];
+    const res = await fetch('https://openi.nlm.nih.gov/api/search?' + new URLSearchParams({ query, m: '1', n: String(WEB_CANDIDATES), ...(it ? { it } : {}) }));
+    if (!res.ok) throw new Error(`Open-i ${res.status}`);
+    const list = (await res.json()).list || [];
+    return list.map(r => {
+        const path = r.imgLarge || r.img_large || r.imgThumbLarge || '';
+        if (!path) return null;
+        const pmc = String(r.pmcid || r.pmc || '').replace(/^(?!PMC)/, 'PMC');
+        return { img: /^https?:/.test(path) ? path : `https://openi.nlm.nih.gov${path.startsWith('/') ? '' : '/'}${path}`,
+            credit: { site: 'Open-i (NLM)', author: stripHtml(r.title || r.articleTitle || '').slice(0, 120), license: stripHtml(r.licenseTag || r.license || r.licenseType || 'open-access article'), url: pmc.length > 3 ? `https://www.ncbi.nlm.nih.gov/pmc/articles/${pmc}/` : '', title: stripHtml(r.title || '') } };
+    }).filter(Boolean);
+}
+let webNote = '';   // a site that couldn't be reached, said once in the status
+async function webPictures(l, step) {
+    const f = await idbGet(`${l.id}|slides`);
+    if (!f) throw new Error(`The slides for “${l.name}” aren’t on this device.`);
+    step('reading the slides for what to search');
+    const plan = await askGeminiJson([{ text: `${WEB_PLAN_PROMPT}\n\nWrite at most ${WEB_SEARCHES} searches.\n\n=== LECTURE: ${l.name} ===` }, ...await fileParts(f, { left: INLINE_BUDGET })]);
+    const searches = (Array.isArray(plan && plan.searches) ? plan.searches : []).filter(s => s && String(s.query || '').trim()).slice(0, WEB_SEARCHES);
+    const out = [], hashes = [];
+    webNote = '';
+    for (const [i, s] of searches.entries()) {
+        step(`search ${i + 1} of ${searches.length}: “${s.query}”`);
+        const cands = [];
+        for (const [site, fn] of [['Wikimedia Commons', () => wikimediaSearch(s.query)], ['Open-i', () => openiSearch(s.query, s.type)]]) {
+            try { cands.push(...await fn()); }
+            catch (err) { console.warn(site, err); webNote = `${site} couldn’t be reached from this page, so it was skipped.`; }
+        }
+        const pics = [];
+        for (const c of cands) {
+            try {
+                const r = await fetch(c.img);
+                if (!r.ok) continue;
+                const bmp = await createImageBitmap(await r.blob());
+                if (Math.min(bmp.width, bmp.height) < 200) continue;
+                pics.push({ ...c, bmp });
+            } catch {}
+        }
+        if (!pics.length) continue;
+        const parts = [{ text: `${WEB_PICK_PROMPT}\n\nThe picture must show: ${s.finding || s.query} (${s.type || 'image'}), as taught in the lecture “${l.name}”.` }];
+        const canvases = [];
+        for (const [j, p] of pics.entries()) {
+            const c = scaledCanvas(p.bmp, 900);
+            canvases.push(c);
+            parts.push({ text: `CANDIDATE ${j + 1}` });
+            parts.push({ inline_data: { mime_type: 'image/jpeg', data: await blobToBase64(await canvasJpeg(c, 0.8)) } });
+        }
+        let res;
+        try { res = await askGeminiJson(parts); }
+        catch (err) { if (err && err.blocked) continue; throw err; }
+        const k = parseInt(res && res.pick, 10) - 1, c = canvases[k];
+        if (!c) continue;
+        const h = picHash(c);
+        if (hashes.some(x => hashNear(x, h))) continue;
+        hashes.push(h);
+        out.push({ blob: await canvasJpeg(c), page: null, w: c.width, h: c.height, ...figMeta(res), credit: pics[k].credit });
+    }
+    return out;
+}
+// What to say under a picture taken from someone else
+function creditText(it, how) {
+    const c = it && it.credit;
+    if (!c) return '';
+    if (c.site === 'AnKing deck') return how === 'redrawn' ? 'Redrawn from an AnKing deck image' : 'Image from the AnKing deck';
+    const who = [c.author, c.license].filter(Boolean).join(', ');
+    return how === 'redrawn' ? `Redrawn from an image${c.author ? ` by ${c.author}` : ''}${c.license ? ` (${c.license})` : ''}, ${c.site}` : `Image: ${who ? who + ', ' : ''}via ${c.site}`;
+}
+
 // ---------- the Picture library card ----------
 function libMsg(html, err = false) { const st = $('libStatus'); if (st) { st.innerHTML = html; st.classList.toggle('status-err', err); } }
 let libFilter = 'all';
@@ -7549,7 +7722,7 @@ async function renderLibrary() {
     await libLoad();
     const items = libMeta.items;
     const nSrc = k => items.filter(it => it.src === k).length;
-    $('libSub').textContent = items.length ? `${items.length} picture${items.length === 1 ? '' : 's'} · ${nSrc('slides') + nSrc('practice')} from lectures, ${nSrc('exam')} from past exams, ${nSrc('mine')} yours` : 'figures from your slides and past exams, for exam images';
+    $('libSub').textContent = items.length ? `${items.length} picture${items.length === 1 ? '' : 's'} · ${nSrc('slides') + nSrc('practice')} from slides, ${nSrc('anking')} AnKing, ${nSrc('web')} online, ${nSrc('exam')} past exams, ${nSrc('mine')} yours` : 'pictures from your slides, AnKing, online and past exams, for exam images';
     if (!card.open) return;
     const srcs = libSources();
     const fresh = srcs.filter(s => !libScanned(s));
@@ -7565,7 +7738,7 @@ async function renderLibrary() {
     if (up) { const v = up.value; up.innerHTML = `<option value="">Any lecture</option>${lecs.map(l => `<option value="${escHtml(l.id)}">${escHtml(l.name)}</option>`).join('')}`; up.value = v; }
     const filt = $('libFilterSel');
     const lecWith = lecs.filter(l => items.some(it => it.lec === l.id));
-    filt.innerHTML = `<option value="all">All pictures (${items.length})</option>${lecWith.map(l => `<option value="lec:${escHtml(l.id)}">${escHtml(l.name)} (${items.filter(it => it.lec === l.id).length})</option>`).join('')}${nSrc('exam') ? `<option value="exam">Past exams (${nSrc('exam')})</option>` : ''}${nSrc('mine') ? `<option value="mine">Yours (${nSrc('mine')})</option>` : ''}`;
+    filt.innerHTML = `<option value="all">All pictures (${items.length})</option>${lecWith.map(l => `<option value="lec:${escHtml(l.id)}">${escHtml(l.name)} (${items.filter(it => it.lec === l.id).length})</option>`).join('')}${nSrc('anking') ? `<option value="anking">AnKing cards (${nSrc('anking')})</option>` : ''}${nSrc('web') ? `<option value="web">Online (${nSrc('web')})</option>` : ''}${nSrc('exam') ? `<option value="exam">Past exams (${nSrc('exam')})</option>` : ''}${nSrc('mine') ? `<option value="mine">Yours (${nSrc('mine')})</option>` : ''}`;
     if (![...filt.options].some(o => o.value === libFilter)) libFilter = 'all';
     filt.value = libFilter;
     filt.style.display = items.length ? '' : 'none';
@@ -7579,10 +7752,10 @@ async function renderLibrary() {
         if (!rec) continue;
         const url = URL.createObjectURL(rec.blob);
         urls.push(url);
-        const from = it.src === 'mine' ? `Yours${it.lecName ? ` · ${it.lecName}` : ''}` : `${it.src === 'exam' ? it.file : it.lecName}${it.page ? ` · ${it.src === 'exam' ? 'page' : 'slide'} ${it.page}` : ''}`;
+        const from = it.src === 'mine' ? `Yours${it.lecName ? ` · ${it.lecName}` : ''}` : it.src === 'anking' ? `${it.lecName} · AnKing card` : it.src === 'web' ? `${it.lecName} · ${it.credit ? `${it.credit.site}${it.credit.license ? `, ${it.credit.license}` : ''}` : 'online'}` : `${it.src === 'exam' ? it.file : it.lecName}${it.page ? ` · ${it.src === 'exam' ? 'page' : 'slide'} ${it.page}` : ''}`;
         tiles.push(`<div class="lib-tile"><a href="${url}" target="_blank" rel="noopener" title="Open full size"><img src="${url}" alt="${escHtml(it.shows)}" loading="lazy"></a>
             <div class="lib-cap"><span class="res-badge">${escHtml(it.type)}</span>${it.labels ? '<span class="res-badge lib-lab" title="Has labels or arrows that name the finding">labels</span>' : ''}${escHtml(it.shows)}</div>
-            <div class="lib-from">${escHtml(from)}</div>
+            <div class="lib-from" title="${escHtml(it.credit && it.credit.author ? it.credit.author : from)}">${it.credit && it.credit.url ? `<a href="${escHtml(it.credit.url)}" target="_blank" rel="noopener noreferrer">${escHtml(from)}</a>` : escHtml(from)}</div>
             <button class="btn-small lib-del" data-act="lib-del" data-id="${escHtml(it.id)}" title="Remove from the library">✕</button></div>`);
     }
     if (tok !== libRenderTok) { urls.forEach(u => URL.revokeObjectURL(u)); return; }
@@ -7608,9 +7781,10 @@ if ($('libCard')) $('libCard').addEventListener('toggle', () => renderLibrary())
 // Library pictures an exam can use: from its lectures, from past exams, and yours (for its lectures or any lecture)
 function libForExam(lecIds) {
     if (!libMeta) return [];
-    const ids = new Set(lecIds);
-    return libMeta.items.filter(it => ids.has(it.lec) || it.src === 'exam' || (it.src === 'mine' && !it.lec));
+    const ids = new Set(lecIds), on = examSettings().srcs;
+    return libMeta.items.filter(it => on.includes(libSrcGroup(it.src)) && (ids.has(it.lec) || it.src === 'exam' || (it.src === 'mine' && !it.lec)));
 }
+if ($('examSrcBoxes')) $('examSrcBoxes').innerHTML = Object.entries(LIB_SOURCE_NAMES).map(([k, v]) => `<label><input type="checkbox" data-libsrc="${k}"> ${v}</label>`).join('');
 if ($('examImgSrcInput')) $('examImgSrcInput').innerHTML = Object.entries(EXAM_IMG_SOURCES).map(([k, v]) => `<option value="${k}">${v}${k === 'redraw' ? ' (recommended)' : k === 'asis' ? ' (no image model needed)' : ''}</option>`).join('');
 fillExamSettings();
 libLoad().then(() => { renderLibrary(); countExamLecs(); });
