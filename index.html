@@ -665,7 +665,7 @@
                 <ol>
                     <li>Questions are written 10 at a time from the slides of the lectures you pick, spread evenly across them. Past exams only set the style, difficulty and which topics get weight.</li>
                     <li>Every question's answer choices are shuffled, so the right answer is equally likely to be A to E.</li>
-                    <li>For questions with images, Gemini describes the figure, then the image model draws it. Images are saved in your GitHub repo (exam-images folder). If one can't be drawn, the question shows a short description of the image instead.</li>
+                    <li><b>Images, at most</b> is a ceiling, not a target. Gemini adds a picture only where a real exam would show one and it helps answer the question (each image question has to say what the picture adds, or it gets no picture). Most image questions can still be answered from the text alone; the picture is a second, confirming clue. Images are saved in your GitHub repo (exam-images folder). If one can't be drawn, the question shows a short description of the image instead.</li>
                     <li>Writing an exam takes a few minutes; keep this page open. If it stops (closed tab, quota), click <b>Continue</b>: it picks up where it left off.</li>
                     <li>AI-drawn medical images can be inaccurate, and AI-written answer keys can be wrong. Each question names the lecture and slide it comes from.</li>
                 </ol>
@@ -6059,7 +6059,8 @@ function cleanQuestions(raw) {
         else if (typeof rationale === 'string') rationale = { _: rationale };
         const f = q.figure && typeof q.figure === 'object' ? q.figure : null;
         const ref = f && /^[a-z0-9]{3,12}$/i.test(String(f.ref || '').trim()) && !/^null$/i.test(String(f.ref).trim()) ? String(f.ref).trim() : '';
-        const fig = f && (String(f.prompt || '').trim() || ref) ? { prompt: String(f.prompt || '').trim(), alt: String(f.caption || f.alt || '').trim(), ...(ref ? { ref } : {}) } : null;
+        const helps = f ? String(f.helps || f.why || '').trim() : '';
+        const fig = f && helps && (String(f.prompt || '').trim() || ref) ? { prompt: String(f.prompt || '').trim(), alt: String(f.caption || f.alt || '').trim(), helps, ...(ref ? { ref } : {}) } : null;   // no stated use: no image
         const lec = parseInt(q.lecture, 10);
         return shuffleOptions({ v: vignette, o: options, a: answer, p: String(q.pathway || q.mechanism || '').trim(), r: rationale, s: String(q.source || q.slide || '').trim(), ...(fig ? { fig } : {}), ...(lec > 0 ? { lec } : {}) });
     }).filter(Boolean);
@@ -6559,8 +6560,8 @@ INPUTS
 2. TOPIC QUIZZES (headed "TOPIC QUIZ FOR LECTURE n"), when provided: the readiness or practice quiz the course faculty wrote for that lecture. They show which points the instructor thinks deserve a question and how the instructor phrases them.
 3. PAST EXAMS (headed "PAST EXAM"), when provided: past graded weekly quizzes or block exams. They are the best guide to format, length, tone, difficulty, and how many questions a lecture's content gets. Most of their content comes from lectures that are not in this exam, so use them for style only.
 4. ALREADY IN THIS EXAM, when present: the questions written in earlier batches. Step 2 says how to avoid repeating them.
-5. PICTURE LIBRARY, when present: pictures gathered for these lectures, each with an id, where it comes from, and a note on what it shows. They come from the lecture slides and topic quizzes, the AnKing flashcards picked for each lecture, openly licensed images found online (Wikimedia Commons, open-access journal figures), past exams, and the student's own collection. Step 5 says how to use it.
-6. THIS BATCH: how many questions to write, from which lectures, and how many use an image. Follow the counts exactly.
+5. PICTURE LIBRARY, when present (only when this batch may use images): pictures gathered for these lectures, each with an id, where it comes from, and a note on what it shows. They come from the lecture slides and topic quizzes, the AnKing flashcards picked for each lecture, openly licensed images found online (Wikimedia Commons, open-access journal figures), past exams, and the student's own collection. Step 5 says how to use it.
+6. THIS BATCH: how many questions to write and from which lectures (follow these counts exactly), and the most questions that may use an image (a ceiling, not a target).
 
 ======================================================
 WHAT THE REAL EXAM IS LIKE
@@ -6659,7 +6660,11 @@ Difficulty should come only from telling apart closely related items that the le
 ======================================================
 STEP 5: IMAGE QUESTIONS
 ======================================================
-THIS BATCH says how many questions use an image. Put the images on the questions where a real exam would most naturally show one. If these lectures truly have nothing a real exam would show as an image, write fewer image questions rather than invent one.
+When an image belongs:
+- THIS BATCH gives the MOST questions that may use an image. It is a ceiling, not a quota. Zero image questions is a fine answer for a batch.
+- Add an image only where a real exam on this lecture would show one, because the finding is something students are expected to recognize by sight: a smear, a micrograph, a gross specimen, a skin finding, an imaging study, an ECG, a pedigree, or a graph the lecture teaches students to read.
+- Never add an image to decorate a question, to show something the student does not need to look at (a picture of the patient, the organ in general, a drug, a lab tube), or to meet the number. If you cannot say in one sentence what the image helps the student see, the question gets "figure": null.
+- Write the question first, as Steps 2-4 say. Then decide whether it is one of the few that a picture would genuinely help.
 
 Using the PICTURE LIBRARY:
 - When a library is provided, build image questions on its figures first. Set "ref" to the figure's id. The library note tells you what the figure shows; the question tests that finding.
@@ -6674,14 +6679,17 @@ What can be an image:
 - The image shows the same finding the slide shows, with the classic, unmistakable look the slide teaches. Never test a fine visual detail that a drawing could get wrong: exact cell counts, subtle shades of a stain, small structures, or anything that needs a scale bar.
 
 How the question uses it:
-- The image replaces words. The stem names what is shown ("A photomicrograph of the patient's peripheral blood smear is shown.") and gives the context the student needs, but does not state the image's key finding in words.
-- Every Step 4 rule still applies. Recognizing the image is the first inference, and the question asks one fact about what it shows.
+- The image must help answer the question: it shows the finding the question turns on, so looking at it confirms the answer.
+- Most of the time the image should NOT be necessary. In about 3 of every 4 image questions, the stem alone is enough to answer: the history, exam, and labs point to the answer as usual, and the image shows the same finding the stem describes ("A photomicrograph of the peripheral smear is shown."), so a student who reads the image well gets a second, confirming clue.
+- At most 1 in 4 image questions may need the image, and only when recognizing that appearance is something the lecture explicitly teaches (a classic smear, histology pattern, or graph shape it shows and names). Then the stem names what is shown but does not state the image's key finding in words.
+- Every Step 4 rule still applies. Recognizing the image never adds an extra inference beyond the Step 4 limit.
 - Data tables, lab panels, and sequences are never images. Write them in the stem as text.
 
 The "figure" field:
 - "ref": the library figure's id, or null.
 - "prompt": with a library figure, say what the new image must show and anything to keep or change (for example, keep the arrow on the key cell, show a different field). Without one, write a description for an illustrator who has never seen the lecture. Give the subject; the modality, stain, or view; the magnification where it matters; the key finding and where it sits in the frame; the normal background around it; and the style (a realistic photomicrograph, a realistic clinical photo, a clean textbook schematic). For a graph, give the axes with their exact titles and units, the shape and position of each curve, and any labels on the curves. For a pedigree, give each generation, the symbols, and which are shaded.
 - No words, letters, or labels in the image, except axis titles and curve labels on a graph, pedigree symbols, or a single arrow when the question needs one. Never put the answer in the image: no label naming the structure, cell, drug, or diagnosis.
+- "helps": one sentence on what the image lets the student see that helps answer this question (e.g. "Shows the spherocytes that confirm hereditary spherocytosis."). An image whose "helps" you cannot fill in honestly is not added.
 - "caption": one plain sentence describing what the image shows, including the key finding. It is shown only if the image cannot be drawn, so a student must be able to answer from the caption in place of the image.
 
 ======================================================
@@ -6752,7 +6760,7 @@ Answer each question yourself from the stem (and the figure description) alone, 
 - The lead-in stands alone, the options are parallel, and the correct answer is not the longest.
 - For a calculation, recompute from scratch and confirm that exactly one option matches.
 - For an opposition question, no clue still points to the source question's original answer, and that original answer is now wrong for a reason the lecture gives.
-- For an image question, the stem does not give away in words what the image shows, the figure matches a figure in the lecture (or is a library figure the lecture supports), the image contains no answer, and the caption alone would let a student answer.
+- For an image question: a real exam would show this image here; "helps" names what it adds; the figure matches a figure in the lecture (or is a library figure the lecture supports); the image contains no answer; the caption alone would let a student answer. Across the exam, most image questions can be answered from the stem alone, and none had an image added just to reach the number.
 Replace any question that fails rather than patching it. Then check the batch as a whole: the count from each lecture matches THIS BATCH, the number of image questions, the format mix, SLO coverage, and no repeated answers or facts with ALREADY IN THIS EXAM.
 
 ======================================================
@@ -6809,11 +6817,11 @@ A. 17.5 mg/dL  B. 18.5 mg/dL  C. 20.0 mg/dL  D. 22.5 mg/dL  E. 25.0 mg/dL
 Answer: D
 Explanation: First-order elimination removes a constant proportion of drug per unit time. Going from 40 to 30 mg/dL is a 25% decrease, so the next hour leaves 75% of 30 mg/dL = 22.5 mg/dL.
 
-Example H (image question; diagnosis withheld; two steps):
+Example H (image question; the history alone points to the answer, and the smear confirms it):
 A 7-year-old boy is brought to the clinic for fatigue and episodes of jaundice. His father had his spleen removed as a teenager. Examination shows splenomegaly. A photomicrograph of his peripheral blood smear is shown. Which of the following proteins is most likely defective in this patient?
 A. Spectrin  B. Glucose-6-phosphate dehydrogenase  C. Pyruvate kinase  D. Beta-globin chain  E. Ferrochelatase
 Answer: A
-figure (no library figure fit, so a new one is described): {"ref": null, "prompt": "Realistic light-microscopy photomicrograph of a Wright-Giemsa-stained peripheral blood smear at oil immersion. Many small, round, densely red cells with no central pallor (spherocytes) are scattered among a few normal biconcave red cells that have central pallor. One slightly larger, bluish-gray red cell (polychromasia). Pale neutral background. No text, labels, or arrows.", "caption": "Peripheral blood smear with many small, round red cells that lack central pallor."}
+figure (no library figure fit, so a new one is described): {"ref": null, "helps": "Shows the spherocytes that confirm hereditary spherocytosis.", "prompt": "Realistic light-microscopy photomicrograph of a Wright-Giemsa-stained peripheral blood smear at oil immersion. Many small, round, densely red cells with no central pallor (spherocytes) are scattered among a few normal biconcave red cells that have central pallor. One slightly larger, bluish-gray red cell (polychromasia). Pale neutral background. No text, labels, or arrows.", "caption": "Peripheral blood smear with many small, round red cells that lack central pallor."}
 
 ======================================================
 OUTPUT
@@ -6826,7 +6834,7 @@ Return each batch in the JSON format given at the end of the request ("HOW TO RE
 - "pathway": the Explanation: 2-4 sentences in the voice of a course answer key, explaining why the answer is correct using the mechanism taught on the slides. For a calculation, every line of the arithmetic. For an opposition question, the sentence naming the separating finding.
 - "rationale": one sentence per incorrect option, keyed by its letter, naming the option rather than its letter.
 - "source": "[Lecture name] - [SLO number and slide title]", ending with "Opposition of [name] Q[number]" for an opposition question.
-- "figure": null, or {"ref": ..., "prompt": ..., "caption": ...} for an image question as Step 5 describes.`;
+- "figure": null (most questions), or {"ref": ..., "helps": ..., "prompt": ..., "caption": ...} for an image question as Step 5 describes.`;
 
 const EXAM_FORMAT = `=== HOW TO RETURN THE QUESTIONS ===
 Return JSON only (no Markdown, no other text), in exactly this shape:
@@ -6837,7 +6845,7 @@ Return JSON only (no Markdown, no other text), in exactly this shape:
 - "pathway": the explanation of why the answer is correct.
 - "rationale": one sentence per incorrect option, keyed by letter (name the option in the sentence, not its letter).
 - "source": the lecture name and the SLO or slide the fact comes from.
-- "figure": null for a question without an image. For a question with an image: {"ref":"f3k9q","prompt":"what the image must show","caption":"one plain sentence describing what the image shows, shown to the student only if the image can't be drawn"}.
+- "figure": null for a question without an image (most questions). For a question with an image: {"ref":"f3k9q","helps":"one sentence on what the image lets the student see that helps answer","prompt":"what the image must show","caption":"one plain sentence describing what the image shows, shown to the student only if the image can't be drawn"}. Leave "figure" null unless you can fill in "helps".
 - "ref": the id of the PICTURE LIBRARY figure the question is built on, or null when no library figure fits and a new one is drawn from "prompt" alone.`;
 
 const EXAM_IMAGE_PREFIX = 'Create one image for a medical board exam question (USMLE style). It must look like a real exam figure: accurate, clean, neutral background, no captions, no watermark, and no words or letters in the image except what the description asks for (axis titles, curve labels, pedigree symbols, an arrow). Description: ';
@@ -6948,7 +6956,7 @@ function examBatchParts(e, lecs, start, k) {
                 return `${it.id} · ${it.type} · ${from} · ${it.shows.replace(/\s+/g, ' ')}${it.labels && mode !== 'asis' ? ' · has labels' : ''}`;
             }).join('\n')}` });
     }
-    parts.push({ text: `\n\n=== THIS BATCH ===\nWrite exactly ${k} new questions (questions ${start + 1}–${start + k} of a ${e.n}-question exam):\n${counts.map(([i, c]) => `- ${c} from Lecture ${i + 1} (${lecs[i].name})`).join('\n')}\n${wantImgs ? `Exactly ${wantImgs} of these ${k} questions must be built around an image (fill in "figure"); the rest have "figure": null.` : 'None of these questions use an image: "figure" is null for every question.'}` });
+    parts.push({ text: `\n\n=== THIS BATCH ===\nWrite exactly ${k} new questions (questions ${start + 1}–${start + k} of a ${e.n}-question exam):\n${counts.map(([i, c]) => `- ${c} from Lecture ${i + 1} (${lecs[i].name})`).join('\n')}\n${wantImgs ? `Up to ${wantImgs} of these ${k} questions may use an image. This is a ceiling, not a target: add one only where a real exam would show it and it helps the student answer (say how in "helps"); fewer, or none, is fine. Every other question has "figure": null.` : 'None of these questions use an image: "figure" is null for every question.'}` });
     parts.push({ text: '\n\n' + EXAM_FORMAT });
     return parts;
 }
@@ -7173,7 +7181,7 @@ function renderExamTab(force = false) {
             <div class="ex-row">
                 <label class="field ex-name">Exam name <input type="text" id="examName" placeholder="Practice exam ${examList(db).length + 1}" value="${escHtml(examForm.name)}"></label>
                 <label class="field ex-num">Questions <input type="number" id="examN" min="5" max="60" step="5" value="${examForm.n}"></label>
-                <label class="field ex-num">With images <input type="number" id="examImgs" min="0" max="15" value="${examForm.imgs}"><span class="qhint" id="examLibHint"></span></label>
+                <label class="field ex-num" title="The most questions that get a picture. Gemini adds one only where it helps answer the question, so an exam often has fewer.">Images, at most <input type="number" id="examImgs" min="0" max="15" value="${examForm.imgs}"><span class="qhint" id="examLibHint"></span></label>
                 <button class="btn-primary ex-go" data-act="exam-write" ${can ? '' : 'disabled'}>${examBuilding ? 'Writing…' : 'Write exam'}</button>
             </div>
             <div id="examStatus" class="status-msg">${gemKey() ? '' : 'Add your Gemini API key in <b>Gemini settings</b> below to write exams.'}</div>`;
@@ -7308,7 +7316,7 @@ const LIB_PAGE_PROMPT = `You are building a picture library for writing board-st
 
 Find every figure on these pages that an exam could show as a question image: photomicrographs (histology, cytology), blood smears, gross specimens, clinical photos (skin, eyes, other physical findings), radiographs, CT, MRI, ultrasound, ECG strips, pedigrees, karyotypes, gels and blots, graphs of data (kinetics plots, dose-response curves, pressure-volume loops), and schematics of a pathway, structure or mechanism.
 
-Skip logos, decorative pictures, photos of people that show no finding, cartoons and memes, icons, screenshots or tables of text, and figures smaller than about a tenth of the page. List a figure that appears on several pages only once.
+Keep only figures that show a specific finding, structure or relationship the material teaches. Skip logos, decorative and title pictures, stock photos, photos of people, equipment or buildings that show no finding, cartoons and memes, icons, maps, screenshots or tables of text, flowcharts of course logistics, and figures smaller than about a tenth of the page. List a figure that appears on several pages only once.
 
 For each figure return:
 - "page": the page number.
@@ -7322,7 +7330,7 @@ const LIB_MEDIA_PROMPT = `You are building a picture library for writing board-s
 
 For every picture return:
 - "image": its number.
-- "keep": true if it is a figure an exam could show as a question image (photomicrograph, blood smear, gross specimen, clinical photo, radiograph, CT, MRI, ultrasound, ECG strip, pedigree, karyotype, gel or blot, graph of data, or a schematic of a pathway, structure or mechanism); false for logos, decorations, photos of people that show no finding, cartoons, icons, and pictures of text.
+- "keep": true if it is a figure an exam could show as a question image (photomicrograph, blood smear, gross specimen, clinical photo, radiograph, CT, MRI, ultrasound, ECG strip, pedigree, karyotype, gel or blot, graph of data, or a schematic of a pathway, structure or mechanism); false for logos, decorations, title and stock pictures, photos of people or equipment that show no finding, cartoons, icons, and pictures of text. Keep only pictures that show a specific finding the material teaches.
 - "type": one of micrograph, smear, gross, clinical photo, radiograph, CT, MRI, ultrasound, ECG, pedigree, karyotype, gel, graph, schematic, other.
 - "shows": one or two sentences on what it shows and its key finding, naming the condition, structure or process when the material does.
 - "labels": true if the picture contains words, labels or arrows that name the finding or the answer; otherwise false.
