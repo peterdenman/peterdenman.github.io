@@ -135,7 +135,11 @@
     .letter { width: 30px; height: 30px; border-radius: 50%; border: 1.5px solid var(--line-2); display: inline-flex; align-items: center; justify-content: center; font-size: .8rem; font-weight: 700; color: var(--muted); flex: none; }
     .otext { flex: 1; line-height: 1.45; }
     .opt.struck .otext { text-decoration: line-through; color: var(--muted); }
-    .opt.sel { background: var(--teal-soft); }
+    .opt.sel { background: var(--teal-soft); box-shadow: inset 4px 0 0 var(--teal); }
+    mark.hl { background: var(--hl); color: inherit; border-radius: 2px; padding: 0 1px; cursor: pointer; }
+    mark.hl:hover { background: #ffe680; }
+    .tool.on-hl { color: #a16207; }
+    .btn.primary[disabled] { background: var(--line-2); border-color: var(--line-2); color: #fff; }
     .opt.sel .letter { background: var(--teal); border-color: var(--teal); color: #fff; }
     .strike { position: absolute; right: 18px; top: 13px; width: 30px; height: 30px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; color: var(--muted); opacity: .35; }
     .opt:hover .strike, .strike:focus-visible { opacity: 1; }
@@ -199,6 +203,7 @@ const ANS_KEY = 'shared_quiz_answers', STATE_KEY = 'shared_quiz_state', PREF_KEY
 const EXAM_SECS_PER_Q = 90;   // exam mode time budget, like a block of Step 1
 const FONT_SIZES = [16, 17, 19, 21];
 let lectures = [], exams = [], tab = 'quizzes', filter = '', view = null, sideOpen = false, showAll = false, openExp = new Set(), startMode = 'study';
+let chosen = null;   // study mode: { key, i, L }, the option picked but not submitted yet
 
 const ICON = {
     check: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
@@ -213,6 +218,7 @@ const ICON = {
     lines: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg>',
     strike: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 12h16"/><path d="M16 6.5c-.8-1.3-2.3-2-4.2-2-2.4 0-4 1.3-4 3.1 0 1.2.7 2 2 2.6M8 17.4c.8 1.4 2.4 2.1 4.3 2.1 2.5 0 4.2-1.3 4.2-3.2 0-.9-.3-1.6-1-2.1"/></svg>',
     timer: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9.5 2.5h5"/></svg>',
+    pen: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4l5 5L9 20H4v-5z"/><path d="M4 22h16"/></svg>',
     text: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 19l5-13 5 13M4.8 15h6.4M14 19l3.5-9 3.5 9M15 16.5h5"/></svg>'
 };
 
@@ -265,6 +271,7 @@ function sess() {
     return { title: e.name, sub: 'Exam', qs: e.q, key, exam: true, e, mode: st.mode || 'study', ended: !!st.ended };
 }
 const revealed = (s, ans, i) => s.mode === 'exam' ? !!s.ended : !!ans[i];
+const chosenFor = (s, i) => chosen && chosen.key === s.key && chosen.i === i ? chosen.L : null;
 const scoreOf = (qs, ans) => qs.filter((q, i) => ans[i] === q.a).length;
 const pillCls = p => p >= 75 ? '' : p >= 55 ? 'mid' : 'low';
 const mmss = secs => { const s = Math.max(0, Math.round(Math.abs(secs))); return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
@@ -349,6 +356,55 @@ function renderStart() {
         </div>`;
 }
 
+// ---------- highlighter: [start, end) character ranges of the question text, saved per question ----------
+function stemHtml(text, ranges) {
+    const rs = (ranges || []).filter(r => r[1] > r[0]).sort((a, b) => a[0] - b[0]);
+    let out = '', at = 0;
+    rs.forEach(([a, b], k) => {
+        if (a < at) a = at;
+        if (b <= a) return;
+        out += esc(text.slice(at, a)) + `<mark class="hl" data-hl="${k}" title="Click to remove this highlight">${esc(text.slice(a, b))}</mark>`;
+        at = b;
+    });
+    return out + esc(text.slice(at));
+}
+function mergeRanges(rs) {
+    const out = [];
+    rs.slice().sort((a, b) => a[0] - b[0]).forEach(r => { const last = out[out.length - 1]; if (last && r[0] <= last[1]) last[1] = Math.max(last[1], r[1]); else out.push([r[0], r[1]]); });
+    return out;
+}
+function highlightSelection() {
+    if (prefs.hlOff || !view || !view.type || view.summary) return;
+    const stem = document.getElementById('stem'), sel = window.getSelection();
+    if (!stem || !sel || sel.isCollapsed || !sel.rangeCount) return;
+    const r = sel.getRangeAt(0);
+    if (!stem.contains(r.startContainer) || !stem.contains(r.endContainer)) return;
+    const before = document.createRange();
+    before.selectNodeContents(stem);
+    before.setEnd(r.startContainer, r.startOffset);
+    let a = before.toString().length, b = a + r.toString().length;
+    const text = stem.textContent;
+    while (a < b && /\s/.test(text[a])) a++;          // no leading or trailing spaces
+    while (b > a && /\s/.test(text[b - 1])) b--;
+    if (b <= a) return;
+    const s = sess(), st = getState(s.key);
+    st.hl = st.hl || {};
+    st.hl[view.i] = mergeRanges([...(st.hl[view.i] || []), [a, b]]);
+    saveStates();
+    sel.removeAllRanges();
+    renderSess();
+}
+document.addEventListener('mouseup', () => setTimeout(highlightSelection, 0));
+document.addEventListener('touchend', () => setTimeout(highlightSelection, 250));
+function removeHighlight(k) {
+    const s = sess(), st = getState(s.key);
+    const rs = (((st.hl || {})[view.i]) || []).filter(r => r[1] > r[0]).sort((a, b) => a[0] - b[0]);
+    rs.splice(k, 1);
+    st.hl[view.i] = rs;
+    saveStates();
+    renderSess();
+}
+
 // ---------- a session (quiz or exam) ----------
 function figHtml(q) {
     if (!q.fig) return '';
@@ -363,9 +419,10 @@ function imgFail(img) {
 }
 function optHtml(s, q, i, ans, st) {
     const picked = ans[i], rev = revealed(s, ans, i), struck = (st.struck || {})[i] || '';
+    const sel = rev ? null : s.mode === 'exam' ? picked : chosenFor(s, i);
     return q.o.map((o, j) => {
         const L = LET[j], right = L === q.a, isPicked = L === picked;
-        const cls = ['opt', rev ? 'rev' : '', rev && right ? 'right' : '', rev && isPicked ? 'picked' : '', !rev && isPicked ? 'sel' : '', struck.includes(L) ? 'struck' : ''].filter(Boolean).join(' ');
+        const cls = ['opt', rev ? 'rev' : '', rev && right ? 'right' : '', rev && isPicked ? 'picked' : '', !rev && L === sel ? 'sel' : '', struck.includes(L) ? 'struck' : ''].filter(Boolean).join(' ');
         const why = rev && !right && q.r ? q.r[L] : '';
         const showExp = rev && why && (showAll || openExp.has(L));
         const stat = rev && right ? `<span class="ostat ok">${ICON.checkC}</span>` : rev && isPicked ? `<span class="ostat bad">${ICON.xC}</span>` : '';
@@ -413,6 +470,7 @@ function renderSess() {
     document.title = `${s.title} · ${s.sub}`;
     document.documentElement.style.setProperty('--fs', (FONT_SIZES[prefs.fs || 1] || 17) + 'px');
     const keep = document.getElementById('sideList'), scroll = keep ? keep.scrollTop : null;
+    const oldStage = document.getElementById('stage'), stageScroll = oldStage && oldStage.dataset.q === `${s.key}|${view.summary ? 's' : view.i}` ? oldStage.scrollTop : null;
     let card;
     if (view.summary) {
         const right = scoreOf(s.qs, ans), answered = s.qs.filter((_, i) => ans[i]).length, p = Math.round(100 * right / n);
@@ -432,18 +490,21 @@ function renderSess() {
         const i = view.i, q = s.qs[i], rev = revealed(s, ans, i), marked = (st.marked || []).includes(i);
         const last = i === n - 1;
         card = `<div class="qbar"><span class="qn">Question ${i + 1} of ${n}</span>${q.ln && rev ? `<span>· ${esc(q.ln)}</span>` : ''}<span class="sp"></span>
+                <button class="tool ${prefs.hlOff ? '' : 'on-hl'}" data-act="hl-toggle" title="When on, selecting words in the question highlights them; click a highlight to remove it">${ICON.pen} ${prefs.hlOff ? 'Highlighter off' : 'Highlighter'}</button>
                 <button class="tool ${marked ? 'on' : ''}" data-act="mark" title="Mark this question (M)">${marked ? ICON.flagF : ICON.flag} ${marked ? 'Marked' : 'Mark'}</button></div>
-            <div class="stem">${esc(q.v)}</div>${figHtml(q)}
+            <div class="stem" id="stem">${stemHtml(q.v, ((st.hl || {})[i]) || [])}</div>${figHtml(q)}
             ${rev ? keyInfo(q) : ''}
             <div class="opts">${optHtml(s, q, i, ans, st)}</div>
             <div class="qfoot">${rev && Object.keys(q.r || {}).some(k => k !== '_') ? `<button class="tool" data-act="all">${ICON.lines} ${showAll ? 'Hide' : 'Show all'} explanations</button>` : ''}<span class="sp"></span>
                 <button class="btn" data-act="prev" ${i === 0 ? 'disabled' : ''}>Previous</button>
-                ${last ? `<button class="btn primary" data-act="finish">${s.mode === 'exam' && !s.ended ? 'Review & end' : 'See score'}</button>` : '<button class="btn primary" data-act="next">Next</button>'}</div>`;
+                ${s.mode !== 'exam' && !rev ? `<button class="btn primary" data-act="submit" ${chosenFor(s, i) ? '' : 'disabled'} title="Check your answer (Enter)">Submit</button>` : ''}
+                ${last ? `<button class="btn ${s.mode !== 'exam' && !rev ? '' : 'primary'}" data-act="finish">${s.mode === 'exam' && !s.ended ? 'Review & end' : 'See score'}</button>` : `<button class="btn ${s.mode !== 'exam' && !rev ? '' : 'primary'}" data-act="next">Next</button>`}</div>`;
     }
     $app.innerHTML = `${topBar(s.title, s.exam ? 'Practice exam' : s.sub, true)}
         <div class="sess">${sideHtml(s, ans, st)}
-            <main class="stage" id="stage"><div class="qcard">${card}</div>
-            ${view.summary ? '' : `<div class="hint"><kbd>A</kbd>–<kbd>E</kbd> answer · <kbd>←</kbd> <kbd>→</kbd> move · <kbd>M</kbd> mark · right-click an option to cross it out</div>`}</main></div>`;
+            <main class="stage" id="stage" data-q="${esc(`${s.key}|${view.summary ? 's' : view.i}`)}"><div class="qcard">${card}</div>
+            ${view.summary ? '' : `<div class="hint"><kbd>A</kbd>–<kbd>E</kbd> choose${s.mode === 'exam' ? '' : ' · <kbd>Enter</kbd> submit'} · <kbd>←</kbd> <kbd>→</kbd> move · <kbd>M</kbd> mark · select words to highlight · right-click an option to cross it out</div>`}</main></div>`;
+    if (stageScroll != null) document.getElementById('stage').scrollTop = stageScroll;
     const list = document.getElementById('sideList');
     if (list) {
         if (scroll != null) list.scrollTop = scroll;
@@ -542,6 +603,7 @@ function go(v) {
 }
 function moveTo(i) {
     saveStates();
+    chosen = null;
     view.summary = false; view.i = i; sideOpen = false; showAll = false; openExp = new Set();
     const s = sess(), ans = getAns(s.key);
     if (revealed(s, ans, i) && ans[i] && ans[i] !== s.qs[i].a) openExp.add(ans[i]);   // a missed question opens on why
@@ -573,9 +635,18 @@ function pick(L) {
     }
     const st = getState(s.key);
     if (((st.struck || {})[i] || '').includes(L)) toggleStrike(L, false);   // picking a crossed-out option un-crosses it
-    if (s.mode === 'exam') a[i] = a[i] === L ? undefined : L; // exam mode: change your mind until the end
-    else { a[i] = L; if (L !== s.qs[i].a) openExp = new Set([L]); }
+    if (s.mode === 'exam') { a[i] = a[i] === L ? undefined : L; setAns(s.key, a); }   // exam mode: change your mind until the end
+    else chosen = chosenFor(s, i) === L ? null : { key: s.key, i, L };              // study mode: a choice, until you submit it
+    renderSess();
+}
+function submitAnswer() {
+    const s = sess(); if (!s || s.mode === 'exam') return;
+    const i = view.i, a = getAns(s.key), L = chosenFor(s, i);
+    if (!L || revealed(s, a, i)) return;
+    a[i] = L;
     setAns(s.key, a);
+    chosen = null;
+    if (L !== s.qs[i].a) openExp = new Set([L]);
     renderSess();
 }
 function toggleStrike(L, redraw = true) {
@@ -598,6 +669,8 @@ function endExam() {
 }
 
 document.addEventListener('click', e => {
+    const hl = e.target.closest('mark.hl');
+    if (hl && !(window.getSelection() && !window.getSelection().isCollapsed)) return removeHighlight(+hl.dataset.hl);
     const t = e.target.closest('button, [data-act], img[data-zoom], .lightbox');
     if (!t) return;
     if (t.classList.contains('lightbox')) { t.remove(); return; }
@@ -618,6 +691,8 @@ document.addEventListener('click', e => {
         case 'finish': saveStates(); view.summary = true; return renderSess();
         case 'end': return endExam();
         case 'all': showAll = !showAll; return renderSess();
+        case 'submit': return submitAnswer();
+        case 'hl-toggle': prefs.hlOff = !prefs.hlOff; saveJson(PREF_KEY, prefs); return renderSess();
         case 'mark': {
             const s = sess(), st = getState(s.key); st.marked = st.marked || [];
             st.marked = st.marked.includes(view.i) ? st.marked.filter(x => x !== view.i) : [...st.marked, view.i];
@@ -646,6 +721,7 @@ document.addEventListener('keydown', e => {
     const k = e.key.toUpperCase();
     if (/^[A-E]$/.test(k)) { const s = sess(); if (s && !revealed(s, getAns(s.key), view.i)) pick(k); return; }
     if (k === 'M') { document.querySelector('[data-act="mark"]').click(); return; }
+    if (e.key === 'Enter') { const sub = document.querySelector('[data-act="submit"]'); if (sub) { e.preventDefault(); if (!sub.disabled) sub.click(); return; } }
     if (e.key === 'ArrowRight' || e.key === 'Enter') { const b = document.querySelector('[data-act="next"], [data-act="finish"]'); if (b) { e.preventDefault(); b.click(); } }
     if (e.key === 'ArrowLeft') { const b = document.querySelector('[data-act="prev"]:not([disabled])'); if (b) b.click(); }
 });
