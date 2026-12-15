@@ -653,13 +653,7 @@
             <details class="help" style="margin-top:12px;">
                 <summary>Exam settings</summary>
                 <div class="settings-grid" style="margin-top:8px;">
-                    <label class="field full">Image model <span class="qhint">a Gemini model that can draw (image generation usually needs billing turned on for your key)</span>
-                        <input type="text" id="examImgModelInput" spellcheck="false">
-                    </label>
-                    <label class="field full">Exam images come from <span class="qhint">library pictures come from the Picture library below</span>
-                        <select id="examImgSrcInput"></select>
-                    </label>
-                    <div class="field full">Library pictures an exam may use <span class="qhint">exams take pictures only from the Picture library, from these sources</span>
+                    <div class="field full">Library pictures an exam may use <span class="qhint">exam images are pictures from the Picture library, shown as they are; nothing is drawn</span>
                         <div class="ex-srcs" id="examSrcBoxes"></div>
                         <label class="ex-auto"><input type="checkbox" id="examAutoScanInput"> When an exam starts, first find pictures for its lectures that aren’t in the Picture library yet (slower; off means exams use only what the library already has)</label>
                     </div>
@@ -675,9 +669,9 @@
                 <ol>
                     <li>Questions are written 10 at a time from the slides of the lectures you pick, spread evenly across them. Past exams only set the style, difficulty and which topics get weight.</li>
                     <li>Every question's answer choices are shuffled, so the right answer is equally likely to be A to E.</li>
-                    <li><b>Images, at most</b> is a ceiling, not a target. Gemini adds a picture only where a real exam would show one and it helps answer the question (each image question has to say what the picture adds, or it gets no picture). Most image questions can still be answered from the text alone; the picture is a second, confirming clue. Images are saved in your GitHub repo (exam-images folder). If one can't be drawn, the question shows a short description of the image instead.</li>
+                    <li><b>Images, at most</b> is a ceiling, not a target. Gemini adds a picture only where a real exam would show one and it helps answer the question (each image question has to say what the picture adds, or it gets no picture). Most image questions can still be answered from the text alone; the picture is a second, confirming clue. Every image is a picture from your Picture library, shown as it is (pictures with giveaway labels are left out); nothing is drawn, so a question with no fitting library picture has no image. The pictures an exam uses are copied to your GitHub repo (exam-images folder) so the share page can show them.</li>
                     <li>Writing an exam takes a few minutes; keep this page open. If it stops (closed tab, quota), click <b>Continue</b>: it picks up where it left off.</li>
-                    <li>AI-drawn medical images can be inaccurate, and AI-written answer keys can be wrong. Each question names the lecture and slide it comes from.</li>
+                    <li>AI-written answer keys can be wrong, and a library picture can be a poor match: check the Picture library and remove bad ones. Each question names the lecture and slide it comes from.</li>
                 </ol>
             </details>
         </details>
@@ -6071,7 +6065,7 @@ function cleanQuestions(raw) {
         const f = q.figure && typeof q.figure === 'object' ? q.figure : null;
         const ref = f && /^[a-z0-9]{3,12}$/i.test(String(f.ref || '').trim()) && !/^null$/i.test(String(f.ref).trim()) ? String(f.ref).trim() : '';
         const helps = f ? String(f.helps || f.why || '').trim() : '';
-        const fig = f && helps && (String(f.prompt || '').trim() || ref) ? { prompt: String(f.prompt || '').trim(), alt: String(f.caption || f.alt || '').trim(), helps, ...(ref ? { ref } : {}) } : null;   // no stated use: no image
+        const fig = f && helps && ref ? { alt: String(f.caption || f.alt || '').trim(), helps, ref } : null;   // only a library picture, with a stated use
         const lec = parseInt(q.lecture, 10);
         return shuffleOptions({ v: vignette, o: options, a: answer, p: String(q.pathway || q.mechanism || '').trim(), r: rationale, s: String(q.source || q.slide || '').trim(), ...(fig ? { fig } : {}), ...(lec > 0 ? { lec } : {}) });
     }).filter(Boolean);
@@ -6556,7 +6550,7 @@ function pruneQuizzes(db) {
 
 // ============================================================
 // PRACTICE EXAMS (Gemini) — one exam from several lectures' slides, styled on past exams you upload,
-// with Gemini-drawn images for some questions. Exams are taken on the share page (quiz.html, Exams tab).
+// with pictures from the Picture library on some questions. Exams are taken on the share page (quiz.html, Exams tab).
 // Past exams stay on this device (IndexedDB, keys "pexam|<id>"); questions sync in database.json (db.exams);
 // images go to the GitHub repo as exam-images/<exam id>/<n>.jpg, since they're too big for database.json.
 // ============================================================
@@ -6671,23 +6665,21 @@ Difficulty should come only from telling apart closely related items that the le
 ======================================================
 STEP 5: IMAGE QUESTIONS
 ======================================================
+Images come ONLY from the PICTURE LIBRARY. Every image in the exam is one of its pictures, shown to students exactly as it is. Nothing is drawn, so a question with no fitting library picture has no image.
+
 When an image belongs:
-- THIS BATCH gives the MOST questions that may use an image. It is a ceiling, not a quota. Zero image questions is a fine answer for a batch.
+- THIS BATCH gives the MOST questions that may use an image. It is a ceiling, not a quota. Zero image questions is a fine answer for a batch, and when no PICTURE LIBRARY is given, no question in the batch has an image.
 - Add an image only where a real exam on this lecture would show one, because the finding is something students are expected to recognize by sight: a smear, a micrograph, a gross specimen, a skin finding, an imaging study, an ECG, a pedigree, or a graph the lecture teaches students to read.
-- Never add an image to decorate a question, to show something the student does not need to look at (a picture of the patient, the organ in general, a drug, a lab tube), or to meet the number. If you cannot say in one sentence what the image helps the student see, the question gets "figure": null.
-- Write the question first, as Steps 2-4 say. Then decide whether it is one of the few that a picture would genuinely help.
+- Never add an image to decorate a question, to show something the student does not need to look at, or to meet the number. If you cannot say in one sentence what the image helps the student see, the question gets "figure": null.
+- Write the question first, as Steps 2-4 say. Then decide whether it is one of the few that a library picture would genuinely help.
 
-Using the PICTURE LIBRARY:
-- When a library is provided, build image questions on its figures first. Set "ref" to the figure's id. The library note tells you what the figure shows; the question tests that finding.
-- Prefer a figure listed under the lecture the question is assigned to: from its slides first, then its AnKing cards or the online pictures found for it. A past-exam figure or one of the student's own pictures may be used only when it shows exactly what that lecture teaches, described the way that lecture describes it.
+Choosing a library picture:
+- Each library line gives a picture's id, its type, where it comes from, and a note on what it shows. The question tests that finding, so the note must match what the question is about.
+- Prefer a picture listed under the lecture the question is assigned to: from its slides first, then its AnKing cards or the online pictures found for it. A past-exam picture or one of the student's own pictures may be used only when it shows exactly what that lecture teaches, described the way that lecture describes it.
 - A picture from AnKing or online only supplies the image. The lecture is still the only source of what the question tests: use such a picture only for a finding the lecture teaches, and test it the way the lecture does.
-- Never use a figure that ALREADY IN THIS EXAM used, or the same figure twice in a batch.
-- The library header says whether figures are redrawn as new images (labels removed) or shown as they are. When they are shown as they are, use only figures whose labels cannot give the answer away.
-- When no library figure fits an image question that the lecture supports, set "ref" to null and describe a new figure in "prompt" as below.
-
-What can be an image:
-- Only something the lecture itself shows as an image or figure: a photomicrograph, gross specimen, clinical photo (a rash or physical finding), radiograph or CT, blood smear, ECG strip, pedigree, graph (for example a Lineweaver-Burk plot or a dose-response curve), or a pathway schematic.
-- The image shows the same finding the slide shows, with the classic, unmistakable look the slide teaches. Never test a fine visual detail that a drawing could get wrong: exact cell counts, subtle shades of a stain, small structures, or anything that needs a scale bar.
+- Pictures are shown as they are, so use only pictures whose labels or arrows cannot give the answer away.
+- Never use a picture that ALREADY IN THIS EXAM used, or the same picture twice in a batch.
+- If no library picture fits a question, that question has no image. Never invent an id.
 
 How the question uses it:
 - The image must help answer the question: it shows the finding the question turns on, so looking at it confirms the answer.
@@ -6697,11 +6689,9 @@ How the question uses it:
 - Data tables, lab panels, and sequences are never images. Write them in the stem as text.
 
 The "figure" field:
-- "ref": the library figure's id, or null.
-- "prompt": with a library figure, say what the new image must show and anything to keep or change (for example, keep the arrow on the key cell, show a different field). Without one, write a description for an illustrator who has never seen the lecture. Give the subject; the modality, stain, or view; the magnification where it matters; the key finding and where it sits in the frame; the normal background around it; and the style (a realistic photomicrograph, a realistic clinical photo, a clean textbook schematic). For a graph, give the axes with their exact titles and units, the shape and position of each curve, and any labels on the curves. For a pedigree, give each generation, the symbols, and which are shaded.
-- No words, letters, or labels in the image, except axis titles and curve labels on a graph, pedigree symbols, or a single arrow when the question needs one. Never put the answer in the image: no label naming the structure, cell, drug, or diagnosis.
+- "ref": the library picture's id. Required: a figure without a library id is dropped.
 - "helps": one sentence on what the image lets the student see that helps answer this question (e.g. "Shows the spherocytes that confirm hereditary spherocytosis."). An image whose "helps" you cannot fill in honestly is not added.
-- "caption": one plain sentence describing what the image shows, including the key finding. It is shown only if the image cannot be drawn, so a student must be able to answer from the caption in place of the image.
+- "caption": one plain sentence describing what the image shows, including the key finding. It is shown only if the picture cannot be loaded, so a student must be able to answer from the caption in place of the image.
 
 ======================================================
 STEP 6: HOUSE STYLE
@@ -6771,7 +6761,7 @@ Answer each question yourself from the stem (and the figure description) alone, 
 - The lead-in stands alone, the options are parallel, and the correct answer is not the longest.
 - For a calculation, recompute from scratch and confirm that exactly one option matches.
 - For an opposition question, no clue still points to the source question's original answer, and that original answer is now wrong for a reason the lecture gives.
-- For an image question: a real exam would show this image here; "helps" names what it adds; the figure matches a figure in the lecture (or is a library figure the lecture supports); the image contains no answer; the caption alone would let a student answer. Across the exam, most image questions can be answered from the stem alone, and none had an image added just to reach the number.
+- For an image question: a real exam would show this image here; "ref" is an id from the PICTURE LIBRARY whose note matches what the question tests; "helps" names what it adds; the picture's labels cannot give the answer away; the caption alone would let a student answer. Across the exam, most image questions can be answered from the stem alone, and none had an image added just to reach the number.
 Replace any question that fails rather than patching it. Then check the batch as a whole: the count from each lecture matches THIS BATCH, the number of image questions, the format mix, SLO coverage, and no repeated answers or facts with ALREADY IN THIS EXAM.
 
 ======================================================
@@ -6832,7 +6822,7 @@ Example H (image question; the history alone points to the answer, and the smear
 A 7-year-old boy is brought to the clinic for fatigue and episodes of jaundice. His father had his spleen removed as a teenager. Examination shows splenomegaly. A photomicrograph of his peripheral blood smear is shown. Which of the following proteins is most likely defective in this patient?
 A. Spectrin  B. Glucose-6-phosphate dehydrogenase  C. Pyruvate kinase  D. Beta-globin chain  E. Ferrochelatase
 Answer: A
-figure (no library figure fit, so a new one is described): {"ref": null, "helps": "Shows the spherocytes that confirm hereditary spherocytosis.", "prompt": "Realistic light-microscopy photomicrograph of a Wright-Giemsa-stained peripheral blood smear at oil immersion. Many small, round, densely red cells with no central pallor (spherocytes) are scattered among a few normal biconcave red cells that have central pallor. One slightly larger, bluish-gray red cell (polychromasia). Pale neutral background. No text, labels, or arrows.", "caption": "Peripheral blood smear with many small, round red cells that lack central pallor."}
+figure: {"ref": "f3k9q", "helps": "Shows the spherocytes that confirm hereditary spherocytosis.", "caption": "Peripheral blood smear with many small, round red cells that lack central pallor."}  (f3k9q being the library line "smear · Lecture 2, slide 14 · Peripheral smear in hereditary spherocytosis: many small round red cells without central pallor.")
 
 ======================================================
 OUTPUT
@@ -6845,7 +6835,7 @@ Return each batch in the JSON format given at the end of the request ("HOW TO RE
 - "pathway": the Explanation: 2-4 sentences in the voice of a course answer key, explaining why the answer is correct using the mechanism taught on the slides. For a calculation, every line of the arithmetic. For an opposition question, the sentence naming the separating finding.
 - "rationale": one sentence per incorrect option, keyed by its letter, naming the option rather than its letter.
 - "source": "[Lecture name] - [SLO number and slide title]", ending with "Opposition of [name] Q[number]" for an opposition question.
-- "figure": null (most questions), or {"ref": ..., "helps": ..., "prompt": ..., "caption": ...} for an image question as Step 5 describes.`;
+- "figure": null (most questions), or {"ref": ..., "helps": ..., "caption": ...} for an image question built on a PICTURE LIBRARY picture, as Step 5 describes.`;
 
 const EXAM_FORMAT = `=== HOW TO RETURN THE QUESTIONS ===
 Return JSON only (no Markdown, no other text), in exactly this shape:
@@ -6856,20 +6846,17 @@ Return JSON only (no Markdown, no other text), in exactly this shape:
 - "pathway": the explanation of why the answer is correct.
 - "rationale": one sentence per incorrect option, keyed by letter (name the option in the sentence, not its letter).
 - "source": the lecture name and the SLO or slide the fact comes from.
-- "figure": null for a question without an image (most questions). For a question with an image: {"ref":"f3k9q","helps":"one sentence on what the image lets the student see that helps answer","prompt":"what the image must show","caption":"one plain sentence describing what the image shows, shown to the student only if the image can't be drawn"}. Leave "figure" null unless you can fill in "helps".
-- "ref": the id of the PICTURE LIBRARY figure the question is built on, or null when no library figure fits and a new one is drawn from "prompt" alone.`;
+- "figure": null for a question without an image (most questions). For a question with an image: {"ref":"f3k9q","helps":"one sentence on what the image lets the student see that helps answer","caption":"one plain sentence describing what the image shows, shown to the student only if the picture can't be loaded"}.
+- "ref": the id of the PICTURE LIBRARY picture the question uses. Images come only from the library: with no fitting picture (or no library), "figure" is null.`;
 
-const EXAM_IMAGE_PREFIX = 'Create one image for a medical board exam question (USMLE style). It must look like a real exam figure: accurate, clean, neutral background, no captions, no watermark, and no words or letters in the image except what the description asks for (axis titles, curve labels, pedigree symbols, an arrow). Description: ';
-const EXAM_REDRAW_PREFIX = 'The attached picture is a figure from the course material. Draw a NEW image for a medical board exam question (USMLE style) that shows the same finding the same way: same modality, stain, view and visual style, so a student who studied the original would recognize it. Make it a different specimen or patient, with a new arrangement and framing, not a copy. Leave out every word, letter, number, label, arrow, caption, title and logo in the original, except what the instructions below ask for. Accurate, clean, neutral background, no watermark. What the new image must show: ';
 const LIB_SOURCE_NAMES = { slides: 'Lecture slides and practice quizzes', exam: 'Past exams', anking: 'AnKing cards', web: 'Online (Wikimedia Commons, Open-i)', mine: 'Your own pictures' };
 const libSrcGroup = src => src === 'practice' ? 'slides' : src;
-const EXAM_IMG_SOURCES = { redraw: 'Redraw a library picture as a new image', asis: 'Use the library picture as it is', scratch: 'Draw every image from scratch' };
 const EXAM_BATCH = 10;                  // questions per Gemini request
-const EXAM_DEFAULTS = { imageModel: 'gemini-nano-banana-2.1', prompt: DEFAULT_EXAM_PROMPT };
+const EXAM_DEFAULTS = { prompt: DEFAULT_EXAM_PROMPT };
 const examSettings = (db = loadDb()) => {
     const s = db.examSettings || {};
     const srcs = Array.isArray(s.srcs) ? s.srcs.filter(k => LIB_SOURCE_NAMES[k]) : Object.keys(LIB_SOURCE_NAMES);
-    return { imageModel: (s.imageModel || EXAM_DEFAULTS.imageModel).trim(), prompt: s.prompt && s.prompt.trim() ? s.prompt : EXAM_DEFAULTS.prompt, imgSrc: EXAM_IMG_SOURCES[s.imgSrc] ? s.imgSrc : 'redraw', srcs, autoScan: s.autoScan === true };
+    return { prompt: s.prompt && s.prompt.trim() ? s.prompt : EXAM_DEFAULTS.prompt, srcs, autoScan: s.autoScan === true };
 };
 const examList = db => Array.isArray(db.exams) ? db.exams : [];
 const examFiles = db => Array.isArray(db.examFiles) ? db.examFiles : [];
@@ -6953,64 +6940,24 @@ function examBatchParts(e, lecs, start, k) {
     const wantImgs = Math.min(k, Math.max(0, Math.ceil((e.imgs - figsSoFar) / batchesLeft)));
     const parts = [];
     if (e.q.length) parts.push({ text: `\n\n=== ALREADY IN THIS EXAM ===\nThese questions are already written. Test different facts and write new vignettes:\n${e.q.map((q, i) => `${i + 1}. ${q.v.slice(0, 220)}`).join('\n')}` });
-    const mode = examSettings().imgSrc;
-    if (wantImgs && mode !== 'scratch') {
+    let pick = [];
+    if (wantImgs) {
         const used = new Set(e.q.map(q => q.fig && q.fig.ref).filter(Boolean));
-        const lib = libForExam(lecs.map(l => l.id)).filter(it => !used.has(it.id) && it.shows && (mode !== 'asis' || !it.labels));
+        const lib = libForExam(lecs.map(l => l.id)).filter(it => !used.has(it.id) && it.shows && !it.labels);   // shown as they are: no giveaway labels
         const rank = it => it.lec && lecs.some(l => l.id === it.lec) ? 0 : it.src === 'mine' ? 1 : 2;
-        const pick = lib.sort((a, b) => rank(a) - rank(b)).slice(0, 150);
-        if (pick.length) parts.push({ text: `\n\n=== PICTURE LIBRARY ===\nFigures from the course you can build this batch's image questions on (set "ref" to the id). ${mode === 'asis'
-            ? 'Each is shown to students exactly as it is.'
-            : 'Each is redrawn as a new image with every label, arrow and word removed, so a figure with labels is fine; say in "prompt" anything the new image must keep or change.'}\n${pick.map(it => {
+        pick = lib.sort((a, b) => rank(a) - rank(b)).slice(0, 150);
+        if (pick.length) parts.push({ text: `\n\n=== PICTURE LIBRARY ===\nThe only pictures this batch's questions can use (set "ref" to the id). Each is shown to students exactly as it is.\n${pick.map(it => {
                 const i = lecs.findIndex(l => l.id === it.lec);
                 const from = i >= 0 ? `Lecture ${i + 1}${it.src === 'anking' ? ' (AnKing card)' : it.src === 'web' ? ` (online, ${it.credit ? it.credit.site : 'web'})` : it.src === 'mine' ? ' (student\'s own picture)' : `${it.page ? `, slide ${it.page}` : ''}${it.src === 'practice' ? ' (practice quiz)' : ''}`}` : it.src === 'exam' ? 'past exam' : 'student\'s own picture';
-                return `${it.id} · ${it.type} · ${from} · ${it.shows.replace(/\s+/g, ' ')}${it.labels && mode !== 'asis' ? ' · has labels' : ''}`;
+                return `${it.id} · ${it.type} · ${from} · ${it.shows.replace(/\s+/g, ' ')}`;
             }).join('\n')}` });
     }
-    parts.push({ text: `\n\n=== THIS BATCH ===\nWrite exactly ${k} new questions (questions ${start + 1}–${start + k} of a ${e.n}-question exam):\n${counts.map(([i, c]) => `- ${c} from Lecture ${i + 1} (${lecs[i].name})`).join('\n')}\n${wantImgs ? `Up to ${wantImgs} of these ${k} questions may use an image. This is a ceiling, not a target: add one only where a real exam would show it and it helps the student answer (say how in "helps"); fewer, or none, is fine. Every other question has "figure": null.` : 'None of these questions use an image: "figure" is null for every question.'}` });
+    parts.push({ text: `\n\n=== THIS BATCH ===\nWrite exactly ${k} new questions (questions ${start + 1}–${start + k} of a ${e.n}-question exam):\n${counts.map(([i, c]) => `- ${c} from Lecture ${i + 1} (${lecs[i].name})`).join('\n')}\n${wantImgs && pick.length ? `Up to ${wantImgs} of these ${k} questions may use an image, and only a PICTURE LIBRARY picture. This is a ceiling, not a target: add one only where a real exam would show it and it helps the student answer (say how in "helps"); fewer, or none, is fine. Every other question has "figure": null.` : 'None of these questions use an image: "figure" is null for every question.'}` });
     parts.push({ text: '\n\n' + EXAM_FORMAT });
     return parts;
 }
 
 // ---------- drawing the images ----------
-async function drawExamImage(prompt, ref = null) {
-    const key = gemKey(), model = examSettings().imageModel;
-    const parts = ref ? [{ text: EXAM_REDRAW_PREFIX + prompt }, { inline_data: { mime_type: 'image/jpeg', data: await blobToBase64(ref) } }] : [{ text: EXAM_IMAGE_PREFIX + prompt }];
-    const call = withConfig => fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-        body: JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig: { responseModalities: ['TEXT', 'IMAGE'], ...(withConfig ? { imageConfig: { aspectRatio: '4:3' } } : {}) } })
-    });
-    let res = await call(true);
-    if (res.status === 400) res = await call(false);   // older image models don't take imageConfig
-    let body = null;
-    try { body = await res.json(); } catch {}
-    if (!res.ok) {
-        const msg = (body && body.error && body.error.message) || '';
-        const fatal = Object.assign(new Error(
-            res.status === 404 ? `Gemini doesn’t know the image model “${model}”. Check it in Exam settings.`
-            : res.status === 429 ? 'Gemini’s image quota is used up (image models usually need billing turned on for your key). Click Continue later; for new exams you can set “With images” to 0.'
-            : geminiError(res.status, body)), { fatal: true });
-        if (res.status === 400 && !/api key/i.test(msg)) { fatal.fatal = false; fatal.message = `Gemini couldn’t draw this image${msg ? ` (${msg})` : ''}.`; }
-        throw fatal;
-    }
-    const cand = body && body.candidates && body.candidates[0];
-    const part = cand && ((cand.content && cand.content.parts) || []).find(p => p.inlineData || p.inline_data);
-    if (!part) throw new Error(`Gemini didn’t draw this image${cand && cand.finishReason && cand.finishReason !== 'STOP' ? ` (${cand.finishReason})` : ''}.`);
-    const d = part.inlineData || part.inline_data;
-    return shrinkImage(await (await fetch(`data:${d.mimeType || d.mime_type || 'image/png'};base64,${d.data}`)).blob());
-}
-// JPEG, at most 1100 px on the long side, so each image is ~100–200 KB in the repo
-async function shrinkImage(blob) {
-    const bmp = await createImageBitmap(blob);
-    const s = Math.min(1, 1100 / Math.max(bmp.width, bmp.height));
-    const c = document.createElement('canvas');
-    c.width = Math.round(bmp.width * s); c.height = Math.round(bmp.height * s);
-    const g = c.getContext('2d');
-    g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
-    g.drawImage(bmp, 0, 0, c.width, c.height);
-    return new Promise((resolve, reject) => c.toBlob(b => b ? resolve(b) : reject(new Error('Couldn’t save the image.')), 'image/jpeg', 0.85));
-}
 const ghPathUrl = (gh, path) => gh.url.replace(/database\.json$/, path);
 async function uploadExamImage(id, j, blob) {
     const gh = ghInfo();
@@ -7058,7 +7005,7 @@ async function buildExam(id) {
         // exam with images: pictures come from the Picture library. It waits for scans of its lectures that are already running or queued,
         // and finds missing ones itself only when "find pictures first" is ticked in Exam settings
         await libLoad();
-        if (e.imgs && e.q.length < e.n && examSettings().imgSrc !== 'scratch') {
+        if (e.imgs && e.q.length < e.n) {
             const on = examSettings().srcs;
             const want = new Set([
                 ...(on.includes('slides') ? lecs.flatMap(l => [`slides|${l.id}`, `practice|${l.id}`]) : []),
@@ -7096,10 +7043,9 @@ async function buildExam(id) {
                 if (L) out.ln = L.name;
                 if (out.fig && out.fig.ref) {   // only a real library picture, and each one once per exam
                     const it = libItem(out.fig.ref);
-                    if (!it || usedRefs.has(it.id)) { out.fig = { ...out.fig }; delete out.fig.ref; }
-                    else { usedRefs.add(it.id); if (!out.fig.prompt) out.fig = { ...out.fig, prompt: it.shows }; }
+                    if (!it || usedRefs.has(it.id)) delete out.fig;   // not in the library, or already used: no image
+                    else usedRefs.add(it.id);
                 }
-                if (out.fig && !out.fig.prompt && !out.fig.ref) delete out.fig;   // nothing to draw from
                 return out;
             });
             if (qs.length) setExam(id, x => { x.q.push(...qs); });
@@ -7110,31 +7056,18 @@ async function buildExam(id) {
             const key = `eimg|${id}|${j}`;
             let saved = await idbGet(key).catch(() => null);
             if (!saved) {
-                const mode = examSettings().imgSrc;
-                const rec = mode !== 'scratch' && q.fig.ref ? await idbGet(`limg|${q.fig.ref}`).catch(() => null) : null;
-                const ref = rec && rec.blob;
-                if (ref && mode === 'asis') saved = { blob: ref, how: 'library' };
-                else {
-                    examStep(`${ref ? 'Redrawing a library picture' : 'Drawing image'} ${n + 1} of ${todo.length}…`);
-                    try { saved = { blob: await drawExamImage(q.fig.prompt || q.fig.alt, ref), how: ref ? 'redrawn' : 'drawn' }; }
-                    catch (err) {
-                        if (err.fatal) throw err;
-                        let err2 = err;
-                        if (ref) {   // redrawing didn't work: try once from the description alone
-                            try { saved = { blob: await drawExamImage(q.fig.prompt || q.fig.alt, null), how: 'drawn' }; err2 = null; }
-                            catch (e2) { if (e2.fatal) throw e2; err2 = e2; }
-                        }
-                        if (err2) {
-                            setExam(id, x => { x.q[j].fig.err = String(err2.message || err2); });   // the share page shows the caption instead
-                            continue;
-                        }
-                    }
+                const rec = q.fig.ref ? await idbGet(`limg|${q.fig.ref}`).catch(() => null) : null;
+                if (!rec || !rec.blob) {   // the picture isn't in this browser's library (removed, or another computer): no image
+                    setExam(id, x => { delete x.q[j].fig; });
+                    continue;
                 }
+                examStep(`Adding library picture ${n + 1} of ${todo.length}…`);
+                saved = { blob: rec.blob, how: 'library' };
                 await idbPut(key, saved).catch(() => {});
             }
             examStep(`Uploading image ${n + 1} of ${todo.length}…`);
             const path = await uploadExamImage(id, j, saved.blob);
-            const used = q.fig.ref && saved.how !== 'drawn' ? libItem(q.fig.ref) : null;
+            const used = q.fig.ref ? libItem(q.fig.ref) : null;
             const credit = creditText(used, saved.how);
             setExam(id, x => { x.q[j].fig.src = path; if (saved.how) x.q[j].fig.how = saved.how; if (credit) { x.q[j].fig.credit = credit; if (used.credit.url) x.q[j].fig.creditUrl = used.credit.url; } });
             idbDel(key).catch(() => {});
@@ -7233,11 +7166,10 @@ function renderExamList() {
     $('examSummary').textContent = exams.length ? `${exams.filter(examReady).length} ready` : '';
     box.innerHTML = exams.length ? `<div class="res-title" style="margin-top:14px;">Your exams</div>` + exams.map(e => {
         const building = examBuilding && examBuilding.id === e.id;
-        const figs = e.q.filter(q => q.fig), drawn = figs.filter(q => q.fig.src).length, failed = figs.filter(q => q.fig.err).length;
-        const fromLib = figs.filter(q => q.fig.src && (q.fig.how === 'redrawn' || q.fig.how === 'library')).length;
+        const figs = e.q.filter(q => q.fig), drawn = figs.filter(q => q.fig.src).length, failed = figs.filter(q => q.fig.err).length;   // fig.err: older exams
         const lecNames = e.lectures.map(l => l.name);
         const status = building ? `<b>${escHtml(examBuilding.text)}</b>`
-            : examReady(e) ? `${e.q.length} questions${figs.length ? ` · ${drawn} image${drawn === 1 ? '' : 's'}${fromLib ? ` (${fromLib} from library pictures)` : ''}${failed ? ` (${failed} couldn’t be drawn; ${failed === 1 ? 'its question shows' : 'their questions show'} a description instead)` : ''}` : ''}`
+            : examReady(e) ? `${e.q.length} questions${figs.length ? ` · ${drawn} image${drawn === 1 ? '' : 's'}${failed ? ` (${failed} couldn’t be added; ${failed === 1 ? 'its question shows' : 'their questions show'} a description instead)` : ''}` : ''}`
             : `<span class="nc-warn">${e.q.length} of ${e.n} questions written${e.err ? `: ${escHtml(e.err)}` : ''}</span>`;
         const btns = examReady(e)
             ? `<a class="btn-small" style="text-decoration:none;" href="${escHtml(examShareUrl(e.id))}" target="_blank" rel="noopener">Open</a> <button class="btn-small" data-act="exam-copy" data-id="${escHtml(e.id)}">Copy link</button> <button class="btn-small" data-act="exam-download" data-id="${escHtml(e.id)}" title="One HTML file with the questions and images inside: works offline, and you can send it to anyone">Download</button>`
@@ -7301,9 +7233,7 @@ async function downloadExamFile(id, btn) {
 }
 function fillExamSettings() {
     const s = examSettings();
-    if ($('examImgModelInput')) $('examImgModelInput').value = s.imageModel;
     if ($('examPromptInput')) $('examPromptInput').value = s.prompt;
-    if ($('examImgSrcInput') && $('examImgSrcInput').options.length) $('examImgSrcInput').value = s.imgSrc;
     document.querySelectorAll('[data-libsrc]').forEach(x => { x.checked = s.srcs.includes(x.dataset.libsrc); });
     if ($('examAutoScanInput')) $('examAutoScanInput').checked = s.autoScan;
 }
@@ -7363,7 +7293,7 @@ function examClick(act, el) {
         case 'exam-save-settings': {
             const db = loadDb();
             const p = $('examPromptInput').value;
-            db.examSettings = { imageModel: $('examImgModelInput').value.trim() || EXAM_DEFAULTS.imageModel, prompt: p.trim() === DEFAULT_EXAM_PROMPT.trim() ? '' : p, imgSrc: $('examImgSrcInput').value, srcs: [...document.querySelectorAll('[data-libsrc]')].filter(x => x.checked).map(x => x.dataset.libsrc), autoScan: $('examAutoScanInput').checked };
+            db.examSettings = { prompt: p.trim() === DEFAULT_EXAM_PROMPT.trim() ? '' : p, srcs: [...document.querySelectorAll('[data-libsrc]')].filter(x => x.checked).map(x => x.dataset.libsrc), autoScan: $('examAutoScanInput').checked };
             saveDb(db);
             fillExamSettings();
             $('examSetStatus').textContent = 'Saved.';
@@ -7390,7 +7320,7 @@ fillExamSettings();
 
 // ============================================================
 // PICTURE LIBRARY — figures cut out of your lecture slides, practice quizzes and past exams, plus pictures you add.
-// Exams build their image questions on these; by default each one is redrawn as a new image.
+// Exam images are these pictures, used as they are.
 // Kept on this device (IndexedDB): "libmeta" holds the list and scan record, "limg|<id>" each picture (JPEG).
 // ============================================================
 const LIB_PAGE_PROMPT = `You are building a picture library for writing board-style (USMLE Step 1) exam questions for a pre-clinical medical course. Each page image below is preceded by "PAGE n".
@@ -7876,9 +7806,9 @@ async function webPictures(l, step) {
 function creditText(it, how) {
     const c = it && it.credit;
     if (!c) return '';
-    if (c.site === 'AnKing deck') return how === 'redrawn' ? 'Redrawn from an AnKing deck image' : 'Image from the AnKing deck';
+    if (c.site === 'AnKing deck') return 'Image from the AnKing deck';
     const who = [c.author, c.license].filter(Boolean).join(', ');
-    return how === 'redrawn' ? `Redrawn from an image${c.author ? ` by ${c.author}` : ''}${c.license ? ` (${c.license})` : ''}, ${c.site}` : `Image: ${who ? who + ', ' : ''}via ${c.site}`;
+    return `Image: ${who ? who + ', ' : ''}via ${c.site}`;
 }
 
 // ---------- Google Drive backup of the picture library ----------
@@ -8186,7 +8116,6 @@ function libForExam(lecIds) {
     return libMeta.items.filter(it => on.includes(libSrcGroup(it.src)) && (ids.has(it.lec) || it.src === 'exam' || (it.src === 'mine' && !it.lec)));
 }
 if ($('examSrcBoxes')) $('examSrcBoxes').innerHTML = Object.entries(LIB_SOURCE_NAMES).map(([k, v]) => `<label><input type="checkbox" data-libsrc="${k}"> ${v}</label>`).join('');
-if ($('examImgSrcInput')) $('examImgSrcInput').innerHTML = Object.entries(EXAM_IMG_SOURCES).map(([k, v]) => `<option value="${k}">${v}${k === 'redraw' ? ' (recommended)' : k === 'asis' ? ' (no image model needed)' : ''}</option>`).join('');
 fillExamSettings();
 libLoad().then(() => { renderLibrary(); countExamLecs(); });
 
