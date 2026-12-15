@@ -312,7 +312,7 @@ function renderHome() {
         <div class="home">
             <h1>${tab === 'quizzes' ? 'Lecture quizzes' : 'Practice exams'}</h1>
             <div class="muted">${tab === 'quizzes' ? 'Board-style questions written from each lecture’s slides. New ones appear as they’re written.' : 'Full-length exams written across several lectures, some with images. Take them in study mode or timed exam mode.'}</div>
-            <nav class="tabs" role="tablist">
+            <nav class="tabs" role="tablist"${window.EMBEDDED && !lectures.length ? ' hidden' : ''}>
                 <button class="tab ${tab === 'quizzes' ? 'on' : ''}" data-tab="quizzes" role="tab" aria-selected="${tab === 'quizzes'}">Lecture quizzes<span class="n">${lectures.length}</span></button>
                 <button class="tab ${tab === 'exams' ? 'on' : ''}" data-tab="exams" role="tab" aria-selected="${tab === 'exams'}">Exams<span class="n">${exams.length}</span></button>
             </nav>
@@ -335,17 +335,17 @@ function renderStart() {
     if (started && st && st.mode) startMode = st.mode;
     $app.innerHTML = `${topBar('Lecture Quizzes', 'Practice exam')}
         <div class="start">
-            <button class="back" data-act="home">${ICON.back} All exams</button>
+            ${window.EMBEDDED && exams.length === 1 && !lectures.length ? '' : `<button class="back" data-act="home">${ICON.back} All exams</button>`}
             <h1>${esc(e.name)}</h1>
             <div class="facts"><span><b>${e.q.length}</b> questions</span>${figs ? `<span><b>${figs}</b> with images</span>` : ''}<span>about <b>${Math.round(e.q.length * EXAM_SECS_PER_Q / 60)}</b> min in exam mode</span></div>
             <div class="lecs">Covers ${esc(e.lectures.map(l => l.name).join(' · '))}</div>
             ${started ? `<p class="muted">You’re partway through in ${st.mode === 'exam' ? 'exam' : 'study'} mode (${a.filter(Boolean).length} of ${e.q.length} answered).</p>
-                <div class="start-btns"><button class="btn primary" data-act="begin">Resume</button><button class="btn" data-act="restart">Start over</button></div>`
+                <div class="start-btns"><button class="btn primary" data-act="begin">Resume</button><button class="btn" data-act="restart">Start over</button>${window.EMBEDDED ? '' : '<button class="btn" data-act="download" title="One HTML file with the questions and images inside: works offline, and you can send it to anyone">Download as HTML</button>'}</div><p class="muted" id="dlNote"></p>`
             : `<div class="modes">
                 <button class="mode ${startMode === 'study' ? 'on' : ''}" data-mode="study"><b>Study mode</b><span>See the answer and explanations right after each question. Untimed.</span></button>
                 <button class="mode ${startMode === 'exam' ? 'on' : ''}" data-mode="exam"><b>Exam mode</b><span>Timed (${EXAM_SECS_PER_Q} s a question). Change answers freely; everything is revealed when you end the exam.</span></button>
             </div>
-            <div class="start-btns"><button class="btn primary" data-act="begin">Start exam</button></div>`}
+            <div class="start-btns"><button class="btn primary" data-act="begin">Start exam</button>${window.EMBEDDED ? '' : '<button class="btn" data-act="download" title="One HTML file with the questions and images inside: works offline, and you can send it to anyone">Download as HTML</button>'}</div><p class="muted" id="dlNote"></p>`}
         </div>`;
 }
 
@@ -426,7 +426,7 @@ function renderSess() {
                 : `<div class="big">${right} / ${n}<small>${p}%</small></div>${answered < n ? `<p class="muted">${n - answered} not answered.</p>` : ''}`}
             ${!examLive && lecRows.length > 1 ? `<div class="bylec">${lecRows.map(([name, [r, t]]) => `<div class="bylec-row"><span>${esc(name)}</span><b>${r}/${t}</b><span class="bar"><span style="width:${Math.round(100 * r / t)}%"></span></span></div>`).join('')}</div>` : ''}
             <div class="sum-actions">${examLive ? '<button class="btn primary" data-act="end">End exam and see answers</button><button class="btn" data-goto="0">Back to questions</button>'
-                : `<button class="btn primary" data-goto="${Math.max(0, s.qs.findIndex((q, i) => ans[i] !== q.a))}">Review ${right < n ? 'missed questions' : 'answers'}</button><button class="btn" data-act="restart">Start over</button><button class="btn" data-act="home">All ${s.exam ? 'exams' : 'quizzes'}</button>`}</div>
+                : `<button class="btn primary" data-goto="${Math.max(0, s.qs.findIndex((q, i) => ans[i] !== q.a))}">Review ${right < n ? 'missed questions' : 'answers'}</button><button class="btn" data-act="restart">Start over</button><button class="btn" data-act="home">All ${s.exam ? 'exams' : 'quizzes'}</button>${s.exam ? `${window.EMBEDDED ? '' : '<button class="btn" data-act="download" title="One HTML file with the questions and images inside: works offline, and you can send it to anyone">Download as HTML</button>'}` : ''}`}</div><p class="muted" id="dlNote"></p>
         </div>`;
     } else {
         const i = view.i, q = s.qs[i], rev = revealed(s, ans, i), marked = (st.marked || []).includes(i);
@@ -477,6 +477,54 @@ setInterval(() => {
 addEventListener('pagehide', saveStates);
 document.addEventListener('visibilitychange', () => { if (document.hidden) saveStates(); });
 
+// ---------- download: this page plus one exam, as a single file that works offline ----------
+const blobToDataUrl = b => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(r.error); r.readAsDataURL(b); });
+const safeFileName = n => (String(n).replace(/[^\p{L}\p{N} ._-]+/gu, ' ').replace(/\s+/g, ' ').trim() || 'Practice exam').slice(0, 80);
+// Shared with the main page: the player page's code + an exam whose images are already data: URLs
+function examFileHtml(pageHtml, exam) {
+    const data = JSON.stringify({ exams: [exam], myLectures: [] }).replace(/</g, '\\u003c');
+    const at = pageHtml.indexOf('<script>');
+    if (at < 0 || pageHtml.slice(at, at + 40).includes('window.EMBEDDED')) throw new Error('The quiz page couldn’t be read.');
+    return pageHtml.slice(0, at).replace(/<title>[^<]*<\/title>/, `<title>${esc(exam.name)}</title>`) + `<script>window.EMBEDDED = ${data};<\/script>\n` + pageHtml.slice(at);
+}
+async function downloadExam(id, btn) {
+    const e = exams.find(x => x.id === id);
+    if (!e) return;
+    const note = document.getElementById('dlNote'), say = t => { if (note) note.textContent = t; };
+    btn.disabled = true;
+    try {
+        say('Building the file…');
+        const page = await (await fetch(location.pathname, { cache: 'no-store' })).text();
+        let missing = 0;
+        const q = [];
+        for (const [i, x] of e.q.entries()) {
+            const out = { ...x };
+            if (x.fig) {
+                const fig = { ...x.fig }; delete fig.prompt; delete fig.ref; delete fig.helps;
+                if (fig.src) {
+                    say(`Adding image ${i + 1}…`);
+                    let blob = null;
+                    for (const url of [fig.src, rawBase() && rawBase() + fig.src].filter(Boolean)) {
+                        try { const r = await fetch(url); if (r.ok) { blob = await r.blob(); break; } } catch {}
+                    }
+                    if (blob) fig.src = await blobToDataUrl(blob); else { delete fig.src; missing++; }
+                }
+                out.fig = fig;
+            }
+            q.push(out);
+        }
+        const html = examFileHtml(page, { id: e.id, name: e.name, at: e.at, n: e.q.length, done: e.done || true, lectures: e.lectures.map(l => ({ name: l.name })), q });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+        a.download = safeFileName(e.name) + '.html';
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+        say(`Downloaded “${a.download}”. Anyone can open it in a web browser, offline, and their answers stay in their own browser.${missing ? ` ${missing} image${missing === 1 ? '' : 's'} couldn’t be added; ${missing === 1 ? 'its question shows' : 'those questions show'} a description instead.` : ''}`);
+    } catch (err) {
+        say(`Couldn’t build the file: ${err.message}`);
+    } finally { btn.disabled = false; }
+}
+
 // ---------- navigation ----------
 function render() { view && view.type ? renderSess() : view && view.start ? renderStart() : renderHome(); }
 function go(v) {
@@ -487,7 +535,7 @@ function go(v) {
     if (v && v.type === 'quiz') { u.searchParams.set('l', v.id); u.searchParams.set('q', v.k + 1); }
     else if (v && v.id) u.searchParams.set('e', v.id);
     else if (tab === 'exams') u.searchParams.set('tab', 'exams');
-    history.replaceState(null, '', u);
+    try { history.replaceState(null, '', u); } catch {}
     render();
     window.scrollTo(0, 0);
     const stage = document.getElementById('stage'); if (stage) stage.scrollTop = 0;
@@ -576,6 +624,7 @@ document.addEventListener('click', e => {
             saveStates(); return renderSess();
         }
         case 'begin': return beginExam(view.id);
+        case 'download': return downloadExam(view.id, t);
         case 'restart': {
             const s = view.start ? { key: examKey(exams.find(x => x.id === view.id)) } : sess();
             if (!confirm('Clear your answers and start over?')) return;
@@ -603,7 +652,7 @@ document.addEventListener('keydown', e => {
 
 (async () => {
     try {
-        const db = await fetchDb();
+        const db = window.EMBEDDED || await fetchDb();   // a downloaded exam file carries its own data
         lectures = (Array.isArray(db.myLectures) ? db.myLectures : [])
             .filter(l => l && l.id && quizzesOf(l).length)
             .sort((a, b) => (b.date || '').localeCompare(a.date || '') || a.name.localeCompare(b.name));
@@ -615,6 +664,7 @@ document.addEventListener('keydown', e => {
         if (p.get('tab') === 'exams') tab = 'exams';
         const eid = p.get('e'), ex = eid && exams.find(x => x.id === eid);
         if (ex) { tab = 'exams'; const st = allStates()[examKey(ex)]; return st && st.mode ? beginExam(ex.id) : go({ start: true, id: ex.id }); }
+        if (window.EMBEDDED && exams.length === 1 && !lectures.length) { tab = 'exams'; const st = allStates()[examKey(exams[0])]; return st && st.mode ? beginExam(exams[0].id) : go({ start: true, id: exams[0].id }); }
         const id = p.get('l'), k = Math.max(0, (parseInt(p.get('q'), 10) || 1) - 1);
         const l = id && lectures.find(x => x.id === id);
         if (l) {
