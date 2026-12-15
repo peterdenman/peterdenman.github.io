@@ -273,6 +273,7 @@
         .drive-box { border: 1px solid #e2e8f0; border-radius: 6px; padding: 10px 12px; margin-bottom: 10px; background: #f7fafc; font-size: 0.88em; color: #2d3748; }
         .drive-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
         .drive-help { margin-top: 6px; }
+        .drive-where { margin-top: 4px; }
         .drive-help ol { margin: 6px 0; }
         .drive-id { display: flex; gap: 8px; align-items: center; max-width: 560px; }
         .drive-id input { padding: 6px 8px; font-size: 0.95em; }
@@ -7222,11 +7223,64 @@ function renderExamList() {
             : examReady(e) ? `${e.q.length} questions${figs.length ? ` · ${drawn} image${drawn === 1 ? '' : 's'}${fromLib ? ` (${fromLib} from library pictures)` : ''}${failed ? ` (${failed} couldn’t be drawn; ${failed === 1 ? 'its question shows' : 'their questions show'} a description instead)` : ''}` : ''}`
             : `<span class="nc-warn">${e.q.length} of ${e.n} questions written${e.err ? `: ${escHtml(e.err)}` : ''}</span>`;
         const btns = examReady(e)
-            ? `<a class="btn-small" style="text-decoration:none;" href="${escHtml(examShareUrl(e.id))}" target="_blank" rel="noopener">Open</a> <button class="btn-small" data-act="exam-copy" data-id="${escHtml(e.id)}">Copy link</button>`
+            ? `<a class="btn-small" style="text-decoration:none;" href="${escHtml(examShareUrl(e.id))}" target="_blank" rel="noopener">Open</a> <button class="btn-small" data-act="exam-copy" data-id="${escHtml(e.id)}">Copy link</button> <button class="btn-small" data-act="exam-download" data-id="${escHtml(e.id)}" title="One HTML file with the questions and images inside: works offline, and you can send it to anyone">Download</button>`
             : building ? '' : `<button class="btn-small btn-go" data-act="exam-continue" data-id="${escHtml(e.id)}" ${gemKey() && !examBuilding ? '' : 'disabled'}>Continue</button>`;
         return `<div class="qf-quiz ex-item"><span><b>${escHtml(e.name)}</b> <span class="muted">· ${escHtml(fmt(e.at))} · ${escHtml(lecNames.slice(0, 3).join(', '))}${lecNames.length > 3 ? ` +${lecNames.length - 3} more` : ''}${e.pastExams.length ? ` · styled on ${e.pastExams.length} past exam${e.pastExams.length === 1 ? '' : 's'}` : ''}</span><br>${status}</span>
             <span class="ex-btns">${btns}${building ? '' : ` <button class="btn-small" data-act="exam-del" data-id="${escHtml(e.id)}" title="Delete this exam">✕</button>`}</span></div>`;
     }).join('') : '';
+}
+// ---------- download an exam as one HTML file (the share page's player with the exam and its images inside) ----------
+async function ghRawFile(path) {   // a file from the repo, through the API, so a private repo works too
+    const gh = ghInfo();
+    if (!gh) return null;
+    const r = await fetch(ghPathUrl(gh, path), { headers: { ...gh.headers, Accept: 'application/vnd.github.raw' }, cache: 'no-store' });
+    return r.ok ? r : null;
+}
+async function downloadExamFile(id, btn) {
+    const e = getExam(id);
+    if (!e) return;
+    const label = btn.textContent;
+    btn.disabled = true;
+    try {
+        btn.textContent = 'Building…';
+        let res = null;
+        try { const r = await fetch('quiz.html', { cache: 'no-store' }); if (r.ok) res = r; } catch {}
+        if (!res) res = await ghRawFile('quiz.html').catch(() => null);
+        if (!res) throw new Error('quiz.html (the share page) couldn’t be read. Make sure it’s in your repo next to this page.');
+        const page = await res.text();
+        const at = page.indexOf('<script>');
+        if (at < 0 || page.slice(at, at + 40).includes('window.EMBEDDED') || !page.includes('window.EMBEDDED ||')) throw new Error('Your quiz.html is an older version. Upload the latest quiz.html to your repo, then try again.');
+        let missing = 0;
+        const q = [];
+        for (const [i, x] of e.q.entries()) {
+            const out = { ...x };
+            if (x.fig) {
+                const fig = { ...x.fig }; delete fig.prompt; delete fig.ref; delete fig.helps; delete fig.how;
+                if (fig.src) {
+                    btn.textContent = `Image ${i + 1}…`;
+                    let r = null;
+                    try { const t = await fetch(fig.src); if (t.ok) r = t; } catch {}
+                    if (!r) r = await ghRawFile(fig.src).catch(() => null);
+                    if (r) fig.src = await new Promise(async (ok, no) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = () => no(fr.error); fr.readAsDataURL(await r.blob()); });
+                    else { delete fig.src; missing++; }
+                }
+                out.fig = fig;
+            }
+            q.push(out);
+        }
+        const exam = { id: e.id, name: e.name, at: e.at, n: q.length, done: e.done, lectures: e.lectures.map(l => ({ name: l.name })), q };
+        const data = JSON.stringify({ exams: [exam], myLectures: [] }).replace(/</g, '\\u003c');
+        const html = page.slice(0, at).replace(/<title>[^<]*<\/title>/, `<title>${escHtml(e.name)}</title>`) + `<script>window.EMBEDDED = ${data};<\/script>\n` + page.slice(at);
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+        a.download = ((String(e.name).replace(/[^\p{L}\p{N} ._-]+/gu, ' ').replace(/\s+/g, ' ').trim()) || 'Practice exam').slice(0, 80) + '.html';
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+        examMsg(`Downloaded “${escHtml(a.download)}”: one file with the questions${q.some(x => x.fig && x.fig.src) ? ' and images' : ''} inside. Anyone can open it in a web browser, even offline; their answers stay in their own browser.${missing ? ` ${missing} image${missing === 1 ? '' : 's'} couldn’t be added, so ${missing === 1 ? 'its question shows' : 'those questions show'} a description instead.` : ''}`);
+    } catch (err) {
+        console.error(err);
+        examMsg(escHtml(`Couldn’t build the file: ${err.message || err}`), true);
+    } finally { btn.disabled = false; btn.textContent = label; }
 }
 function fillExamSettings() {
     const s = examSettings();
@@ -7270,6 +7324,7 @@ function examClick(act, el) {
             return true;
         }
         case 'exam-continue': buildExam(el.dataset.id); return true;
+        case 'exam-download': downloadExamFile(el.dataset.id, el); return true;
         case 'exam-copy': {
             const url = examShareUrl(el.dataset.id);
             navigator.clipboard.writeText(url).then(() => { el.textContent = 'Link copied'; setTimeout(() => { el.textContent = 'Copy link'; }, 2000); }, () => prompt('Copy this link:', url));
@@ -7800,6 +7855,8 @@ function creditText(it, how) {
 // It runs after scans and deletions while you're signed in; Restore brings the library back on any computer.
 const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
 const DRIVE_FOLDER = 'Study Tracker picture library';
+const driveFolderName = () => String(loadDb().driveFolderName || '').trim() || DRIVE_FOLDER;
+const DRIVE_TAG = "appProperties has { key='studyTrackerLibrary' and value='1' }";   // found by this tag, so moving or renaming the folder in Drive is fine
 const DRIVE_API = 'https://www.googleapis.com/drive/v3/files', DRIVE_UP = 'https://www.googleapis.com/upload/drive/v3/files';
 let driveTok = null;   // { token, exp } for this browser session
 try { const t = JSON.parse(sessionStorage.getItem('drive_tok') || 'null'); if (t && t.exp > Date.now() + 60000) driveTok = t; } catch {}
@@ -7860,19 +7917,22 @@ async function driveFetch(url, opts = {}) {
 }
 const driveQ = q => `${DRIVE_API}?${new URLSearchParams({ q, fields: 'nextPageToken,files(id,name,appProperties)', pageSize: '1000', spaces: 'drive' })}`;
 async function driveFindFolder() {
-    const r = await (await driveFetch(driveQ(`name = '${DRIVE_FOLDER}' and mimeType = 'application/vnd.google-apps.folder' and trashed = false`))).json();
+    const folder = "mimeType = 'application/vnd.google-apps.folder' and trashed = false";
+    let r = await (await driveFetch(driveQ(`${DRIVE_TAG} and ${folder}`))).json();
+    if (!(r.files || []).length) r = await (await driveFetch(driveQ(`name = '${DRIVE_FOLDER}' and ${folder}`))).json();   // a folder made before it was tagged
     return ((r.files || [])[0] || {}).id || '';
 }
 async function driveFolder() {
     const d = driveState();
     if (d.folder) {
-        const r = await driveFetch(`${DRIVE_API}/${d.folder}?fields=id,trashed`);
-        if (r.ok && !(await r.json()).trashed) return d.folder;
+        const r = await driveFetch(`${DRIVE_API}/${d.folder}?fields=id,name,trashed`);
+        if (r.ok) { const f = await r.json(); if (!f.trashed) { d.folderName = f.name || d.folderName; return d.folder; } }
         Object.assign(d, { folder: '', index: '', files: {}, gone: [] });   // folder gone: start the backup over
     }
     d.folder = await driveFindFolder();
     if (!d.folder) {
-        const r = await (await driveFetch(`${DRIVE_API}?fields=id`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: DRIVE_FOLDER, mimeType: 'application/vnd.google-apps.folder' }) })).json();
+        d.folderName = driveFolderName();
+        const r = await (await driveFetch(`${DRIVE_API}?fields=id`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: driveFolderName().replace(/'/g, '’'), mimeType: 'application/vnd.google-apps.folder', appProperties: { studyTrackerLibrary: '1' } }) })).json();
         d.folder = r.id;
     }
     return d.folder;
@@ -7972,7 +8032,8 @@ function renderDrive() {
         ? `<button class="btn-small" data-act="drive-backup" ${busy ? 'disabled' : ''}>Back up now</button> <button class="btn-small" data-act="drive-restore" ${busy ? 'disabled' : ''}>Restore</button> <button class="btn-small" data-act="drive-off">Disconnect</button>`
         : `<button class="btn-small btn-go" data-act="drive-connect">Connect</button> <button class="btn-small" data-act="drive-restore" title="Connects first">Restore</button>`;
     const empty = id && !libMeta.items.length ? '<div class="muted" style="margin-top:4px;">This browser has no pictures yet. If you backed up on another computer, click <b>Restore</b> before writing an exam, so it doesn’t search for them all again.</div>' : '';
-    box.innerHTML = `<div class="drive-head"><span><b>Google Drive backup</b> · ${state}</span><span class="ex-btns">${btns}</span></div>${empty}
+    const where = id && d.folder ? `<div class="drive-where">Saved in the Drive folder <b>${escHtml(d.folderName || driveFolderName())}</b> · <a href="https://drive.google.com/drive/folders/${encodeURIComponent(d.folder)}" target="_blank" rel="noopener">Open in Drive</a> <span class="muted">· drag it into any folder or rename it in Drive; backups follow it</span></div>` : '';
+    box.innerHTML = `<div class="drive-head"><span><b>Google Drive backup</b> · ${state}</span><span class="ex-btns">${btns}</span></div>${where}${empty}
         ${driveNote.text ? `<div class="status-msg${driveNote.err ? ' status-err' : ''}" style="margin-top:6px;">${escHtml(driveNote.text)}</div>` : ''}
         <details class="help drive-help"${id ? '' : ' open'}><summary>${id ? 'Google client ID and setup' : 'How to set it up (about 5 minutes, once)'}</summary>
             <ol>
@@ -7982,8 +8043,9 @@ function renderDrive() {
                 <li><b>Clients</b> (or <b>Credentials → Create credentials → OAuth client ID</b>): type <b>Web application</b>. Under <b>Authorized JavaScript origins</b>, add this site’s address: <code>${escHtml(location.origin)}</code>. Create it and copy the <b>Client ID</b> (it ends in <code>.apps.googleusercontent.com</code>).</li>
                 <li>Paste it below, click <b>Save</b>, then <b>Connect</b>. Google may say it hasn’t verified the app: that’s your own app, so click <b>Continue</b>, and tick the box that allows access to the files this app makes.</li>
             </ol>
-            <p class="muted">The page asks only for access to the files it creates (one folder, “${DRIVE_FOLDER}”), not the rest of your Drive. A sign-in lasts about an hour; click Connect again after that. The client ID isn’t secret and syncs with your other settings.</p>
+            <p class="muted">Everything goes into one folder the page creates at the top of your My Drive (named below; “${DRIVE_FOLDER}” if you leave it blank). After the first backup, move it into any folder you like in Google Drive, or rename it; the page finds it wherever it is. It can’t put the backup into a folder you made yourself, because it only has access to the files it creates, not the rest of your Drive. A sign-in lasts about an hour; click Connect again after that. The client ID isn’t secret and syncs with your other settings.</p>
             <div class="drive-id"><input type="text" id="driveClientInput" placeholder="1234…apps.googleusercontent.com" value="${escHtml(id)}" spellcheck="false"><button class="btn-small" data-act="drive-save-id">Save</button></div>
+            ${d.folder ? '' : `<label class="drive-id" style="margin-top:6px;">Folder name <input type="text" id="driveFolderInput" placeholder="${escHtml(DRIVE_FOLDER)}" value="${escHtml(loadDb().driveFolderName || '')}" spellcheck="false"></label>`}
         </details>`;
 }
 function driveClick(act) {
@@ -7993,6 +8055,8 @@ function driveClick(act) {
             if (v && !/\.apps\.googleusercontent\.com$/.test(v)) { driveSay('That doesn’t look like a Google client ID (it ends in .apps.googleusercontent.com).', true); return true; }
             const db = loadDb();
             if (v) db.driveClientId = v; else delete db.driveClientId;
+            const fname = (($('driveFolderInput') || {}).value || '').trim();
+            if ($('driveFolderInput')) { if (fname) db.driveFolderName = fname; else delete db.driveFolderName; }
             saveDb(db);
             if (v) loadGis().catch(() => {});
             driveSay(v ? 'Saved. Click Connect.' : 'Removed.');
