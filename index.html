@@ -763,7 +763,7 @@
 </div>
 
 <div id="quizOverlay" class="quiz-overlay hidden"></div>
-<script>
+<script type="text/plain" id="appCode">
 // ============================================================
 // CONSTANTS — tweak these if a link doesn't land where you want
 // ============================================================
@@ -811,13 +811,67 @@ let syncReady = false;   // true once the GitHub copy has been loaded (or there 
 // LOCAL DATABASE
 // ============================================================
 let skDoneCache = null;   // db.sketchyDone, read once per change (see skDoneMap)
+// The database is held in memory (dbText) and saved to IndexedDB (key "__appdb"), which has no 5 MB limit.
+// The start-up code at the end of the page read it before this script ran. A copy left in localStorage by the
+// older page (or written there because IndexedDB failed) is used when it's newer, then moved over.
+const DB_AT_KEY = 'teach_program_db_at', DB_IDB_KEY = '__appdb';
+let dbText = '{}', dbWritable = true, dbConn = null, dbWriting = false, dbDirty = false, dbWarned = false;
+const dbChannel = (() => { try { return new BroadcastChannel('teach_program_db'); } catch { return null; } })();
+(function initDb() {
+    const boot = window.__DB_BOOT, failed = window.__DB_BOOT_FAILED;
+    let ls = null, lsAt = 0;
+    try { ls = localStorage.getItem(DB_KEY); lsAt = Number(localStorage.getItem(DB_AT_KEY)) || 0; } catch {}
+    if (boot && typeof boot.text === 'string' && !(ls && lsAt > (boot.at || 0))) { dbText = boot.text; return; }
+    if (ls) { dbText = ls; if (!failed) setTimeout(persistDb, 0); return; }   // move the older copy into IndexedDB
+    if (failed) {   // nothing readable: don't overwrite what IndexedDB may hold
+        dbWritable = false;
+        setTimeout(() => alert('This browser didn’t let the page read its saved data, so nothing will be saved this time. Close other tabs of this page and reload. (Your synced copy on GitHub is safe.)'), 0);
+    }
+})();
 function loadDb() {
-    try { return JSON.parse(localStorage.getItem(DB_KEY)) || {}; } catch { return {}; }
+    try { return JSON.parse(dbText) || {}; } catch { return {}; }
 }
 function saveDb(db, push = true) {
-    localStorage.setItem(DB_KEY, JSON.stringify(db));
+    dbText = JSON.stringify(db);
+    persistDb();
+    if (dbChannel) { try { dbChannel.postMessage(dbText); } catch {} }   // other tabs of this page see the change
     skDoneCache = null;
     if (push) queuePush();
+}
+if (dbChannel) dbChannel.onmessage = e => { if (typeof e.data === 'string') { dbText = e.data; skDoneCache = null; } };
+function dbOpenConn() {
+    if (!dbConn) dbConn = new Promise((ok, no) => {
+        const r = indexedDB.open('study_tracker_files', 1);
+        r.onupgradeneeded = () => r.result.createObjectStore('files');
+        r.onsuccess = () => ok(r.result);
+        r.onerror = () => { dbConn = null; no(r.error); };
+    });
+    return dbConn;
+}
+// Writes the latest dbText; saves made while a write is running are folded into one more write
+async function persistDb() {
+    if (!dbWritable) return;
+    if (dbWriting) { dbDirty = true; return; }
+    dbWriting = true;
+    try {
+        do {
+            dbDirty = false;
+            const text = dbText, at = Date.now();
+            const conn = await dbOpenConn();
+            await new Promise((ok, no) => {
+                const tx = conn.transaction('files', 'readwrite');
+                tx.objectStore('files').put({ text, at }, DB_IDB_KEY);
+                tx.oncomplete = ok; tx.onerror = () => no(tx.error); tx.onabort = () => no(tx.error);
+            });
+            try { localStorage.removeItem(DB_KEY); localStorage.removeItem(DB_AT_KEY); } catch {}   // saved: the old, size-limited copy can go
+        } while (dbDirty);
+    } catch (err) {
+        console.error('Saving to IndexedDB failed', err);
+        try { localStorage.setItem(DB_KEY, dbText); localStorage.setItem(DB_AT_KEY, String(Date.now())); }   // fall back while it still fits
+        catch {
+            if (!dbWarned) { dbWarned = true; alert('This browser couldn’t save the page’s data on this device (its storage is full or blocked). Changes still sync to GitHub while this tab stays open.'); }
+        }
+    } finally { dbWriting = false; }
 }
 
 // ============================================================
@@ -5926,7 +5980,7 @@ async function loadLocalQuizFiles() {
     try {
         const keys = await idbKeys();
         const ids = new Set(lectureList(loadDb()).map(l => l.id));
-        const examKey = k => /^(pexam|eimg|limg)\|/.test(String(k)) || k === 'libmeta';   // past exams, not-yet-uploaded exam images, picture library
+        const examKey = k => /^(pexam|eimg|limg)\|/.test(String(k)) || k === 'libmeta' || k === '__appdb';   // past exams, not-yet-uploaded exam images, picture library, the page's database
         for (const k of keys) if (!examKey(k) && !ids.has(String(k).split('|')[0])) await idbDel(k);   // lecture removed
         localQuizFiles = new Set(keys.filter(k => ids.has(String(k).split('|')[0])));
         localExamFiles = new Set(keys.filter(k => String(k).startsWith('pexam|')).map(k => String(k).slice(6)));
@@ -9283,6 +9337,36 @@ document.addEventListener('visibilitychange', () => {
     renderUpcoming();
     ensureQuizzes();
     scanLectureFiles();       // which B&B videos each lecture's slides and quizzes cover (only for new or changed files)          // write any quizzes still missing for lectures whose slides are on this device
+})();
+</script>
+<script>
+// START-UP. The page's data lives in IndexedDB (the browser's large storage; localStorage, used before, stops at ~5 MB).
+// Read it first, then run the page's code above with it (window.__DB_BOOT = { text, at } or null).
+(function () {
+    let started = false;
+    const start = (rec, failed) => {
+        if (started) return;
+        started = true;
+        window.__DB_BOOT = rec;
+        window.__DB_BOOT_FAILED = !!failed;
+        const s = document.createElement('script');
+        s.text = document.getElementById('appCode').textContent;
+        document.body.appendChild(s);
+    };
+    setTimeout(() => start(null, true), 10000);   // storage never answered
+    try {
+        const r = indexedDB.open('study_tracker_files', 1);
+        r.onupgradeneeded = () => r.result.createObjectStore('files');
+        r.onerror = () => start(null, true);
+        r.onblocked = () => start(null, true);
+        r.onsuccess = () => {
+            try {
+                const g = r.result.transaction('files', 'readonly').objectStore('files').get('__appdb');
+                g.onsuccess = () => { const v = g.result; start(v && typeof v.text === 'string' ? v : null, false); };
+                g.onerror = () => start(null, true);
+            } catch { start(null, true); }
+        };
+    } catch { start(null, true); }
 })();
 </script>
 </body>
