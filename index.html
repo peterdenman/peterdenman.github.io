@@ -270,6 +270,12 @@
         @media (max-width: 700px) { .ex-grid { grid-template-columns: 1fr; } }
         .lib-bar { margin: 12px 0 8px; max-width: 320px; }
         .lib-sources { max-height: 320px; overflow: auto; }
+        .drive-box { border: 1px solid #e2e8f0; border-radius: 6px; padding: 10px 12px; margin-bottom: 10px; background: #f7fafc; font-size: 0.88em; color: #2d3748; }
+        .drive-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+        .drive-help { margin-top: 6px; }
+        .drive-help ol { margin: 6px 0; }
+        .drive-id { display: flex; gap: 8px; align-items: center; max-width: 560px; }
+        .drive-id input { padding: 6px 8px; font-size: 0.95em; }
         .lib-qbar { background: #ebf8ff; border: 1px solid #bee3f8; border-radius: 6px; padding: 8px 10px; margin-bottom: 8px; color: #2c5282; }
         .lib-running { background: #f0fff4; }
         .lib-now { color: #276749; }
@@ -675,6 +681,7 @@
             <summary class="tool-summary">Picture library <span class="tool-sub" id="libSub">figures from your slides and past exams, for exam images</span></summary>
             <div class="tool-body">
                 <p class="muted" style="margin-top:0;">Exams build their image questions on these pictures. For each lecture, Gemini can: cut the figures out of its slides and practice quiz; take the pictures on its AnKing cards (Anki must be open on this computer); and search Wikimedia Commons and Open-i (NLM’s search of open-access journal figures) for the classic images the lecture would be tested on, keeping only clear matches and their license. Past exams are scanned the same way. An exam does this for its own lectures the first time it needs pictures; do it here to check what was found, remove bad ones, or add your own.</p>
+                <div id="driveBox" class="drive-box"></div>
                 <div id="libQueueBar"></div>
                 <div id="libSources" class="lib-sources"></div>
                 <div class="ex-row">
@@ -7349,7 +7356,7 @@ async function libLoad() {
     }
     return libMeta;
 }
-const libSave = () => idbPut('libmeta', libMeta);
+const libSave = (bump = true) => { if (bump) libMeta.rev = (libMeta.rev || 0) + 1; return idbPut('libmeta', libMeta); };
 const libItem = id => libMeta && libMeta.items.find(x => x.id === id);
 const libId = () => 'f' + Math.random().toString(36).slice(2, 7);
 const libStatusText = t => {
@@ -7519,7 +7526,11 @@ async function libAdd(found, base) {
 }
 async function libRemoveWhere(test) {
     const gone = libMeta.items.filter(test);
-    for (const it of gone) await idbDel(`limg|${it.id}`).catch(() => {});
+    const d = libMeta.drive;
+    for (const it of gone) {
+        await idbDel(`limg|${it.id}`).catch(() => {});
+        if (d && d.files && d.files[it.id]) { if (d.files[it.id] !== '-') (d.gone = d.gone || []).push(d.files[it.id]); delete d.files[it.id]; }
+    }
     libMeta.items = libMeta.items.filter(it => !test(it));
 }
 // Scan one source; replaces what an earlier scan of it found
@@ -7594,8 +7605,7 @@ async function libRun() {
         renderLibrary();
         try {
             const n = await libJob.run();
-            libRunTotals.pics += n || 0;
-            libRunTotals.jobs++;
+            if (!libJob.quiet) { libRunTotals.pics += n || 0; libRunTotals.jobs++; }
             libJob.wait.resolve(n || 0);
         } catch (err) {
             console.error(err);
@@ -7613,10 +7623,12 @@ async function libRun() {
     libBusy = null;
     const t = libRunTotals;
     if (t.stopped) libMsg(`${escHtml(t.stopped)} The scans still waiting were taken off the queue.`, true);
-    else if (libErrs.size) libMsg(`Done: ${t.pics} picture${t.pics === 1 ? '' : 's'} from ${t.jobs} source${t.jobs === 1 ? '' : 's'}; ${libErrs.size} couldn’t be scanned (see the list).${webNote ? ' ' + escHtml(webNote) : ''}`, true);
+    else if (t.jobs && libErrs.size) libMsg(`Done: ${t.pics} picture${t.pics === 1 ? '' : 's'} from ${t.jobs} source${t.jobs === 1 ? '' : 's'}; ${libErrs.size} couldn’t be scanned (see the list).${webNote ? ' ' + escHtml(webNote) : ''}`, true);
     else if (t.jobs) libMsg(`Done: ${t.pics} picture${t.pics === 1 ? '' : 's'} from ${t.jobs} source${t.jobs === 1 ? '' : 's'}.${webNote ? ' ' + escHtml(webNote) : ''}`);
+    else libMsg('');   // only backup or restore ran: its result is in the Google Drive box
     libRunTotals = { pics: 0, jobs: 0, stopped: false };
     renderLibrary();
+    setTimeout(driveAuto, 0);
 }
 function libCancel(key) {
     const out = key ? libQueue.filter(j => j.key === key) : libQueue.slice();
@@ -7782,6 +7794,221 @@ function creditText(it, how) {
     return how === 'redrawn' ? `Redrawn from an image${c.author ? ` by ${c.author}` : ''}${c.license ? ` (${c.license})` : ''}, ${c.site}` : `Image: ${who ? who + ', ' : ''}via ${c.site}`;
 }
 
+// ---------- Google Drive backup of the picture library ----------
+// Sign-in is Google's own (Google Identity Services), with the drive.file permission: the page can only see the
+// files it made. Backup: one folder with a JPEG per picture (appProperties.libId = its id) and library.json (the list).
+// It runs after scans and deletions while you're signed in; Restore brings the library back on any computer.
+const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
+const DRIVE_FOLDER = 'Study Tracker picture library';
+const DRIVE_API = 'https://www.googleapis.com/drive/v3/files', DRIVE_UP = 'https://www.googleapis.com/upload/drive/v3/files';
+let driveTok = null;   // { token, exp } for this browser session
+try { const t = JSON.parse(sessionStorage.getItem('drive_tok') || 'null'); if (t && t.exp > Date.now() + 60000) driveTok = t; } catch {}
+let driveNote = { text: '', err: false };
+const driveClientId = () => String(loadDb().driveClientId || '').trim();
+const driveOn = () => !!(driveTok && driveTok.exp > Date.now() + 60000);
+const driveState = () => { libMeta.drive = libMeta.drive || { files: {}, gone: [] }; libMeta.drive.files = libMeta.drive.files || {}; libMeta.drive.gone = libMeta.drive.gone || []; return libMeta.drive; };
+const drivePending = () => libMeta ? libMeta.items.filter(it => !driveState().files[it.id]).length : 0;
+const driveNeeds = () => !!(libMeta && driveClientId() && (drivePending() || driveState().gone.length || (libMeta.rev || 0) !== driveState().rev));
+let gisLoading = null;
+function loadGis() {
+    if (window.google && google.accounts && google.accounts.oauth2) return Promise.resolve();
+    if (!gisLoading) gisLoading = new Promise((ok, no) => {
+        const s = document.createElement('script');
+        s.src = 'https://accounts.google.com/gsi/client';
+        s.onload = ok;
+        s.onerror = () => { gisLoading = null; no(new Error('Couldn’t load Google sign-in. Check your internet connection.')); };
+        document.head.appendChild(s);
+    });
+    return gisLoading;
+}
+// Must run straight from a click, or the browser blocks Google's sign-in window
+function driveConnect(then) {
+    const id = driveClientId();
+    if (!id) return driveSay('Paste your Google client ID first.', true);
+    if (!(window.google && google.accounts && google.accounts.oauth2)) { loadGis().then(() => driveSay('Google sign-in is ready: click Connect again.'), err => driveSay(err.message, true)); return; }
+    const tc = google.accounts.oauth2.initTokenClient({
+        client_id: id, scope: DRIVE_SCOPE,
+        callback: r => {
+            if (!r || !r.access_token) return driveSay(`Google sign-in didn’t work${r && (r.error_description || r.error) ? `: ${r.error_description || r.error}` : ''}.`, true);
+            if (google.accounts.oauth2.hasGrantedAllScopes && !google.accounts.oauth2.hasGrantedAllScopes(r, DRIVE_SCOPE)) return driveSay('Google Drive access wasn’t allowed. Click Connect and tick the Drive box.', true);
+            driveTok = { token: r.access_token, exp: Date.now() + (Number(r.expires_in) || 3600) * 1000 };
+            try { sessionStorage.setItem('drive_tok', JSON.stringify(driveTok)); } catch {}
+            driveSay('Connected to Google Drive.');
+            if (then) then(); else driveAuto();
+        },
+        error_callback: e => driveSay(e && e.type === 'popup_closed' ? 'The Google sign-in window was closed.' : e && e.type === 'popup_failed_to_open' ? 'The browser blocked Google’s sign-in window. Allow pop-ups for this site and try again.' : 'Google sign-in didn’t work.', true)
+    });
+    tc.requestAccessToken();
+}
+function driveDisconnect() {
+    try { if (driveTok && window.google) google.accounts.oauth2.revoke(driveTok.token, () => {}); } catch {}
+    driveTok = null;
+    try { sessionStorage.removeItem('drive_tok'); } catch {}
+    driveSay('Disconnected. Your backup stays in Google Drive.');
+}
+function driveSay(text, err = false) { driveNote = { text, err }; renderLibrary(); }
+async function driveFetch(url, opts = {}) {
+    if (!driveOn()) throw Object.assign(new Error('Your Google Drive sign-in has expired. Click Connect.'), { expired: true });
+    const res = await fetch(url, { ...opts, headers: { ...(opts.headers || {}), Authorization: `Bearer ${driveTok.token}` } });
+    if (res.status === 401) { driveTok = null; try { sessionStorage.removeItem('drive_tok'); } catch {} throw Object.assign(new Error('Your Google Drive sign-in has expired. Click Connect.'), { expired: true }); }
+    if (res.status === 403) {
+        let msg = ''; try { msg = ((await res.json()).error || {}).message || ''; } catch {}
+        throw new Error(/has not been used|is disabled/i.test(msg) ? 'The Google Drive API isn’t turned on in your Google Cloud project (see “How to set it up”).' : `Google Drive refused the request${msg ? `: ${msg}` : ''}.`);
+    }
+    if (!res.ok && res.status !== 404) throw new Error(`Google Drive error ${res.status}.`);
+    return res;
+}
+const driveQ = q => `${DRIVE_API}?${new URLSearchParams({ q, fields: 'nextPageToken,files(id,name,appProperties)', pageSize: '1000', spaces: 'drive' })}`;
+async function driveFindFolder() {
+    const r = await (await driveFetch(driveQ(`name = '${DRIVE_FOLDER}' and mimeType = 'application/vnd.google-apps.folder' and trashed = false`))).json();
+    return ((r.files || [])[0] || {}).id || '';
+}
+async function driveFolder() {
+    const d = driveState();
+    if (d.folder) {
+        const r = await driveFetch(`${DRIVE_API}/${d.folder}?fields=id,trashed`);
+        if (r.ok && !(await r.json()).trashed) return d.folder;
+        Object.assign(d, { folder: '', index: '', files: {}, gone: [] });   // folder gone: start the backup over
+    }
+    d.folder = await driveFindFolder();
+    if (!d.folder) {
+        const r = await (await driveFetch(`${DRIVE_API}?fields=id`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: DRIVE_FOLDER, mimeType: 'application/vnd.google-apps.folder' }) })).json();
+        d.folder = r.id;
+    }
+    return d.folder;
+}
+async function driveList(folder) {
+    const out = [];
+    let page = '';
+    do {
+        const r = await (await driveFetch(driveQ(`'${folder}' in parents and trashed = false`) + (page ? `&pageToken=${encodeURIComponent(page)}` : ''))).json();
+        out.push(...(r.files || []));
+        page = r.nextPageToken || '';
+    } while (page);
+    return out;
+}
+async function driveUpload(meta, blob, fileId = '') {
+    const b = 'sb' + Math.random().toString(36).slice(2);
+    const body = new Blob([`--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${b}\r\nContent-Type: ${blob.type || 'application/octet-stream'}\r\n\r\n`, blob, `\r\n--${b}--`]);
+    const r = await driveFetch(`${DRIVE_UP}${fileId ? `/${fileId}` : ''}?uploadType=multipart&fields=id`, { method: fileId ? 'PATCH' : 'POST', headers: { 'Content-Type': `multipart/related; boundary=${b}` }, body });
+    if (r.status === 404) return '';
+    return (await r.json()).id;
+}
+// Upload what's new, remove what you deleted, and rewrite library.json
+async function driveBackup() {
+    await libLoad();
+    const d = driveState();
+    const folder = await driveFolder();
+    for (const fid of d.gone.splice(0)) await driveFetch(`${DRIVE_API}/${fid}`, { method: 'DELETE' }).catch(() => {});
+    const todo = libMeta.items.filter(it => !d.files[it.id]);
+    for (const [i, it] of todo.entries()) {
+        libStatusText(`Backing up to Google Drive: picture ${i + 1} of ${todo.length}…`);
+        const rec = await idbGet(`limg|${it.id}`).catch(() => null);
+        if (!rec) { d.files[it.id] = '-'; continue; }
+        d.files[it.id] = await driveUpload({ name: `${it.id}.jpg`, parents: [folder], appProperties: { libId: it.id } }, rec.blob);
+        if (i % 10 === 9) await libSave(false);
+    }
+    libStatusText('Backing up to Google Drive: the list of pictures…');
+    const index = new Blob([JSON.stringify({ v: 1, saved: new Date().toISOString(), items: libMeta.items, scans: libMeta.scans })], { type: 'application/json' });
+    d.index = (d.index && await driveUpload({}, index, d.index)) || await driveUpload({ name: 'library.json', parents: [folder] }, index);
+    d.rev = libMeta.rev || 0;
+    d.last = new Date().toISOString();
+    await libSave(false);
+    driveNote = { text: `Backed up ${libMeta.items.length} picture${libMeta.items.length === 1 ? '' : 's'} to Google Drive.`, err: false };
+}
+// Bring back every picture in the Drive backup that isn't in this browser
+async function driveRestore() {
+    await libLoad();
+    const d = driveState();
+    libStatusText('Looking for your backup in Google Drive…');
+    const folder = d.folder || await driveFindFolder();
+    if (!folder) { driveNote = { text: 'No picture-library backup was found in this Google Drive.', err: true }; return; }
+    d.folder = folder;
+    const files = await driveList(folder);
+    const indexFile = files.find(f => f.name === 'library.json');
+    if (!indexFile) { driveNote = { text: 'The backup folder has no list of pictures (library.json).', err: true }; return; }
+    const index = await (await driveFetch(`${DRIVE_API}/${indexFile.id}?alt=media`)).json();
+    const byId = new Map(files.filter(f => f.name !== 'library.json').map(f => [(f.appProperties || {}).libId || f.name.replace(/\.jpg$/, ''), f.id]));
+    const have = new Set(libMeta.items.map(it => it.id));
+    const want = (index.items || []).filter(it => it && it.id && !have.has(it.id) && byId.has(it.id));
+    let got = 0;
+    for (const [i, it] of want.entries()) {
+        libStatusText(`Restoring from Google Drive: picture ${i + 1} of ${want.length}…`);
+        const r = await driveFetch(`${DRIVE_API}/${byId.get(it.id)}?alt=media`);
+        if (!r.ok) continue;
+        await idbPut(`limg|${it.id}`, { blob: await r.blob() });
+        libMeta.items.push(it);
+        got++;
+    }
+    for (const [id, fid] of byId) if (libMeta.items.some(it => it.id === id)) d.files[id] = fid;
+    for (const [k, v] of Object.entries(index.scans || {})) if (!libMeta.scans[k]) libMeta.scans[k] = v;
+    d.index = indexFile.id;
+    await libSave(false);
+    d.rev = libMeta.rev || 0;
+    await libSave(false);
+    driveNote = { text: got ? `Restored ${got} picture${got === 1 ? '' : 's'} from Google Drive.` : 'Everything in the Drive backup is already here.', err: false };
+}
+// Drive work goes through the scan queue, so it never runs at the same time as a scan
+function driveJob(kind) {
+    const run = async () => {
+        try { await (kind === 'restore' ? driveRestore() : driveBackup()); }
+        catch (err) { console.error(err); driveNote = { text: String(err.message || err), err: true }; driveFailedAt = Date.now(); }
+        renderExamTab(true);
+    };
+    return libEnqueue({ key: `drive-${kind}`, label: kind === 'restore' ? 'Restoring from Google Drive' : 'Backing up to Google Drive', run, quiet: true }).catch(() => {});
+}
+let driveFailedAt = 0;
+function driveAuto() { if (driveOn() && driveNeeds() && Date.now() - driveFailedAt > 5 * 60 * 1000 && !libIsQueued('drive-backup') && !libIsRunning('drive-backup')) driveJob('backup'); }
+function renderDrive() {
+    const box = $('driveBox');
+    if (!box || !libMeta) return;
+    const id = driveClientId(), d = driveState(), pend = drivePending();
+    if (id) loadGis().catch(() => {});
+    const last = d.last ? new Date(d.last).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
+    const busy = libIsQueued('drive-backup') || libIsRunning('drive-backup') || libIsQueued('drive-restore') || libIsRunning('drive-restore');
+    const state = !id ? 'Not set up. Back up the library to a private folder in your Google Drive, so it survives a cleared browser and works on your other computers.'
+        : `${driveOn() ? '<b class="lib-now">Connected</b>' : '<span class="muted">Not connected in this browser session</span>'}${last ? ` · last backup ${escHtml(last)}` : ''}${libMeta.items.length ? ` · ${pend ? `<span class="${driveOn() ? '' : 'nc-warn'}">${pend} picture${pend === 1 ? '' : 's'} not backed up yet</span>` : 'all pictures backed up'}` : ''}`;
+    const btns = !id ? '' : driveOn()
+        ? `<button class="btn-small" data-act="drive-backup" ${busy ? 'disabled' : ''}>Back up now</button> <button class="btn-small" data-act="drive-restore" ${busy ? 'disabled' : ''}>Restore</button> <button class="btn-small" data-act="drive-off">Disconnect</button>`
+        : `<button class="btn-small btn-go" data-act="drive-connect">Connect</button> <button class="btn-small" data-act="drive-restore" title="Connects first">Restore</button>`;
+    const empty = id && !libMeta.items.length ? '<div class="muted" style="margin-top:4px;">This browser has no pictures yet. If you backed up on another computer, click <b>Restore</b> before writing an exam, so it doesn’t search for them all again.</div>' : '';
+    box.innerHTML = `<div class="drive-head"><span><b>Google Drive backup</b> · ${state}</span><span class="ex-btns">${btns}</span></div>${empty}
+        ${driveNote.text ? `<div class="status-msg${driveNote.err ? ' status-err' : ''}" style="margin-top:6px;">${escHtml(driveNote.text)}</div>` : ''}
+        <details class="help drive-help"${id ? '' : ' open'}><summary>${id ? 'Google client ID and setup' : 'How to set it up (about 5 minutes, once)'}</summary>
+            <ol>
+                <li>Open <a href="https://console.cloud.google.com/" target="_blank" rel="noopener">Google Cloud console</a> and pick a project (the one your Gemini key is in is fine).</li>
+                <li><b>APIs &amp; Services → Library</b>: find <b>Google Drive API</b> and click <b>Enable</b>.</li>
+                <li><b>Google Auth Platform</b> (called <b>OAuth consent screen</b> in older consoles): set it up as <b>External</b>, with any app name and your email. Under <b>Audience</b>, add your own Google account as a <b>test user</b>.</li>
+                <li><b>Clients</b> (or <b>Credentials → Create credentials → OAuth client ID</b>): type <b>Web application</b>. Under <b>Authorized JavaScript origins</b>, add this site’s address: <code>${escHtml(location.origin)}</code>. Create it and copy the <b>Client ID</b> (it ends in <code>.apps.googleusercontent.com</code>).</li>
+                <li>Paste it below, click <b>Save</b>, then <b>Connect</b>. Google may say it hasn’t verified the app: that’s your own app, so click <b>Continue</b>, and tick the box that allows access to the files this app makes.</li>
+            </ol>
+            <p class="muted">The page asks only for access to the files it creates (one folder, “${DRIVE_FOLDER}”), not the rest of your Drive. A sign-in lasts about an hour; click Connect again after that. The client ID isn’t secret and syncs with your other settings.</p>
+            <div class="drive-id"><input type="text" id="driveClientInput" placeholder="1234…apps.googleusercontent.com" value="${escHtml(id)}" spellcheck="false"><button class="btn-small" data-act="drive-save-id">Save</button></div>
+        </details>`;
+}
+function driveClick(act) {
+    switch (act) {
+        case 'drive-save-id': {
+            const v = ($('driveClientInput').value || '').trim();
+            if (v && !/\.apps\.googleusercontent\.com$/.test(v)) { driveSay('That doesn’t look like a Google client ID (it ends in .apps.googleusercontent.com).', true); return true; }
+            const db = loadDb();
+            if (v) db.driveClientId = v; else delete db.driveClientId;
+            saveDb(db);
+            if (v) loadGis().catch(() => {});
+            driveSay(v ? 'Saved. Click Connect.' : 'Removed.');
+            return true;
+        }
+        case 'drive-connect': driveConnect(); return true;
+        case 'drive-off': driveDisconnect(); return true;
+        case 'drive-backup': driveJob('backup'); renderLibrary(); return true;
+        case 'drive-restore':
+            if (driveOn()) { driveJob('restore'); renderLibrary(); }
+            else driveConnect(() => { driveJob('restore'); renderLibrary(); });
+            return true;
+    }
+    return false;
+}
+
 // ---------- the Picture library card ----------
 function libMsg(html, err = false) { const st = $('libStatus'); if (st) { st.innerHTML = html; st.classList.toggle('status-err', err); } }
 let libFilter = 'all';
@@ -7793,6 +8020,7 @@ async function renderLibrary() {
     const nSrc = k => items.filter(it => it.src === k).length;
     $('libSub').textContent = items.length ? `${items.length} picture${items.length === 1 ? '' : 's'} · ${nSrc('slides') + nSrc('practice')} from slides, ${nSrc('anking')} AnKing, ${nSrc('web')} online, ${nSrc('exam')} past exams, ${nSrc('mine')} yours` : 'pictures from your slides, AnKing, online and past exams, for exam images';
     if (!card.open) return;
+    renderDrive();
     const srcs = libSources();
     const fresh = srcs.filter(s => !libScanned(s) && !libIsQueued(s.key) && !libIsRunning(s.key));
     const can = !!gemKey();
@@ -7844,9 +8072,9 @@ function libClick(act, el) {
         case 'lib-scan-all': libScan(libSources().filter(s => !libScanned(s) && !libIsQueued(s.key) && !libIsRunning(s.key)).map(s => s.key)).catch(() => {}); return true;
         case 'lib-cancel': libCancel(el.dataset.key); return true;
         case 'lib-cancel-all': libCancel(null); return true;
-        case 'lib-del': (async () => { await libLoad(); await libRemoveWhere(it => it.id === el.dataset.id); await libSave(); renderLibrary(); renderExamTab(true); })(); return true;
+        case 'lib-del': (async () => { await libLoad(); await libRemoveWhere(it => it.id === el.dataset.id); await libSave(); renderLibrary(); renderExamTab(true); driveAuto(); })(); return true;
     }
-    return false;
+    return driveClick(act);
 }
 document.addEventListener('change', e => {
     const t = e.target;
