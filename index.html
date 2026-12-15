@@ -283,6 +283,8 @@
         .lib-q { color: #2b6cb0; font-weight: 600; }
         .ex-srcs { display: flex; flex-wrap: wrap; gap: 4px 16px; font-weight: normal; color: #2d3748; font-size: 1.1em; }
         .ex-srcs label { display: flex; gap: 6px; align-items: center; }
+        .ex-auto { display: flex; gap: 6px; align-items: flex-start; font-weight: normal; color: #2d3748; font-size: 1.05em; margin-top: 6px; }
+        .ex-auto input { margin-top: 3px; }
         .lib-from a { color: inherit; }
         .lib-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
         .lib-tile { position: relative; border: 1px solid #e2e8f0; border-radius: 6px; overflow: hidden; background: white; font-size: 0.78em; }
@@ -657,8 +659,9 @@
                     <label class="field full">Exam images come from <span class="qhint">library pictures come from the Picture library below</span>
                         <select id="examImgSrcInput"></select>
                     </label>
-                    <div class="field full">Library pictures an exam may use <span class="qhint">an exam finds its own pictures from these the first time it needs them</span>
+                    <div class="field full">Library pictures an exam may use <span class="qhint">exams take pictures only from the Picture library, from these sources</span>
                         <div class="ex-srcs" id="examSrcBoxes"></div>
+                        <label class="ex-auto"><input type="checkbox" id="examAutoScanInput"> When an exam starts, first find pictures for its lectures that aren’t in the Picture library yet (slower; off means exams use only what the library already has)</label>
                     </div>
                     <label class="field full">Exam prompt <span class="qhint">the page adds the files, which lectures each batch of 10 covers, how many images, and the answer format</span>
                         <textarea id="examPromptInput" rows="10" spellcheck="false"></textarea>
@@ -681,7 +684,7 @@
         <details class="card tool" id="libCard">
             <summary class="tool-summary">Picture library <span class="tool-sub" id="libSub">figures from your slides and past exams, for exam images</span></summary>
             <div class="tool-body">
-                <p class="muted" style="margin-top:0;">Exams build their image questions on these pictures. For each lecture, Gemini can: cut the figures out of its slides and practice quiz; take the pictures on its AnKing cards (Anki must be open on this computer); and search Wikimedia Commons and Open-i (NLM’s search of open-access journal figures) for the classic images the lecture would be tested on, keeping only clear matches and their license. Past exams are scanned the same way. An exam does this for its own lectures the first time it needs pictures; do it here to check what was found, remove bad ones, or add your own.</p>
+                <p class="muted" style="margin-top:0;">Exams build their image questions on these pictures. For each lecture, Gemini can: cut the figures out of its slides and practice quiz; take the pictures on its AnKing cards (Anki must be open on this computer); and search Wikimedia Commons and Open-i (NLM’s search of open-access journal figures) for the classic images the lecture would be tested on, keeping only clear matches and their license. Past exams are scanned the same way. Exams take their pictures only from this library, so scan a lecture here (or click <b>find pictures</b> next to “Images, at most” when you pick lectures) before writing its exam, then check what was found, remove bad ones, or add your own.</p>
                 <div id="driveBox" class="drive-box"></div>
                 <div id="libQueueBar"></div>
                 <div id="libSources" class="lib-sources"></div>
@@ -6866,7 +6869,7 @@ const EXAM_DEFAULTS = { imageModel: 'gemini-nano-banana-2.1', prompt: DEFAULT_EX
 const examSettings = (db = loadDb()) => {
     const s = db.examSettings || {};
     const srcs = Array.isArray(s.srcs) ? s.srcs.filter(k => LIB_SOURCE_NAMES[k]) : Object.keys(LIB_SOURCE_NAMES);
-    return { imageModel: (s.imageModel || EXAM_DEFAULTS.imageModel).trim(), prompt: s.prompt && s.prompt.trim() ? s.prompt : EXAM_DEFAULTS.prompt, imgSrc: EXAM_IMG_SOURCES[s.imgSrc] ? s.imgSrc : 'redraw', srcs };
+    return { imageModel: (s.imageModel || EXAM_DEFAULTS.imageModel).trim(), prompt: s.prompt && s.prompt.trim() ? s.prompt : EXAM_DEFAULTS.prompt, imgSrc: EXAM_IMG_SOURCES[s.imgSrc] ? s.imgSrc : 'redraw', srcs, autoScan: s.autoScan === true };
 };
 const examList = db => Array.isArray(db.exams) ? db.exams : [];
 const examFiles = db => Array.isArray(db.examFiles) ? db.examFiles : [];
@@ -7052,7 +7055,8 @@ async function buildExam(id) {
         const lecs = e.lectures.map(x => all.find(l => l.id === x.id) || { id: x.id, name: x.name });
         const missing = lecs.filter(l => !localQuizFiles.has(`${l.id}|slides`));
         if (missing.length && e.q.length < e.n) throw new Error(`The slides for ${missing.map(l => `“${l.name}”`).join(', ')} aren’t on this device.`);
-        // exam with images: find the pictures in its lectures and past exams first (once per file; the library keeps them)
+        // exam with images: pictures come from the Picture library. It waits for scans of its lectures that are already running or queued,
+        // and finds missing ones itself only when "find pictures first" is ticked in Exam settings
         await libLoad();
         if (e.imgs && e.q.length < e.n && examSettings().imgSrc !== 'scratch') {
             const on = examSettings().srcs;
@@ -7061,10 +7065,11 @@ async function buildExam(id) {
                 ...(on.includes('anking') ? lecs.map(l => `anking|${l.id}`) : []),
                 ...(on.includes('web') ? lecs.map(l => `web|${l.id}`) : []),
                 ...(on.includes('exam') ? e.pastExams.map(p => `exam|${p.id}`) : [])]);
-            const keys = libSources().filter(s => want.has(s.key) && (!libScanned(s) || libIsQueued(s.key) || libIsRunning(s.key))).map(s => s.key);
+            const auto = examSettings().autoScan;
+            const keys = libSources().filter(s => want.has(s.key) && (libIsQueued(s.key) || libIsRunning(s.key) || (auto && !libScanned(s) && !libErrs.has(s.key)))).map(s => s.key);
             if (keys.length) {
                 examBuilding.waitingLib = true;
-                examStep(libJob && !keys.includes(libJob.key) ? `Waiting for the scan of ${libJob.label} to finish…` : 'Finding pictures…');
+                examStep(keys.every(k => libIsQueued(k) || libIsRunning(k)) ? `Waiting for the Picture library scans you started for these lectures (${keys.length})…` : `Finding pictures for ${keys.length} source${keys.length === 1 ? '' : 's'} not in the Picture library yet. They’re kept, so later exams skip this…`);
                 try {
                     const settled = await Promise.allSettled(keys.slice().reverse().map(k => libScan([k], true)));
                     const fatal = settled.find(r => r.status === 'rejected' && libFatal(r.reason && r.reason.message));
@@ -7206,7 +7211,19 @@ function filterExamLecs() {
 function countExamLecs() {
     const el = $('examLecCount'); if (el) el.textContent = examForm.lec.size ? `${examForm.lec.size} picked` : '';
     const h = $('examLibHint');
-    if (h) { const n = libMeta ? libMeta.items.filter(it => examForm.lec.has(it.lec)).length : 0; h.textContent = !examForm.lec.size ? '' : n ? `${n} library picture${n === 1 ? '' : 's'}` : 'pictures are found when it starts'; }
+    if (h) {
+        const n = libMeta ? libMeta.items.filter(it => examForm.lec.has(it.lec)).length : 0;
+        const missing = examMissingScans();
+        const busy = libMeta && libSources().some(x => examForm.lec.has(x.lec) && (libIsQueued(x.key) || libIsRunning(x.key)));
+        h.innerHTML = !examForm.lec.size ? '' : `${n ? `${n} library picture${n === 1 ? '' : 's'}` : 'no library pictures yet'}${busy ? ' · finding more…' : missing.length && gemKey() ? ` · <button type="button" class="link-btn" data-act="exam-find-pics" title="Queue Picture library scans for the picked lectures' sources that haven't been scanned">find pictures (${missing.length})</button>` : ''}`;
+    }
+}
+// Sources of the picked lectures (and past exams) that the Picture library hasn't scanned, among the sources exams may use
+function examMissingScans() {
+    if (!libMeta) return [];
+    const on = examSettings().srcs;
+    return libSources().filter(x => !libScanned(x) && !libIsQueued(x.key) && !libIsRunning(x.key) && on.includes(libSrcGroup(x.src))
+        && (x.src === 'exam' ? !examForm.skip.has(x.key.slice(5)) : examForm.lec.has(x.lec))).map(x => x.key);
 }
 function renderExamList() {
     const box = $('examList');
@@ -7288,6 +7305,7 @@ function fillExamSettings() {
     if ($('examPromptInput')) $('examPromptInput').value = s.prompt;
     if ($('examImgSrcInput') && $('examImgSrcInput').options.length) $('examImgSrcInput').value = s.imgSrc;
     document.querySelectorAll('[data-libsrc]').forEach(x => { x.checked = s.srcs.includes(x.dataset.libsrc); });
+    if ($('examAutoScanInput')) $('examAutoScanInput').checked = s.autoScan;
 }
 function examClick(act, el) {
     switch (act) {
@@ -7325,6 +7343,7 @@ function examClick(act, el) {
         }
         case 'exam-continue': buildExam(el.dataset.id); return true;
         case 'exam-download': downloadExamFile(el.dataset.id, el); return true;
+        case 'exam-find-pics': libScan(examMissingScans()).catch(() => {}); countExamLecs(); renderLibrary(); return true;
         case 'exam-copy': {
             const url = examShareUrl(el.dataset.id);
             navigator.clipboard.writeText(url).then(() => { el.textContent = 'Link copied'; setTimeout(() => { el.textContent = 'Copy link'; }, 2000); }, () => prompt('Copy this link:', url));
@@ -7344,7 +7363,7 @@ function examClick(act, el) {
         case 'exam-save-settings': {
             const db = loadDb();
             const p = $('examPromptInput').value;
-            db.examSettings = { imageModel: $('examImgModelInput').value.trim() || EXAM_DEFAULTS.imageModel, prompt: p.trim() === DEFAULT_EXAM_PROMPT.trim() ? '' : p, imgSrc: $('examImgSrcInput').value, srcs: [...document.querySelectorAll('[data-libsrc]')].filter(x => x.checked).map(x => x.dataset.libsrc) };
+            db.examSettings = { imageModel: $('examImgModelInput').value.trim() || EXAM_DEFAULTS.imageModel, prompt: p.trim() === DEFAULT_EXAM_PROMPT.trim() ? '' : p, imgSrc: $('examImgSrcInput').value, srcs: [...document.querySelectorAll('[data-libsrc]')].filter(x => x.checked).map(x => x.dataset.libsrc), autoScan: $('examAutoScanInput').checked };
             saveDb(db);
             fillExamSettings();
             $('examSetStatus').textContent = 'Saved.';
@@ -7567,7 +7586,7 @@ async function describePictures(pics, context, step, keepAll = false) {
             const h = picHash(c);
             if (!keepAll && hashes.some(x => hashNear(x, h))) continue;
             hashes.push(h);
-            out.push({ blob: await canvasJpeg(c), page: batch[j].page, w: c.width, h: c.height, ...figMeta(f), ...(batch[j].note ? { note: batch[j].note, credit: { site: 'AnKing deck' } } : {}) });
+            out.push({ blob: await canvasJpeg(c), page: batch[j].page, w: c.width, h: c.height, ...figMeta(f), ...(batch[j].note ? { note: batch[j].note, file: batch[j].file, credit: { site: 'AnKing deck' } } : {}) });
         }
     }
     return out;
@@ -7576,7 +7595,7 @@ async function libAdd(found, base) {
     for (const f of found) {
         const id = libId();
         await idbPut(`limg|${id}`, { blob: f.blob });
-        libMeta.items.push({ id, ...base, page: f.page || null, type: f.type, shows: f.shows, labels: f.labels, w: f.w, h: f.h, added: todayKey(), ...(f.credit ? { credit: f.credit } : {}), ...(f.note ? { note: f.note } : {}) });
+        libMeta.items.push({ id, ...base, ...(f.file ? { file: f.file } : {}), page: f.page || null, type: f.type, shows: f.shows, labels: f.labels, w: f.w, h: f.h, added: todayKey(), ...(f.credit ? { credit: f.credit } : {}), ...(f.note ? { note: f.note } : {}) });
     }
 }
 async function libRemoveWhere(test) {
@@ -7595,11 +7614,24 @@ async function scanSource(s, step = libStatusText) {
         const l = lectureList(loadDb()).find(x => x.id === s.lec);
         if (!l) throw new Error('That lecture is gone.');
         const say = t => step(`${s.src === 'web' ? 'Searching online for' : 'Taking pictures from the AnKing cards of'} ${l.name}: ${t}…`);
-        const found = s.src === 'web' ? await webPictures(l, say)
-            : await describePictures(await ankingPictures(l, say), `the AnKing flashcards picked for the lecture “${l.name}”`, say);
-        await libRemoveWhere(it => it.from === s.key);
+        if (s.src === 'web') {
+            const found = await webPictures(l, say);
+            await libRemoveWhere(it => it.from === s.key);
+            await libAdd(found, { from: s.key, src: s.src, lec: s.lec, lecName: s.lecName, file: '' });
+            libMeta.scans[s.key] = { name: s.name, at: todayKey(), n: found.length };
+            await libSave();
+            return found.length;
+        }
+        // AnKing: when the lecture's cards change, only pictures on cards new to it are looked at; pictures whose cards left are dropped
+        const prev = libMeta.scans[s.key] || {};
+        const looked = new Set([...(prev.seen || []), ...libMeta.items.filter(it => it.from === s.key && it.file).map(it => it.file)]);
+        const { pics, files } = await ankingPictures(l, say, looked);
+        const found = await describePictures(pics, `the AnKing flashcards picked for the lecture “${l.name}”`, say);
+        const now = new Set(files);
+        await libRemoveWhere(it => it.from === s.key && (!it.file || !now.has(it.file)));
         await libAdd(found, { from: s.key, src: s.src, lec: s.lec, lecName: s.lecName, file: '' });
-        libMeta.scans[s.key] = { name: s.name, at: todayKey(), n: found.length };
+        const n = libMeta.items.filter(it => it.from === s.key).length;
+        libMeta.scans[s.key] = { name: s.name, at: todayKey(), n, seen: files };
         await libSave();
         return found.length;
     }
@@ -7727,9 +7759,9 @@ const blobFromB64 = (b64, type) => { const bin = atob(b64), u8 = new Uint8Array(
 const extMime = name => ({ png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', bmp: 'image/bmp' })[String(name).split('.').pop().toLowerCase()] || '';
 
 // Pictures on a lecture's AnKing cards (the cards picked for it), read from Anki on this computer
-async function ankingPictures(l, step) {
+async function ankingPictures(l, step, skip = new Set()) {
     const q = lectureQuery(l);
-    if (!q) return [];
+    if (!q) return { pics: [], files: [] };
     let ids;
     try { ids = await anki('findNotes', { query: q }); }
     catch (err) { throw new Error('Open Anki on this computer (with AnkiConnect) to take pictures from its AnKing cards.'); }
@@ -7745,11 +7777,11 @@ async function ankingPictures(l, step) {
             }
         }
     }
-    const out = [];
+    const out = [], fresh = [...seen].filter(([file]) => !skip.has(file));
     let i = 0;
-    for (const [file, info] of seen) {
+    for (const [file, info] of fresh) {
         if (out.length >= 60) break;
-        step(`reading card pictures ${++i} of ${Math.min(seen.size, 60)}`);
+        step(`reading ${fresh.length === seen.size ? '' : 'new '}card pictures ${++i} of ${Math.min(fresh.length, 60)}`);
         const b64 = await anki('retrieveMediaFile', { filename: file }).catch(() => false);
         if (!b64) continue;
         const blob = blobFromB64(b64, extMime(file));
@@ -7760,7 +7792,7 @@ async function ankingPictures(l, step) {
             out.push({ bmp, page: null, hint: info.hint, note: info.note, file });
         } catch {}
     }
-    return out;
+    return { pics: out, files: [...seen.keys()] };
 }
 
 // Openly licensed pictures online: Wikimedia Commons, and Open-i (NLM's search of open-access journal figures)
