@@ -206,10 +206,11 @@
         .lec-auto input { width: auto; margin: 0; }
         .lec-vids { font-size: 0.8em; color: #4a5568; margin-top: 4px; overflow-wrap: anywhere; }
         .sk-chk { margin: 0 3px 0 0; vertical-align: -2px; width: 13px; height: 13px; cursor: pointer; }
-        details.sk-drop { display: inline-block; position: relative; }
+        .lec-more { position: relative; }
+        details.sk-drop { display: inline-block; }   /* its menu lines up with the box's left edge, so it never runs off the screen */
         details.sk-drop > summary { display: inline; list-style: none; margin: 0; font-weight: normal; color: #3182ce; text-decoration: underline; cursor: pointer; white-space: nowrap; }
         details.sk-drop > summary::-webkit-details-marker { display: none; }
-        .sk-pop { position: absolute; left: 0; top: 1.6em; z-index: 40; width: min(440px, 85vw); max-height: 280px; overflow: auto; background: #fff; border: 1px solid #cbd5e0; border-radius: 6px; box-shadow: 0 6px 18px rgba(0,0,0,.15); padding: 4px 10px 8px; overflow-wrap: normal; }
+        .sk-pop { position: absolute; left: 0; z-index: 40; width: min(440px, 85vw); max-height: 280px; overflow: auto; background: #fff; border: 1px solid #cbd5e0; border-radius: 6px; box-shadow: 0 6px 18px rgba(0,0,0,.15); padding: 4px 10px 8px; overflow-wrap: normal; }
         .sk-pop .sk-h { font-weight: bold; color: #4a5568; margin: 6px 0 2px; }
         .sk-pop .sk-it { display: flex; gap: 6px; align-items: baseline; padding: 2px 0; border-bottom: 1px solid #edf2f7; }
         .sk-pop .sk-it > span { flex: 1 1 auto; }
@@ -474,7 +475,7 @@
                             <input type="text" id="lecName" placeholder="e.g. Pharmacodynamics">
                         </label>
                         <label class="field full">Video link (optional)
-                            <input type="url" id="lecUrl" placeholder="https://www.boardsbeyond.com/video/…">
+                            <input type="url" id="lecUrl" placeholder="https://boardsbeyond.mheducation.com/video/…">
                         </label>
                         <label class="field">Due date
                             <input type="date" id="lecDate" required>
@@ -576,7 +577,7 @@
                         <li>Open this page with Anki running. The first time, Anki shows a permission popup for this site; click <b>Yes</b>. After that the page connects and syncs by itself every time you open it (and again if you come back after 15+ minutes). If the browser asks to let the page access devices on your local network, allow it.</li>
                         <li>Still blocked? In Anki open <b>Tools → Add-ons → AnkiConnect → Config</b> and add your site's address (e.g. <code>https://username.github.io</code>) to <code>webCorsOriginList</code>, then restart Anki.</li>
                         <li>For one-click AMBOSS practice, install the <a href="https://amboss.com/us/anki/qbank" target="_blank" rel="noopener noreferrer">AMBOSS Anki add-on</a>. The notebook's <b>Start Qbank session</b> button opens your weak cards in Anki's Browse window, where the add-on turns them into a matching Qbank session.</li>
-                        <li>For B&amp;B, Bootcamp and ScholarRx, the page reads which videos a group of cards is tagged with (a lecture's picked cards, or an area's weak cards) and lists them with how many cards each covers. B&amp;B names link straight to the video page (its <b>Take Video Quiz</b> button is right there), using the B&amp;B catalog built into this page. A lecture's B&amp;B list also includes videos its uploaded slides and quizzes cover, and a missed lecture-quiz question suggests the video to review. <b>Custom quiz</b> opens B&amp;B's quiz builder and names the sub-categories to pick. Bootcamp lessons link straight to the lesson, using the Bootcamp catalog built into this page (matched from your cards' #Bootcamp tags and from your slides). For Bootcamp questions, <b>Create Test</b> opens that subject's Videos page and names the chapters: click <b>Create Test</b> on that chapter and it opens with the chapter ticked (Bootcamp doesn't let a link pre-fill the test). Anything that doesn't match can get an address with <b>✎</b>; otherwise <b>find</b> searches for it.</li>
+                        <li>For B&amp;B, Bootcamp and ScholarRx, the page reads which videos a group of cards is tagged with (a lecture's picked cards, or an area's weak cards) and lists them with how many cards each covers. B&amp;B names link straight to the video page (its <b>Take Video Quiz</b> button is right there), using the B&amp;B catalog built into this page. A lecture's B&amp;B list also includes videos its uploaded slides and quizzes cover, and a missed lecture-quiz question suggests the video to review. <b>Custom quiz</b> opens B&amp;B's quiz builder and names the sub-categories to pick. Bootcamp lessons link straight to the lesson, using the Bootcamp catalog built into this page (matched from your cards' #Bootcamp tags and from your slides). For Bootcamp questions, <b>Create Test</b> opens that subject's Videos page and names the chapters: click <b>Create Test</b> on that chapter and it opens with the chapter ticked (Bootcamp doesn't let a link pre-fill the test). Anything that doesn't match can get an address with <b>✎</b>; otherwise <b>find</b> searches for it. A lecture file can also name its own videos with <code>"bnb": ["Vitamins › Other Vitamins", …]</code> and <code>"bootcamp": ["Biochemistry › Vitamins › Vitamin C", …]</code>: that list then replaces the automatic one, and the rest move under <b>edit</b>, where <b>✕</b> and <b>+</b> change it. You can tick named videos off as you watch them; they don't count toward finishing the lecture.</li>
                         <li>Sketchy lessons (Micro, all of Pharm and Immuno › Innate Immune System; the Sketchy catalog is built into this page) are matched to each lecture by AnKing's own Sketchy tags (#SketchyMicro, #SketchyPharm, #SketchyImmunology) on its picked cards, and by the bugs, drugs and terms its picked cards, its new cards and note, and any slides or quizzes you add under <b>Quiz</b> mention. Each name links straight to the lesson; hover it to see why it matched. A lecture file can also name lessons itself with <code>"sketchy": ["Staphylococcus aureus", …]</code>; those go first. Lessons a lecture names (in its file, or added with <b>+</b> in the lesson dropdown) become part of the lecture: Today gives each one a row to tick, and the lecture counts as done once they're watched too. A lesson is marked watched once for all lectures, so a later lecture that lists it already shows it done. A missed lecture-quiz question suggests the Sketchy lesson it's about.</li>
                         <li>With AnkiHub Premium and a B&amp;B subscription, AnkiHub's B&amp;B viewer in Anki also shows the matching video for whichever card you're on, so <b>Open cards</b> takes you to the cards and from there to the video.</li>
                         <li>After each analysis, results sync to GitHub, so your phone shows the latest snapshot even without Anki.</li>
@@ -1248,10 +1249,10 @@ function countVideos(vids, labels) {
 const videoTops = (vids, n) => Object.fromEntries(Object.entries(vids).map(([k, m]) =>
     [k, [...m].sort((a, b) => b[1].count - a[1].count).slice(0, n).map(([label, e]) => [label, e.count, e.tag])]));
 
-// ---------- the B&B Step 1-Preclinical video catalog (read from your B&B account, Nov 26 2026: 499 videos) ----------
+// ---------- the B&B Step 1-Preclinical video catalog (read from your B&B account, Dec 19 2026: 506 videos; B&B replaced its Immunology and Biochemistry sections on Dec 15) ----------
 // Each line: video ID | title | address slug if it isn't just the title | category | sub-category | quiz questions
 const BNB_CATS = ["Renal", "Pathology", "Cardiology", "Hematology", "Gastroenterology", "Psychiatry", "Endocrinology", "Neurology", "Biochemistry", "Infectious Disease", "Musculoskeletal", "Pulmonary", "Immunology", "Biostats/Epi", "Dermatology", "Cell Biology", "Reproductive", "Behavioral Science", "Genetics", "Basic Pharmacology", "Ophthalmology", "Anesthesia"];
-const BNB_SUBS = ["Acid-Base", "General Topics", "Heart Failure", "White Blood Cells", "Clinical Gastroenterology", "Pathology", "Adrenals", "Autonomic Nervous System", "Other Neurology Topics", "Substance Use Disorders", "Cancer Drugs", "Red Blood Cells", "Amino Acids", "Arrhythmias", "Hemostasis", "Pharmacology", "Fungi", "Hypertension", "Viruses", "Other Cardiovascular Topics", "Obstructive and Restrictive Diseases", "Cardiac Ischemia", "Nervous System Structures", "Vitamins", "Basic Immunology", "Basics of Microbiology", "Antibiotics", "Epidemiology", "GI Physiology", "Introduction to Neurology", "Anatomy and Physiology", "Laboratory Techniques", "Cell Biology", "Anatomy and Orthopedics", "Breast", "Electrolytes", "Embryology, Anatomy and Physiology", "The Developing Heart", "Cellular Biology", "Neurovascular Disorders", "Vagina, Cervix, Uterus", "Other Pulmonary Topics", "Embryology", "Psychology", "Reproductive", "Biostatistics", "Inflammatory Disorders", "Other Renal Topics", "Genetic Disorders", "Other Topics", "Previous Versions Still in Use", "Molecular Biology", "Molecular Biochemistry", "EKGs", "Metabolism", "Anatomy", "Genetic Concepts", "Pregnancy", "Diseases of the Nephron", "Pancreas", "Bacteria", "Cardiac Auscultation", "Parasites and Helminths", "Lipids", "Clinical Immunology", "Thyroid", "Ovary", "Male Disorders", "Autoimmune Disorders"];
+const BNB_SUBS = ["Acid-Base", "General Topics", "Heart Failure", "White Blood Cells", "Clinical Gastroenterology", "Pathology", "Adrenals", "Autonomic Nervous System", "Other Neurology Topics", "Substance Use Disorders", "Cancer Drugs", "Red Blood Cells", "Amino Acids", "Arrhythmias", "Hemostasis", "Pharmacology", "Fungi", "Hypertension", "Viruses", "Other Cardiovascular Topics", "Obstructive and Restrictive Diseases", "Cardiac Ischemia", "Nervous System Structures", "Vitamins", "Basic Immunology", "Basics of Microbiology", "Antibiotics", "Epidemiology", "GI Physiology", "Introduction to Neurology", "Anatomy and Physiology", "Laboratory Techniques", "Cell Biology", "Anatomy and Orthopedics", "Breast", "Electrolytes", "Embryology, Anatomy and Physiology", "The Developing Heart", "Cellular Biology", "Neurovascular Disorders", "Vagina, Cervix, Uterus", "Other Pulmonary Topics", "Embryology", "Psychology", "Reproductive", "Biostatistics", "Inflammatory Disorders", "Other Renal Topics", "Genetic Disorders", "Other Topics", "Previous Versions Still in Use", "Molecular Biology", "Molecular Biochemistry", "EKGs", "Metabolism", "Anatomy", "Genetic Concepts", "Pregnancy", "Diseases of the Nephron", "Pancreas", "Bacteria", "Cardiac Auscultation", "Parasites and Helminths", "Lipids", "Clinical Immunology", "Thyroid", "Ovary", "Male Disorders", "Autoimmune Disorders", "Previous Versions"];
 const BNB_DATA = `303|Acid Excretion||0|0|7
 104|Acid-Base Principles||0|0|11
 477|Acute and Chronic Inflammation||1|1|7
@@ -1274,6 +1275,7 @@ const BNB_DATA = `303|Acid Excretion||0|0|7
 29|Antiarrhythmic Drugs I||2|13|10
 882|Antiarrhythmic Drugs II||2|13|10
 883|Antiarrhythmic Drugs III||2|13|10
+940|Antibodies||12|24|9
 292|Anticoagulants||3|14|13
 918|Anticonvulsants I||7|8|10
 919|Anticonvulsants II||7|8|12
@@ -1298,9 +1300,9 @@ const BNB_DATA = `303|Acid Excretion||0|0|7
 914|Autonomic Nervous System II||7|7|13
 485|Autonomic Receptors||7|7|10
 25|AV and Bundle Branch Blocks||2|13|10
-224|B Vitamins||8|23|5
-196|B-cells||12|24|6
-225|B12 and Folate||8|23|5
+224|B Vitamins||8|23|12
+196|B-cells||12|24|12
+225|B12 and Folate||8|23|11
 157|Bacteria||9|25|8
 159|Bacterial Culture||9|25|4
 163|Bacterial Identification||9|25|6
@@ -1312,6 +1314,7 @@ const BNB_DATA = `303|Acid Excretion||0|0|7
 240|Bile||4|28|5
 252|Biliary Disorders||4|4|5
 241|Bilirubin||4|28|6
+943|Biologics||12|15|5
 461|Blistering Disorders||14|1|7
 60|Blood Brain Barrier||7|29|8
 12|Blood Flow Mechanics||2|30|12
@@ -1373,7 +1376,7 @@ const BNB_DATA = `303|Acid Excretion||0|0|7
 892|Contraceptives||6|44|11
 130|COPD||11|20|5
 147|Correlations||13|45|2
-423|CPPD||12|46|3
+423|CPPD||10|69|0
 66|Cranial Nerves I||7|22|10
 912|Cranial Nerves II||7|22|10
 273|Cushing Syndrome||6|6|10
@@ -1407,7 +1410,7 @@ const BNB_DATA = `303|Acid Excretion||0|0|7
 444|Eating Disorders||5|5|5
 447|Ego Defenses||5|43|10
 22|EKG Basics||2|53|10
-215|Electron Transport Chain||8|54|5
+215|Electron Transport Chain||8|54|10
 335|ELISA||15|31|2
 367|Embryogenesis||16|42|3
 366|Embryonic Genes||16|42|3
@@ -1427,12 +1430,12 @@ const BNB_DATA = `303|Acid Excretion||0|0|7
 294|Extrinsic Hemolysis||3|11|9
 317|Eye Anatomy||20|1|9
 83|Eye Disorders||20|1|13
-221|Fatty Acids||8|54|5
+221|Fatty Acids||8|54|10
 279|Female Reproductive Hormones||6|44|10
 334|Flow Cytometry||15|31|1
 100|Fluid Compartments||0|36|9
 473|Free Radicals||1|1|5
-212|Fructose and Galactose||8|54|6
+212|Fructose and Galactose||8|54|10
 175|Fungal Pneumonias||9|16|5
 176|Fungal Skin Infections||9|16|5
 258|Gallstones||4|4|5
@@ -1455,13 +1458,13 @@ const BNB_DATA = `303|Acid Excretion||0|0|7
 112|Glomerular Disease Principles||0|58|12
 926|Glomerular Filtration||0|36|10
 890|Glucagon & Hypoglycemia||6|59|10
-203|Glucocorticoids and NSAIDs||12|15|6
-209|Gluconeogenesis||8|54|5
-207|Glucose||8|54|4
-210|Glycogen||8|54|6
-208|Glycolysis||8|54|5
-426|Gout||12|46|5
-422|Gout Drugs||12|46|5
+203|Glucocorticoids and NSAIDs||12|15|10
+209|Gluconeogenesis||8|54|10
+207|Glucose||8|54|10
+210|Glycogen||8|54|10
+208|Glycolysis||8|54|10
+426|Gout and Pseudogout||10|5|15
+422|Gout Drugs||10|69|0
 167|Gram Negative Rods||9|60|5
 478|Granulomatous Inflammation||1|1|3
 162|Growth and Genetics||9|25|3
@@ -1482,12 +1485,12 @@ const BNB_DATA = `303|Acid Excretion||0|0|7
 188|HIV||9|18|5
 97|HIV CNS Infections||9|18|5
 189|HIV Drugs||9|18|5
-211|HMP Shunt||8|54|6
+211|HMP Shunt||8|54|10
 306|Hodgkin Lymphoma||3|3|9
 888|Hyperaldosteronism||6|6|8
 289|Hypercoagulable States||3|14|11
-229|Hyperlipidemia||8|63|7
-198|Hypersensitivity||12|64|5
+229|Hyperlipidemia||8|63|11
+198|Hypersensitivity||12|64|15
 462|Hypersensitivity Disorders||14|1|9
 35|Hypertension||2|17|8
 380|Hypertension in Pregnancy||16|57|5
@@ -1499,8 +1502,9 @@ const BNB_DATA = `303|Acid Excretion||0|0|7
 886|Hypothyroidism and Thyroiditis||6|65|12
 901|Hypoxemia||11|36|8
 364|Hypoxia||11|36|7
-200|Immune Deficiency Syndromes||12|64|13
-201|Immunosuppressive Drugs||12|15|8
+194|Immune System Fundamentals||12|24|9
+941|Immunization||12|24|10
+201|Immunosuppressants||12|15|10
 346|Imprinting||18|56|2
 355|Inborn Errors of Metabolism||8|54|5
 45|Infective Endocarditis||2|19|10
@@ -1508,7 +1512,8 @@ const BNB_DATA = `303|Acid Excretion||0|0|7
 261|Inflammatory Bowel Disease||4|4|4
 360|Informed Consent||17|1|15
 86|Inhaled Anesthetics||21|1|9
-194|Innate Immunity||12|24|5
+937|Innate Immunology I||12|24|6
+938|Innate Immunology II||12|24|7
 274|Insulin||6|59|11
 276|Insulin Medications||6|59|7
 263|Intestinal Disorders||4|4|5
@@ -1520,8 +1525,8 @@ const BNB_DATA = `303|Acid Excretion||0|0|7
 120|Kidney Stones||0|47|14
 405|Knee||10|33|10
 316|Lens||20|1|9
-233|Lipid Drugs||8|63|5
-232|Lipid Metabolism||8|63|6
+233|Lipid Drugs||8|63|10
+232|Lipid Metabolism||8|63|10
 437|Lithium||5|15|3
 259|Liver Disease||4|4|5
 255|Liver Tumors||4|4|4
@@ -1532,7 +1537,7 @@ const BNB_DATA = `303|Acid Excretion||0|0|7
 407|Lumbosacral Plexus||10|33|10
 135|Lung Cancer||11|41|8
 128|Lung Physical Exam||11|36|5
-202|Lymph Nodes and Spleen||12|24|6
+202|Lymph Nodes and Spleen||12|24|16
 226|Lysosomal Storage Diseases||8|49|7
 264|Malabsorption||4|4|5
 179|Malaria||9|62|5
@@ -1582,7 +1587,7 @@ const BNB_DATA = `303|Acid Excretion||0|0|7
 434|Other Drugs||5|9|4
 168|Other Gram Negatives||9|60|6
 166|Other Gram Positives||9|60|5
-231|Other Vitamins||8|23|5
+231|Other Vitamins||8|23|10
 389|Ovarian Cysts||16|66|3
 401|Ovarian Epithelial Tumors||16|66|4
 402|Ovarian Germ Cell Tumors||16|66|4
@@ -1619,6 +1624,8 @@ const BNB_DATA = `303|Acid Excretion||0|0|7
 150|Predictive Values||13|27|6
 378|Pregnancy||16|57|5
 893|Primary Amenorrhea||6|44|8
+200|Primary Immunodeficiency I||12|64|16
+942|Primary Immunodeficiency II||12|64|4
 397|Prostate||16|67|6
 173|Protein Synthesis Inhibitors||9|26|5
 180|Protozoa||9|62|5
@@ -1634,10 +1641,10 @@ const BNB_DATA = `303|Acid Excretion||0|0|7
 899|Pulmonary Hypertension||11|36|8
 123|Pulmonary Physiology I||11|36|7
 898|Pulmonary Physiology II||11|36|9
-205|Purine Metabolism||8|52|6
+205|Purine Metabolism||8|52|10
 14|PV Loops||2|30|10
-206|Pyrimidine Metabolism||8|52|5
-213|Pyruvate Dehydrogenase||8|54|5
+206|Pyrimidine Metabolism||8|52|10
+213|Pyruvate Dehydrogenase||8|54|10
 239|Quality and Safety||17|1|12
 13|Regulation of Blood Pressure||2|30|15
 99|Renal Anatomy||0|36|11
@@ -1653,27 +1660,27 @@ const BNB_DATA = `303|Acid Excretion||0|0|7
 315|Retina||20|1|5
 908|Retinal Disorders I||20|1|6
 909|Retinal Disorders II||20|1|12
-236|Rheumatoid Arthritis||12|68|5
+236|Rheumatoid Arthritis||12|68|10
 143|Risk Quantification||13|27|7
 190|RNA Viruses||9|18|6
 911|Rule of 4s||7|22|10
 249|Salivary Glands||4|55|4
 139|Sarcoidosis||11|41|6
-235|Scleroderma||12|68|3
+235|Scleroderma||12|68|10
 395|Scrotal Disorders||16|67|5
 894|Secondary Amenorrhea||6|44|10
 311|Secondary Hypertension||2|17|10
 927|Secretion and Absorption||0|36|12
 90|Seizures||7|8|10
 149|Sensitivity and Specificity||13|27|5
-424|Seronegative Spondyloarthritis||12|68|5
+424|Seronegative Spondyloarthopathies||12|68|10
 158|Shapes and Stains||9|25|6
 38|Shock||2|19|12
 406|Shoulder and Elbow||10|33|11
 357|Shunts||2|37|10
 298|Sickle Cell Disease||3|11|10
 468|Signaling Pathways||6|49|10
-234|Sjogren's Syndrome||12|68|4
+234|Sjogren's Syndrome||12|68|10
 413|Skeletal Muscle||10|32|11
 453|Skin||14|1|7
 464|Skin Cancer||14|1|10
@@ -1699,16 +1706,17 @@ const BNB_DATA = `303|Acid Excretion||0|0|7
 165|Streptococci||9|60|5
 144|Study Designs||13|27|6
 314|Sulfonamides||9|26|5
-238|Systemic Lupus Erythematosus||12|68|5
+238|Systemic Lupus Erythematosus||12|68|10
 353|Systolic and Diastolic Heart Failure||2|2|10
-195|T-cells||12|24|7
-214|TCA Cycle||8|54|3
+195|T-cell Development & Activation||12|24|11
+939|T-cell Subtypes||12|24|10
+214|TCA Cycle||8|54|10
 370|Teratogens I||16|42|6
 371|Teratogens II||16|42|5
 396|Testicular Cancer||16|67|5
 146|Tests of Significance||13|45|6
 69|Thalamus, Hypothalamus, Limbic System||7|22|10
-197|The Complement System||12|24|6
+197|The Complement System||12|24|9
 484|The Healthy Patient||17|1|3
 934|Thrombotic Microangiopathy||3|14|10
 269|Thyroid Anatomy & Physiology||6|65|8
@@ -1717,7 +1725,7 @@ const BNB_DATA = `303|Acid Excretion||0|0|7
 383|TORCH Infections||16|57|5
 330|Transcription||15|51|5
 331|Translation||15|51|5
-199|Transplants||12|64|4
+199|Transplants||12|64|14
 132|Treatment of COPD and Asthma||11|20|5
 277|Treatment of Diabetes Mellitus||6|59|13
 78|Treatment of TIA/Stroke|treatment-of-tia-stroke|7|39|10
@@ -1735,7 +1743,7 @@ const BNB_DATA = `303|Acid Excretion||0|0|7
 385|Vaginal Cancer||16|40|2
 37|Valve Disease||2|19|10
 459|Vascular Lesions||14|1|8
-46|Vasculitis||12|68|8
+46|Vasculitis||12|68|10
 16|Venous Pressure Tracings||2|30|9
 126|Ventilation and Perfusion||11|36|8
 73|Ventricles and Sinuses||7|22|11
@@ -1755,8 +1763,9 @@ const BNB_CATALOG = BNB_DATA.split('\n').map(line => {
     const [id, title, slug, c, sc, q] = line.split('|');
     return { id: +id, title, slug: slug || title.trim().toLowerCase().replace(/\s+/g, '-'), cat: BNB_CATS[+c], sub: BNB_SUBS[+sc], q: +q };
 });
-const bnbUrl = v => 'https://www.boardsbeyond.com/video/step-1-p/' + encodeURIComponent(v.slug).replace(/%2C/g, ',').replace(/%27/g, "'");
-const BNB_CUSTOM_QUIZ = 'https://www.boardsbeyond.com/create-custom-quiz';
+const BNB_SITE = 'https://boardsbeyond.mheducation.com';   // B&B's address since it moved to McGraw Hill (boardsbeyond.com redirects there)
+const bnbUrl = v => BNB_SITE + '/video/step-1-p/' + encodeURIComponent(v.slug).replace(/%2C/g, ',').replace(/%27/g, "'");
+const BNB_CUSTOM_QUIZ = BNB_SITE + '/create-custom-quiz';
 const ROMAN = { i: '1', ii: '2', iii: '3', iv: '4', v: '5' };
 const normTitle = s => String(s).toLowerCase().replace(/['’]/g, '').replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').replace(/\b(iv|v|iii|ii|i)\b/g, m => ROMAN[m]).replace(/\s+/g, ' ').trim();
 const TITLE_STOP = new Set(['and', 'the', 'of', 'in', 'to', 'a', 'an', 'other', 'basics', 'principles', 'pathway', 'clinical', 'implications', 'overview', 'part', 'introduction', 'intro', 'review', 'summary', 'disorders', 'disorder', 'drugs', 'diseases', 'disease', 'general', 'topics', '1', '2', '3', '4']);
@@ -1774,9 +1783,9 @@ function nameOverlap(a, b) {
     return { score: (inter / (ta.length + tb.length - inter)) * (clash ? 0.3 : 1), inter, aInB: inter === ta.length, bInA: inter === tb.length, na: ta.length, nb: tb.length };
 }
 // AnKing B&B tag groups (Cardio, Neuro, GI…) -> B&B Step 1 category, and each category's page
-const BNB_CAT_SLUGS = { 'Renal': 'renal-(new)', 'Pathology': 'pathology3', 'Cardiology': 'cardiology-(new)', 'Hematology': 'hematology-(new)', 'Gastroenterology': 'gastroenterology',
-    'Psychiatry': 'psychiatry1', 'Endocrinology': 'endocrinology-(new)', 'Neurology': 'neurology-(new)', 'Biochemistry': 'biochemistry', 'Infectious Disease': 'infectious-disease',
-    'Musculoskeletal': 'musculoskeletal-(new)', 'Pulmonary': 'pulmonary-(new)', 'Immunology': 'immunology', 'Biostats/Epi': 'biostats-epi', 'Dermatology': 'dermatology-(new)',
+const BNB_CAT_SLUGS = { 'Renal': 'renal', 'Pathology': 'pathology3', 'Cardiology': 'cardiology', 'Hematology': 'hematology-(new)', 'Gastroenterology': 'gastroenterology',
+    'Psychiatry': 'psychiatry1', 'Endocrinology': 'endocrinology', 'Neurology': 'neurology-(new)', 'Biochemistry': 'biochemistry-(new)', 'Infectious Disease': 'infectious-disease',
+    'Musculoskeletal': 'musculoskeletal-(new)', 'Pulmonary': 'pulmonary', 'Immunology': 'immunology-(new)', 'Biostats/Epi': 'biostats-epi', 'Dermatology': 'dermatology-(new)',
     'Cell Biology': 'cell-biology1', 'Reproductive': 'reproductive2', 'Behavioral Science': 'behavioral-science', 'Genetics': 'genetics', 'Basic Pharmacology': 'basic-pharmacology',
     'Ophthalmology': 'ophthalmology-(new)', 'Anesthesia': 'anesthesia-(new)' };
 const BNB_GROUPS = { cardio: 'Cardiology', neuro: 'Neurology', gi: 'Gastroenterology', pulm: 'Pulmonary', msk: 'Musculoskeletal', biochem: 'Biochemistry', repro: 'Reproductive',
@@ -1784,14 +1793,23 @@ const BNB_GROUPS = { cardio: 'Cardiology', neuro: 'Neurology', gi: 'Gastroentero
     hematology: 'Hematology', heme: 'Hematology', immunology: 'Immunology', immuno: 'Immunology', genetics: 'Genetics', 'biostats epi': 'Biostats/Epi', pathology: 'Pathology',
     ophthalmology: 'Ophthalmology', 'basic pharmacology': 'Basic Pharmacology', anesthesia: 'Anesthesia', 'infectious disease': 'Infectious Disease' };
 const bnbCatOf = label => { const g = normTitle(String(label).split(' › ')[0]); return BNB_GROUPS[g] || (BNB_CAT_SLUGS[String(label).split(' › ')[0]] ? String(label).split(' › ')[0] : null); };
-const bnbCatUrl = cat => BNB_CAT_SLUGS[cat] ? `https://www.boardsbeyond.com/category/step-1-p/${BNB_CAT_SLUGS[cat]}` : '';
+const bnbCatUrl = cat => BNB_CAT_SLUGS[cat] ? `${BNB_SITE}/category/step-1-p/${BNB_CAT_SLUGS[cat]}` : '';
 let bnbIndex = null;
+// Videos B&B renamed or split in Dec 2026: AnKing's tags and older links still use the first name
+const BNB_RENAMED = { 'Innate Immunity': 'Innate Immunology I', 'T-cells': 'T-cell Development & Activation', 'Immune Deficiency Syndromes': 'Primary Immunodeficiency I',
+    'Immunosuppressive Drugs': 'Immunosuppressants', 'Seronegative Spondyloarthritis': 'Seronegative Spondyloarthopathies', 'Gout': 'Gout and Pseudogout' };
+function bnbTitles() {
+    if (!bnbIndex) {
+        bnbIndex = new Map(); BNB_CATALOG.forEach(v => bnbIndex.set(normTitle(v.title), v));
+        Object.entries(BNB_RENAMED).forEach(([old, now]) => bnbIndex.set(normTitle(old), bnbIndex.get(normTitle(now))));
+    }
+    return bnbIndex;
+}
 // The catalog video for a B&B video name (from an AnKing tag, your resource guide, or a lecture): exact name first, then closest words
 function bnbMatch(name) {
     if (!name) return null;
-    if (!bnbIndex) { bnbIndex = new Map(); BNB_CATALOG.forEach(v => bnbIndex.set(normTitle(v.title), v)); }
     const n = normTitle(lastSeg(String(name)));
-    if (bnbIndex.has(n)) return bnbIndex.get(n);
+    if (bnbTitles().has(n)) return bnbTitles().get(n);
     const leaf = lastSeg(String(name)), cat = bnbCatOf(name);
     let best = null;
     BNB_CATALOG.forEach(v => {
@@ -1829,6 +1847,12 @@ function videosInText(catalog, text, max = 8) {
     return out.sort((a, b) => b[1] - a[1]).slice(0, max);
 }
 const bnbById = id => BNB_CATALOG.find(v => v.id === id);
+// A B&B video named in a lecture file ("bnb": [...]): "Category › Sub-category › Title", just the title, or its address. Exact names only, so a typo is reported instead of guessed.
+function bnbByName(name) {
+    const t = String(name || '').trim(), slug = (/\/video\/[^/]+\/([^/?#]+)/i.exec(t) || [])[1];
+    if (slug) { let d = slug; try { d = decodeURIComponent(slug); } catch {} return BNB_CATALOG.find(v => v.slug === d) || null; }
+    return bnbTitles().get(normTitle(lastSeg(t))) || null;
+}
 
 // ---------- the Bootcamp Step 1 lesson catalog (read from your Bootcamp account, Nov 26 2026: 1,740 lessons in 230 units) ----------
 // Lessons: unit | name | position if it isn't 2 × its number in the unit (those also have a Bites quiz right after the video)
@@ -3837,7 +3861,7 @@ const bcQuizUrl = v => v.bites ? `${bcUnitUrl(v.u)}?index=${v.index + 1}` : '';
 // Create Test button that opens with that chapter ticked. So: link that page and name the chapters to pick.
 function bcTestHint(list) {
     const bySub = new Map();
-    list.filter(v => v && !v.subjectOnly).forEach(v => {
+    list.filter(v => v && !v.subjectOnly && !v.more).forEach(v => {   // Anatomy and Step 2 chapters have no Create Test button
         const g = bySub.get(v.u.s.route) || { s: v.u.s, units: [] };
         if (!g.units.includes(v.u.name)) g.units.push(v.u.name);
         bySub.set(v.u.s.route, g);
@@ -3866,6 +3890,8 @@ const bcMatchCache = new Map();
 function bcMatch(label) {
     if (!label) return null;
     if (bcMatchCache.has(label)) return bcMatchCache.get(label);
+    const full = bcIndex().path.get(bcPathKey(label));   // a lesson's full name
+    if (full) { bcMatchCache.set(label, full); return full; }
     const segs = String(label).split(' › '), leaf = segs[segs.length - 1];
     const sub = bcSubjectOf(segs);
     // the unit: a segment that names a unit of this subject (closest wins)
@@ -3878,6 +3904,10 @@ function bcMatch(label) {
     const exactUnit = BC_UNITS.find(u => (!sub || u.s === sub) && normTitle(u.name) === normTitle(leaf));
     const exactLesson = BC_CATALOG.find(v => !BC_GENERIC.test(v.title) && (!sub || v.u.s === sub) && normTitle(v.title) === normTitle(leaf));
     if (exactUnit && !exactLesson) { const out = { unitOnly: true, u: exactUnit, title: exactUnit.name }; bcMatchCache.set(label, out); return out; }
+    // a lesson with exactly the tag's name wins (Vitamin A, Glycogenolysis); if several have it, the one in the tag's unit
+    const same = BC_CATALOG.filter(v => !BC_GENERIC.test(v.title) && (!sub || v.u.s === sub) && normTitle(bcPlain(v.title)) === normTitle(bcPlain(leaf)));
+    const sure = same.length === 1 ? same[0] : unit && same.find(v => v.u === unit);
+    if (sure) { bcMatchCache.set(label, sure); return sure; }
     let best = null;
     BC_CATALOG.forEach(v => {
         if (BC_GENERIC.test(v.title)) return;
@@ -3899,6 +3929,160 @@ function bcMatch(label) {
 }
 const bcLinkOf = v => !v ? '' : v.subjectOnly ? bcSubjectUrl(v.s) : v.unitOnly ? bcUnitUrl(v.u) : bcUrl(v);
 const bcById = id => BC_CATALOG[id];
+// Bootcamp's Anatomy courses and its Step 2 preview (read from your Bootcamp account, Dec 19 2026: 895 lessons in 112 units). A lecture only gets these
+// when its file names them or you add them: titles like "Muscles" or "Overview" are too general to match to slides or card tags.
+// "@route|subject" starts a subject; each unit line: name | route | position lesson | position lesson | …
+const BC_MORE = (() => {
+    const out = [];
+    let s = null;
+    `@gross-anatomy|Gross Anatomy
+Foundations of Anatomy|intro-to-anatomy|2 Anatomical Position & Terms|4 Anatomical Planes|6 Terms of Movement|8 Regional & Systemic Anatomy|10 Body Cavities|12 Skeletal System - Functions|14 Skeletal System - Classification of Bones|16 Skeletal System - Bony Landmarks & Surfaces|18 Skeletal System - Synovial Joints|20 Skeletal System - Fibrous & Cartilaginous Joints|22 Lymphatic System|24 Radiology - Conventional Radiography (X-ray)|26 Radiology - Computed Tomography (CT)|28 Radiology - Ultrasound (US)|30 Radiology - Magnetic Resonance Imaging (MRI)
+Pectoral Region & Axilla|pectoral-region-and-axilla|2 Osteology of the Pectoral Girdle|4 Sternoclavicular & Acromioclavicular Joints|6 Blood Vessels|8 Nerves - Brachial Plexus (Part 1)|10 Nerves - Brachial Plexus (Part 2)|12 Muscles|14 Clinical - Erb Palsy|16 Clinical - Klumpke Palsy|18 Clinical - Saturday Night Palsy & Long Thoracic Nerve Lesion|21 Lymphatics of the Chest, Breast, & Axilla
+Shoulder & Scapular Region|shoulder-and-scapular-region|2 Glenohumeral Joint|4 Clinical - Shoulder Dislocations|6 Clinical - Subacromial Bursitis|8 Muscles|10 Clinical - Rotator Cuff Injury|12 Blood Vessels|14 Clinical - Scapular Anastomoses|16 Nerves|18 Spaces of the Upper Limb
+Anterior & Posterior Arm, Elbow Joint|anterior-and-posterior-arm-elbow-joint|2 Osteology of the Humerus, Radius, & Ulna|4 Clinical - Humerus Fractures|6 Elbow Joint|8 Clinical - Elbow Joint Dislocation & Radial Head Subluxation|10 Muscles|12 Blood Vessels|14 Nerves (Part 1)|16 Nerves (Part 2)|18 Lymphatics of the Upper Limb
+Forearm & Cubital Fossa|forearm-and-cubital-fossa|2 Osteology of the Distal Radius & Ulna|4 Proximal & Distal Radioulnar Joints|6 Clinical – Colles & Smith Fractures|8 Clinical – Galeazzi & Monteggia Fractures|10 Overview of Forearm Muscles|12 Anterior Compartment Muscles|14 Posterior Compartment Muscles – Superficial Layer|16 Posterior Compartment Muscles – Deep Layer|18 Nerves – Median Nerve|20 Nerves – Ulnar Nerve|22 Nerves – Radial Nerve|24 Nerves – Cutaneous Nerves|26 Blood Vessels|28 Cubital Fossa|30 Clinical – Median Nerve Lesions|32 Clinical – Ulnar Nerve Lesions
+Hand|hand|2 Carpals, Metacarpals, & Phalanges|4 Wrist Joint|6 The Carpal Tunnel: Osteology & Contents|8 Muscles & Functions|10 Blood Vessels & Blood Supply|12 Nerves & Innervations|15 Radiology - Upper Limb MRI|17 Clinical - Carpal Tunnel Syndrome|19 Clinical - Scaphoid & Boxer's Fracture
+Back|back|2 Divisions of the Vertebral Column|4 Regional Characteristics of Vertebrae|6 Joints of the Vertebral Column|8 Ligaments of the Vertebral Column|10 Sacrum & Coccyx|12 Superficial Back Muscles & Serratus Muscles|14 Rhomboids, Muscles of the Neck & Erector Spinae|16 Arteries & Nerves|18 Muscle Functions|20 Blood Supply & Innervations|22 Radiology - Spine|24 Clinical - Lumbar Puncture & Epidural Anesthesia|26 Clinical - Abnormal Curvatures of the Spine & Intervertebral Disc Herniation
+Spinal Cord|spinal-cord|2 Spinal Cord|4 Branches of the Spinal Cord
+Anterior & Medial Thigh, Knee|anterior-and-medial-thigh-knee|2 Femur|4 Knee Joint|6 Ligaments & Trochanteric Bursa|8 Muscles of the Anterior & Medial Thigh|10 Quadriceps & Pes Anserinus|12 Arteries & Veins|14 Lymphatics of the Lower Limb|15 Femoral Triangle, Adductor Canal & Adductor Hiatus|17 Nerves of the Lumbosacral Plexus|22 Muscle Functions|24 Blood Supply & Innervations|26 Radiology - Lower Limb MRI|28 Clinical - Avascular Necrosis of the Femoral Head|30 Clinical - Femoral Sheath & Hernia|32 Clinical - Knee Joint Injuries
+Gluteal Region, Posterior Thigh, Popliteal Fossa|gluteal-region-posterior-thigh-popliteal-fossa|2 Os Coxa|4 Ligaments of the Pelvic Girdle|6 Hip Joint|8 Muscles of the Gluteal Region|10 Ligaments, Ischioanal Fossa, Pudendal Canal, Adductor Hiatus|12 Muscles of the Posterior Thigh|14 Arteries|16 Nerves|19 Muscle Functions|21 Blood Supply & Innervations|23 Clinical - Avulsion Fracture of Hip Bone & Hamstring Muscles|25 Clinical - Gluteal Region Injuries
+Leg|leg|2 Tibia & Fibula|4 Osteology, Interosseous Membrane, & Interosseous Space|6 Posterior Compartment Muscles|8 Lateral/Anterior Compartment Muscles & Retinacula|10 Arteries, Veins, & Nerves|13 Muscle Functions|15 Blood Supply & Innervations|17 Clinical - Injury to Triceps Surae Muscle|19 Clinical - Fracture of the Fibular Neck
+Foot|foot|2 Foot Bones|4 Ankle Joint|6 Osteology & Joints of the Foot|8 Plantar Ligaments & Muscles of the Dorsal Foot|10 Muscles of the Plantar Foot|12 Veins, Arteries & Nerves|15 Muscle Functions|17 Blood Supply & Innervations|19 Clinical - Ankle Joint Injuries
+Skull|skull|2 Neurocranium & Sutures|4 Viscerocranium|6 Cranial Fossae & Foramina of the Skull|8 Clinical - Fracture of the Anterior Cranial Fossa|10 Clinical - Cranial Malformations|12 Radiology - Head & Neck Imaging
+Anterior Triangle of the Neck|anterior-triangle-of-the-neck|2 Location & Borders|4 Osteology, Cartilage & Glands|6 Muscles|8 Blood Supply|10 Lymphatics of the Neck|12 Nerves|14 Other Triangles
+Posterior Triangle of the Neck|posterior-triangle-of-the-neck|2 Borders & Muscles|4 Blood Supply|6 Nerves|8 Other Triangles
+Occipital Region & Posterior Neck|occipital-region-and-posterior-neck|2 Osteology|4 Blood Supply & Nerves|6 Muscles|8 Fascial Layers of the Neck|10 Clinical - Horner Syndrome|12 Clinical - Median Cervical Cyst|14 Clinical - Cricothyrotomy
+Face|face|2 Osteology & Other Structures|4 Blood Supply|6 Nerves|8 Muscles|10 Clinical - Bell Palsy|12 Lymphatics of the Face
+Infratemporal Fossa|infratemporal-fossa|2 Locations & Borders|4 Blood Supply|6 Nerves|8 Muscles
+Orbit|orbit|2 Osteology|4 Blood Supply|6 Nerves|8 Muscles|10 Eye|12 Clinical - Testing of Extraocular Muscles|14 Clinical - Blowout Fracture|16 Clinical - Cranial Nerve Palsies
+Ear|ear|2 External Ear|4 Middle Ear|6 Inner Ear|8 Inner Ear - Overview & Practice
+Pharynx|pharynx|2 Structures of the Pharynx|4 Blood Supply & Nerves|6 Muscles|8 Clinical - Tonsillitis|10 Lymphatics - Tonsils|12 Lymphatics - Head & Neck Summary
+Nose & Nasal Cavity|nose-and-nasal-cavity|2 Nasal Cavity Structures & Paranasal Sinuses|4 Blood Supply|6 Nerves|8 Clinical - Infection of the Paranasal Sinuses
+Hard & Soft Palate, Pterygopalatine Fossa|hard-and-soft-palate-and-pterygopalatine-fossa|2 Location & Osteology|4 Blood Supply|6 Nerves|8 Muscles
+Tongue & Floor of the Mouth|tongue-and-floor-of-the-mouth|2 Muscles|4 Blood Supply, Nerves, & Glands|6 Clinical - Gag Reflex
+Larynx|larynx|2 Structures of the Larynx|4 Blood Supply & Nerves|6 Muscles
+Thoracic Wall|thoracic-wall|2 Osteology & Joints|4 Muscles|6 Neurovasculature|8 Surface Anatomy|10 Mammary Glands|13 Radiology - Thoracic X-ray|15 Radiology - Thoracic CT|17 Clinical - Carcinoma of the Breast
+Heart|heart|2 Pericardium & Sinuses|4 Chambers, External Anatomy, & Blood Flow|6 Valves & Internal Features|8 Blood Vessels & Coronary Circulation|10 Conduction System & Innervation|13 Lymphatics of the Heart|15 Clinical - Cardiac Hypertrophy|17 Clinical - Auscultation of Heart Valves|19 Clinical - Blood Supply of the Heart
+Lungs|lungs|2 Airways|4 Pleura & Lobes|6 Lung Impressions & Hilum|8 Pulmonary & Bronchial Circulation|10 Nerves & Innervation|12 Breathing & the Diaphragm|14 Muscles Involved in Breathing|16 Clinical - Stethoscope Placement|18 Lymphatics|20 Clinical - Lung Diseases|22 Clinical - Pneumothorax
+Mediastinum|mediastinum|2 Organization of the Mediastinum|4 Arteries & Blood Supply|6 Veins & Venous Drainage|8 Lymphatics of the Mediastinum|10 Nerves & Innervations
+Abdominal Wall & Viscera in situ|abdominal-wall|2 Muscles & Functions|4 Arteries & Blood Supply|6 Nerves & Innervations|8 Blood Supply & Innervation of the Muscles|10 Superficial Fascia, Rectus Sheaths, Arcuate Line & Umbilical Folds|12 Liver|14 Upper Abdominal Cavity|16 Lower Abdominal Cavity|18 Peritoneum|21 Radiology - Abdominopelvic CT|23 Clinical - Anterior Abdominal Wall
+Hepatoduodenal Ligament, Celiac Trunk, Stomach, Spleen, Liver, & Gallbladder|hepatoduodenal-ligament-celiac-trunk-stomach-spleen-liver-and-gallbladder|2 Arteries & Blood Supply|4 Veins & Venous Drainage|6 Stomach, Pancreas, Spleen, Gallbladder & Ducts|8 Liver & Hepatoduodenal Ligament|10 Lymphatics of the Stomach, Pancreas, Liver, & Spleen|13 Clinical - Sliding Hiatal Hernia|15 Clinical - Peptic Ulcers|17 Clinical - Gallstones|19 Clinical - Portal Hypertension
+Superior Mesenteric Artery, Inferior Mesenteric Artery, Small Intestine, Pancreas, Large Intestine|superior-mesenteric-artery-inferior-mesenteric-artery-small-intestine-pancreas-large-intestine|2 Arteries & Blood Supply|4 Veins & Venous Drainage|6 Lymphatics of the Intestines|8 Small Intestine, Pancreas, & Large Intestine|11 Clinical - Meckel Diverticulum|13 Clinical - Appendicitis|15 Clinical - Volvulus|17 Clinical - Hirschsprung Disease|19 Clinical - Mesenteric Ischemia|21 Clinical - Diseases of the Pancreas
+Posterior Abdominal Viscera, Muscles & Diaphragm|posterior-abdominal-viscera-muscles-and-diaphragm|2 Arteries & Blood Supply|4 Functions, Blood Supply & Innervation of the Muscles|6 Diaphragm|8 Kidney & Adrenal Gland|11 Clinical - Injury to the Diaphragm|13 Clinical - Abdominal Aortic Aneurysm|15 Clinical - Kidney Stones
+Posterior Abdominal Wall, Inguinal Region, Scrotum, Testis, & Spermatic Cord|posterior-abdominal-wall-inguinal-region-scrotum-testis-and-spermatic-cord|2 Arteries & Blood Supply|4 Lymphatics of the Scrotum & Testes|6 Nerves & Innervations|8 Scrotal Layers & Testis|10 Spermatic Cord|12 Inguinal Region & Pelvic Cavity|15 Clinical - Inguinal Hernias|17 Clinical - Rectouterine Pouch
+Perineum & External Genitalia|perineum-and-external-genitalia|2 Layers of Perineum & Ischioanal Fossa|4 Borders & Muscles of Perineum & Perineal Body|6 Male & Female External Genitalia|8 Arteries & Blood Supply|10 Lymphatics of the Perineum & External Genitalia|12 Nerves & Innervations|14 Functions, Innervations, & Blood Supply of Perineal Muscles
+Pelvic Cavity|pelvic-cavity|2 Urinary Bladder & Rectum|4 Female Reproductive Anatomy|6 Male Reproductive Anatomy|8 Blood Vessels & Blood Supply|10 Lymphatics of the Pelvis|12 Nerves & Innervations|14 Functions, Innervation, & Blood Supply of Pelvic Muscles|17 Radiology - Pelvic MRI|19 Clinical - Varicocele|21 Clinical - Hemorrhoids|23 Clinical - Rupture of the Male Urethra|25 Clinical - Cystocele|27 Clinical - Prostate Tumors|29 Clinical - Hydrocele & Hematocele of the Testes|31 Clinical - Cryptorchidism
+@neuroanatomy|Neuroanatomy
+Cerebral Cortex|cerebral-cortex|2 Introduction|4 Lobes|6 Gyri|8 Functional Areas
+Diencephalon|diencephalon|2 Thalamus|4 Hypothalamus|6 Epithalamus
+Basal Ganglia|basal-ganglia|2 Basal Nuclei|4 Coronal View|6 Axial View
+Subcortical White Matter|subcortical-white-matter|2 Overview|4 Commissural & Projection Fibers|6 Association Fibers
+Cranial Nerves|cranial-nerves|2 Overview & CN I & II|4 CN III, IV, & VI|6 CN V, VII, & VIII|8 CN IX, X, XI, & XII|10 Cranial Nerve Pathways: CN I, II, III, IV, & VI|12 Cranial Nerve Pathways: CN V, VII, & VIII|14 Cranial Nerve Pathways: CN IX, X, XI, & XII
+Superficial Brainstem|superficial-brainstem|2 Anterior Brainstem|4 Posterior Brainstem|6 Internal Brainstem
+Cerebellum|cerebellum|2 Cerebellar Structures|4 Functional Areas
+Spinal Cord Tracts|spinal-cord-tracts|2 Overview of Spinal Cord & Spinal Tracts|4 Two Neuron Chain - UMN vs LMN|6 Two Neuron Chain - Stretch Reflex Arc|8 Pyramidal Tracts - Anterior & Lateral Corticospinal Tracts|10 Pyramidal Tracts - Corticobulbar Tracts & Trigeminal Motor Pathway|12 Pyramidal Tracts - Facial Nerve Pathway|14 Pyramidal Tracts - Nucleus Ambiguus & Hypoglossal Nerve Pathways|16 Extrapyramidal Tracts - Rubrospinal Tract|18 Extrapyramidal Tracts - Reticulospinal Tracts|20 Extrapyramidal Tracts - Vestibulospinal Tracts|22 Extrapyramidal Tracts - Tectospinal Tracts|24 Overview of Sensation & First, Second, & Third Order Neurons|26 Dorsal Column Medial Lemniscus Pathway|28 Anterior & Lateral Spinothalamic Pathways|30 Spinocerebellar Pathways
+Brain Ventricles|brain-ventricles|2 Overview|4 Flow of Cerebrospinal Fluid
+Cerebral Vasculature|cerebral-vasculature|2 Blood Vessel Overview|4 Vascular Territories
+Meninges, Dural Folds, & Venous Sinuses|meninges-dural-folds-and-venous-sinuses|2 Meninges & Dural Folds|4 Dural Venous Sinuses|6 Clinical - Intracranial Hemorrhages|8 Clinical - Infection & Thrombosis of Cavernous Sinus
+Radiology - Neuroradiology & Angiography|radiology-neuroradiology-and-angiography|2 Neuroradiology Basics|4 Neuroradiology Problem Solving|6 MR Angiography
+@histology|Histology
+Methods & Overview of Cells|methods-and-overview-of-cells|2 Histology Methods - Microscopy|4 Histology Methods - Tissue Preparation|6 Histology Methods - Overview|8 Organelles - Nucleus|10 Organelles - ER, Golgi Apparatus, Mitochondria|13 Cytoplasm - Cytoplasmic Inclusions|15 Cytoplasm - Cytoskeleton
+Epithelium|epithelium|2 Basic Features - Layers|4 Basic Features - Basement Membrane|6 Basic Features - Overview & Practice|7 Cell Junctions - Lateral Circumferential|9 Cell Junctions - Basolateral Spot-Like|11 Cell Junctions - Overview & Practice|12 Modifications - Apical Microvilli|14 Modifications - Apical Cilia|16 Modifications - Apical Stereocilia|18 Modifications - Glands, Goblet Cells, & Keratin|20 Modifications - Overview & Practice|21 Classifications - Introduction|23 Classifications - Simple Epithelium|25 Classifications - Stratified Epithelium|27 Classifications - Pseudostratified Epithelium|29 Classifications - Overview & Practice
+Connective Tissue|connective-tissue|2 Features - Introduction & Connective Tissue Cells|4 Features - Collagen Fibers|6 Features - Elastin Fibers|8 Features - Ground Substance|10 Features - Overview & Practice|11 Classifications - Loose Connective Tissue|13 Classifications - Specialized Loose Connective Tissue|15 Classifications - Dense Connective Tissue|17 Classifications - Overview & Practice
+Cartilage|cartilage|2 Features - Functions & ECM|4 Features - Cartilage Formation|6 Features - Cartilage Growth|8 Features - Overview & Practice|9 Types - Hyaline & Articular|11 Types - Elastic & Fibrocartilage|13 Types - Overview & Practice
+Bone|bone|2 Features - Functions & Composition|4 Features - Intramembranous Ossification|6 Features - Osteoprogenitor Cells|8 Features - Osteoblasts|10 Features - Appositional Growth|12 Features - Osteocytes|14 Features - Osteoclasts|16 Features - Overview|18 Organization - Spongy Bone|20 Organization - Compact Bone|22 Organization - Calcium Regulation|24 Organization - Periosteum & Endosteum|26 Organization - Overview|28 Endochondral Ossification - Introduction|30 Endochondral Ossification - Epiphyseal Growth Plate|32 Endochondral Ossification - Epiphyseal Growth Plate Zones|34 Endochondral Ossification - Epiphyseal Line|36 Endochondral Ossification - Bone & Cartilage Repair|38 Endochondral Ossification - Overview & Practice|39 Endochondral Ossification - Achondroplasia
+Muscle|muscle|2 Skeletal Muscle - Features|4 Skeletal Muscle - Cells|6 Skeletal Muscle - Sarcomeres|8 Skeletal Muscle - Contraction & Striations|10 Skeletal Muscle - Microscopic Appearance|12 Skeletal Muscle - Overview & Practice|13 Cardiac Muscle - Features & Cells|15 Cardiac Muscle - Intercalated Discs|17 Cardiac Muscle - Microscopic Appearance|19 Cardiac Muscle - Overview & Practice|20 Smooth Muscle - Features & Cells|22 Smooth Muscle - Contraction|24 Smooth Muscle - Microscopic Appearance|26 Smooth Muscle - Overview & Practice|27 Muscle Tissue Compare & Contrast
+Nervous System|nervous-system|2 Nervous Tissue - Divisions & Cell Types|4 Nervous Tissue - Neurons|6 Nervous Tissue - Neuron Classifications|8 Nervous Tissue - PNS Glial Cells|10 Nervous Tissue - PNS Myelinated Axons|12 Nervous Tissue - PNS Unmyelinated Axons|14 Nervous Tissue - CNS Glial Cells|16 Nervous Tissue - CNS Myelinated Axons|18 Nervous Tissue - CNS Microglia & Encephalitis|20 Nervous Tissue - CNS Blood-Brain Barrier|22 Nervous Tissue - CNS Ependymal Cells|24 Nervous Tissue - Overview|26 CNS - Organization|28 CNS - Spinal Cord|30 CNS - Brain|32 CNS - Overview & Practice|33 PNS - Somatic Division|35 PNS - Somatic Sensory Neurons|37 PNS - Dorsal Root Ganglia|39 PNS - Somatic Motor Neurons|41 PNS - Neuromuscular Junction|43 PNS - Peripheral Nerves|45 PNS - Autonomic Sensory Neurons|47 PNS - Sympathetic Motor Neurons|49 PNS - Sympathetic Ganglia|51 PNS - Parasympathetic Motor Neurons|53 PNS - Parasympathetic Ganglia|55 PNS - Enteric Nervous System|57 PNS - Overview|59 PNS - Tissue Look-alikes
+Cardiovascular System|cardiovascular-system|2 Heart - Anatomy & Terminology|4 Heart - Histology|6 Heart - Conduction System|8 Heart - Overview|10 Blood Vessels - Tunics|12 Blood Vessels - Types|14 Blood Vessels - Elastic Arteries|16 Blood Vessels - Large Veins|18 Blood Vessels - Muscular Arteries|20 Blood Vessels - Medium Veins|22 Blood Vessels - Arterioles & Venules|24 Blood Vessels - Capillaries & Microcirculation|26 Blood Vessels - Types of Capillaries|28 Blood Vessels - Overview|29 Blood Vessels - Overview of Capillaries
+Respiratory System|respiratory-system|2 Nasal Cavity|4 Respiratory Epithelium|6 Histological Segments Overview|8 Trachea|10 Intrapulmonary Bronchi|12 Terminal Bronchioles|14 Respiratory Bronchioles|16 Alveolar Ducts & Sacs|18 Alveoli|20 Air-Blood Barrier|22 Dust Cells|24 Overview
+Blood & Blood Formation|blood-and-blood-formation|2 Blood - Composition|4 Blood - Formed Elements|6 Blood - Smears|8 Blood - Erythrocytes|10 Blood - Erythrocyte Clinical Correlations|12 Blood - Leukocytes|14 Blood - Monocytes & Macrophages|16 Blood - Lymphocytes & Plasma Cells|18 Blood - Neutrophils|20 Blood - Eosinophils|22 Blood - Basophils & Mast Cells|24 Blood - Platelets|26 Blood - Overview|29 Bone Marrow - Overview|31 Bone Marrow - Components|33 Bone Marrow - Types|35 Hematopoiesis Overview|37 Erythropoiesis Overview|39 Erythroblasts|41 Normoblasts & Reticulocytes|43 Granulopoiesis Overview|45 Myeloblasts & Promyelocytes|47 Neutrophil Lineage|49 Eosinophil & Basophil Lineage|51 Thrombopoiesis|55 Blood vs. Bone Marrow Clinical Correlations
+Lymphatic System|lymphatic-system|2 Overview|4 Lymphatic Vessels|6 Lymphatic Cells|8 Thymus|10 Lymphatic Tissue|12 Lymph Node - Functions|14 Lymph Node - Architecture|16 Lymph Node - Cortex & Medulla|18 Lymph Node - DiGeorge vs. Agammaglobulinemia|20 Lymph Node - Circulation|22 Spleen - Function & Circulation|24 Spleen - White Pulp|26 Spleen - Red Pulp|28 Spleen - Sinusoids|30 Lymphatic Organs Comparison|32 Lymphatic System Overview
+Skin|skin|2 Epidermis - Overview|4 Epidermis - Stratum Basale & Spinosum|6 Epidermis - Stratum Granulosum & Corneum|8 Epidermis - Melanocytes & Langerhans Cells|10 Dermis & Hypodermis|12 Sensory Receptors|14 Exocrine Gland Classification & Secretion|16 Skin Appendages|18 Sebaceous Glands|20 Apocrine Sweat Glands|22 Eccrine Sweat Glands|24 Overview
+Endocrine System|endocrine-system|2 Endocrine Hormones|4 Endocrine Pancreas - Pancreatic Islets|6 Adrenal Gland - Organization|8 Adrenal Gland - Blood Supply|10 Adrenal Gland - Steroid-Secreting Cells|12 Adrenal Gland Cortex - Zona Glomerulosa|14 Adrenal Gland Cortex - Zona Fasciculata|16 Adrenal Gland Cortex - Zona Reticularis|18 Adrenal Gland - Medulla|20 Adrenal Gland - Cushing Syndrome & Pheochromocytoma|22 Thyroid & Parathyroid Glands|24 Thyroid Gland - Follicles|26 Thyroid Gland - Graves Disease vs. Hashimoto Thyroiditis|28 Parathyroid Gland & Parafollicular Cells|30 Pineal Gland|32 Pituitary Gland - Development|34 Pituitary Gland - Organization|36 Pituitary Gland - Blood Supply|38 Pituitary Gland - Hypothalamic Nuclei|40 Pituitary Gland - Anterior (Adenohypophysis)|42 Pituitary Gland - Summary of Hormones|44 Pituitary Gland - Posterior (Neurohypophysis)|46 Pituitary Gland - Adenoma|48 Endocrine Glands - Overview
+Eyes|eyes|2 Organization|4 Cornea & Sclera|6 Choroid|8 Ora Serrata & Non-visual Retina|10 Ciliary Body & Aqueous Humor|12 Zonular Fibers & Lens Accommodation|14 Iris & Light Adaptation|16 Lens|18 Visual Retina Cells & Layers|20 Photoreceptors & Retinal Pigment Epithelium|22 Fovea Centralis & Optic Disc|24 Overview
+Ears|ears|2 Inner Ear - Organization|4 Inner Ear - Overview & Practice|6 Cochlea - Compartments|8 Cochlea - Duct|10 Cochlea - Organ of Corti|12 Cochlea - Auditory Transduction|14 Cochlea - Basilar Membrane & Spiral Ganglion|16 Cochlea - Presbycusis, Cochlear Implants, & Hearing Aids|18 Cochlea - Overview|21 Vestibular System - Semicircular Canals & Ampulla|23 Vestibular System - Semicircular Ducts & Crista Ampullaris|25 Vestibular System - Utricle & Saccule|27 Vestibular System - Benign Paroxysmal Positional Vertigo|29 Vestibular System - Overview
+Oral Cavity|oral-cavity|2 Compound Exocrine Glands|3 Salivary Acini & Ducts|4 Salivary Glands|5 Tongue
+Gastrointestinal Tract|gastrointestinal-tract|2 Organization|4 Muscle Layers & Enteric Plexus|6 Esophagus|8 Stomach Organization|10 Gastric Pits & Glands|12 Gastric Gland Cells|14 Small Intestine Organization|16 Villi & Intestinal Glands|18 Duodenum, Jejunum, & Ileum|20 Large Intestine|22 Overview
+Liver, Gallbladder, & Pancreas|liver-gallbladder-pancreas|2 Liver - Introduction|4 Liver - Blood & Bile Flow in Lobules|6 Liver - Portal Triads|8 Liver - Central Vein, Sinusoids, & Kupffer Cells|10 Liver - Endocrine Functions of Hepatocytes & Glycogen|12 Liver - Exocrine Functions of Hepatocytes & Bile Canaliculi|14 Liver - Zones of Hepatic Acini|16 Gallbladder|18 Exocrine Pancreas|20 Regulation|22 Overview
+Urinary System|urinary-system|2 Nephrons & Renal Corpuscle Terminology|3 Renal Corpuscle|4 Urinary Filtration Barrier|5 Proximal Convoluted Tubule|6 Loop of Henle|7 Distal Convoluted Tubule|8 Collecting Duct|9 Renal Cortex & Medulla|10 Renal Lobules, Pyramids, & Lobes|11 Juxtaglomerular Apparatus|12 Juxtaglomerular Apparatus Physiology|13 Calyces, Ureter, & Urinary Bladder
+Female Reproductive System|female-reproductive-system|2 Cortex & Germinal Epithelium|4 Primordial Follicles|6 Primary & Secondary Follicles|8 Follicular Ovarian Hormones|10 Graafian Follicles & Ovulation|12 Corpus Luteum & Albicans|14 Luteal Ovarian Hormones|16 Fallopian Tubes|19 Uterus - Endometrium|21 Uterus - Menstrual Cycle|23 Cervix & Vagina|25 Mammary Glands
+Male Reproductive System|male-reproductive-system|2 Testis - Organization|3 Testis - Seminiferous Tubules|4 Testis - Sertoli Cells|5 Testis - Leydig Cells|6 Epididymis & Vas Deferens|7 Seminal Vesicles & Prostate Gland|8 Penis
+@omm|OMM
+Principles of Osteopathy|principles-of-osteopathy|2 Fundamentals of Osteopathy|4 Tissue Texture Changes|6 Viscerosomatic Reflexes|8 Lymphatic Anatomy|10 Lymphatic Techniques|12 Treatment Principles
+Thoracic Region and Ribs|thoracic-region-and-ribs|2 Thoracic Diagnosis|4 Thoracic Treatment Techniques|6 Scoliosis|8 Thoracic Chapman Points|10 Rib Diagnosis and Rib MET|12 Rib Counterstrain and Rib HVLA
+Lumbar Region|lumbar-region|2 Lumbar Diagnosis and Treatment|4 Lumbar Chapman Points
+Cervical Region|cervical-region|2 Cervical Diagnosis, MET, HVLA|4 Cervical Counterstrain
+Innominate|innominate|2 Innominate Anatomy|4 Pelvic Special Tests|6 Innominate Diagnosis|8 Innominate Treatment: MET, HVLA|10 Innominate Treatment: Counterstrain|12 Short-Leg Syndrome
+Sacrum|sacrum|2 Sacral Anatomy and Motion|4 Sacral Pathology|6 Sacral MET, HVLA
+Upper Extremity|upper-extremity|2 Sternoclavicular, Acromioclavicular Joints|4 Thoracic Outlet Syndrome & Rotator Cuff Pathologies|6 Additional Shoulder & Scapular Pathologies|8 Shoulder MET, Seven Stages of Spencer|10 Shoulder Counterstrain|12 Forearm & Wrist Diagnosis|14 Elbow, Wrist MET & HVLA|16 Elbow & Wrist Counterstrain
+Lower Extremity|lower-extremity|2 Lower Extremity Diagnosis: Hip & Knee|4 Lower Extremity Diagnosis: Fibular Head, Ankle, & Foot|6 Lower Extremity MET|8 Knee Anatomy & Pathologies|10 Lower Extremity HVLA|12 Lower Extremity Counterstrain
+Cranial|cranial|2 Cranial Principles|3 Cranial Somatic Dysfunction: Physiologic|4 Cranial Somatic Dysfunctions: Non-Physiologic|6 Cranial Treatments: Occipital Techniques & Autonomic Regulation|8 Cranial Treatments: Suture Releases
+@pediatrics|Pediatrics (Step 2)
+Newborn Care|neonatology-newborn-care|2 Apgar Score|4 Neonatal Resuscitation|6 Newborn Care
+Birth Related Injuries|neonatology-birth-related-injuries|2 Extracranial Soft Tissue Injuries|5 Additional Birth-Related Injuries|9 Neonatal Hyperbilirubinemia|11 Evaluation and Management of Neonatal Hyperbilirubinemia
+Respiratory Disease|neonatology-respiratory-disease|2 Respiratory Complications of Prematurity|4 Term and Postterm Respiratory Disease|8 Neonatal Pneumonia|10 Additional Complications of Neonatal Respiratory Disease
+Bilious Emesis and Congenital Anomalies|neonatology-bilious-emesis-and-optho|2 Gastrointestinal Atresia|4 Bilious Emesis|7 Ventral and Abdominal Wall Defects|10 Choanal Atresia and CHARGE Syndrome|12 Ophthalmologic Disorders of the Newborn
+Teratogen/TORCH|neonatology-teratogen-torch|2 Environmental Teratogens|4 Congenital TORCH Infections I|7 Congenital TORCH Infections II|9 Additional Neonatal Infections
+Primary Care|general-pediatrics-primary-care|2 Nutrition & Feeding|4 Monitoring Growth|6 Primitive Reflexes|9 Vaccination|11 Routine Pediatric Care & Preventive Services|14 Developmental Milestones|16 Screening & Early Detection
+Emergency Medicine|general-pediatrics-emergency-medicine|2 Pediatric Abdominal Emergencies: Older Children & Adolescents|4 Pediatric Abdominal Emergencies: Infants & Young Children|7 Pediatric Injuries I|10 Pediatric Injuries II|12 Acute Pediatric Events
+Otologic and Neuro-Infectious Syndromes|infectious-disease-otologic-and-neuroinfectious-syndromes|2 Ear Infections|4 Complications and Sequelae of Ear Infections|6 Viral Parotitis (Mumps)|10 Pediatric Meningoencephalitis|12 Infant Botulism and Poliomyelitis
+Airway and Respiratory Infections|infectious-disease-airway-and-respiratory-infections|2 Viral Respiratory Infections in Children|4 Bacterial Airway Disease|7 Rhinosinusitis and Orbital Disease|10 Tuberculosis|12 Tonsillopharyngitis|14 Deep Neck Space Infections
+Anemias|hematology-and-oncology-anemias|2 Sickle Cell Disease|4 Microcytic Anemias|7 Hemolytic Anemias|10 Additional Anemias of Childhood
+Oncology|hematology-and-oncology-oncology|2 Acute Lymphoblastic Leukemia|4 Lymphomas and Abdominal Tumors|7 Bone and Soft-Tissue Tumors|10 Infratentorial Brain Tumors|12 Supratentorial Brain Tumors|14 Other Pediatric Neoplasms and Cancer Predisposition Syndromes
+Immune Deficiencies|immune-deficiencies|2 22q11.2 Deletion (Digeorge) Syndrome|3 B- and T-Cell Deficiencies|4 Humoral Immunodeficiencies|7 Phagocyte Disorders|10 Complement Disorders
+Genetic Disorders|genetic-disorders|2 Trisomy 21 (Down Syndrome)|4 Turner Syndrome|7 Additional Chromosomal Aneuploidies|10 Neurodevelopmental and Imprinting Disorders|12 Inborn Errors of Metabolism|15 Neurodegenerative and Connective Tissue Disorders
+Congenital Heart Disease|cardiology-pulmonology-otolaryngology-congenital-heart-disease|2 Acyanotic Congenital Heart Disease|4 Cyanotic Congenital Heart Disease|7 Ductal-Dependent Congenital Heart Disease|9 Infective Endocarditis Prophylaxis in CHD
+Heart Disease and Murmurs|cardiology-pulmonology-otolaryngology-heart-disease-and-murmurs|2 Pediatric Cardiomyopathy|4 Pediatric Arrhythmia|7 Pediatric Inflammatory Heart Disease|10 Pediatric Murmurs
+@medicine|Medicine (Step 2)
+Coronary Artery Disease|coronary-artery-disease|2 Angina and Acute Coronary Syndromes|4 ECG General Principles|6 Electrocardiogram Fundamentals in ACS|8 Initial Assessment and Management of Stable Angina|10 Assessment and Management of ACS|13 Cardiovascular Disease Risk Assessment|15 Cardiac Stress Tests|17 Additional Considerations For Coronary Ischemia|20 Post-MI Complications
+Valvular Heart Disease|valvular-heart-disease|2 Overview of Valvular Heart Disease|4 Aortic Stenosis|6 Aortic Regurgitation|8 Pulmonic Stenosis|11 Mitral Valve Prolapse|13 Mitral Regurgitation|15 Mitral Stenosis|17 Tricuspid Regurgitation|19 Prosthetic Heart Valves|21 Complications and Critical Interventions
+Heart Failure|heart-failure|2 Heart Failure Fundamentals|4 Left and Right Heart Failure|7 Cardiomyopathies|9 Management of Chronic Heart Failure|12 Acute Decompensated Heart Failure|14 Devices and Advanced Therapies
+Obstructive Lung Diseases|obstructive-lung-diseases|2 Asthma Diagnosis & Outpatient Management|4 Acute Asthma Exacerbation|7 COPD Assessment & Mortality Reduction|9 Stable COPD Management & Complications|11 Acute Exacerbation of COPD|14 Bronchiectasis
+Restrictive Lung Diseases|restrictive-lung-diseases|2 Overview of Restrictive Lung Diseases|3 Idiopathic Pulmonary Fibrosis|5 Sarcoidosis|6 Pneumoconioses|7 Hypersensitivity Pneumonitis|9 Extrapulmonary Restrictive Lung Diseases|10 Hypereosinophlic Syndrome
+Pulmonary Vascular Disorders|pulmonary-vascular-disorders|2 Overview of Pulmonary Vascular Disease|4 Pulmonary Embolism: Pathophysiology & Clinical Course|6 Pulmonary Embolism: Diagnostic Evaluation|8 Pulmonary Embolism: Management|9 Embolic Syndromes|12 Pulmonary Hypertension: Pathophysiology & Presentation|13 Pulmonary Hypertension: Diagnostics & Management
+ARDS & Mechanical Ventilation|ARDS-mechanical-ventilation|2 Overview of Respiratory Failure|3 Mechanical Ventilation: NIPPV, Intubation, and Core Modes|4 Mechanical Ventilation: Pressures, Alarms, and Adjustments|5 Acute Respiratory Distress Syndrome (ARDS)|6 ARDS: Management|8 Ventilator-Associated Pneumonia (VAP)|10 Mechanical Ventilation: Weaning, Extubation, and Lung Injury
+Shock & ICU Management|shock-ICU-management|2 Shock: Evaluation & Classification|3 Shock: Resuscitation & Treatment|4 ICU Analgesia, Sedation, Delirium & Weakness|6 Device-Associated Infections|7 ICU Supportive Bundle|9 Post-Cardiac Arrest Care & Brain Death
+Acid Base Disorders|acid-base-disorders|2 Metabolic Acidosis|4 Metabolic Alkalosis|7 Respiratory Disorders|9 Mixed Acid Base Disorders|12 Stepwise Approach to Acid-Base Analysis
+Electrolyte Disorders|electrolyte-disorders|2 Hyponatremia Evaluation and Correction|3 Hyponatremia Management by Volume Status|4 Hypernatremia Evaluation and Correction|6 Hypernatremia Management by Volume Status|8 Hypokalemia|9 Hyperkalemia|12 Hypocalcemia|13 Hypercalcemia|15 Magnesium Disorders|16 Phosphate Disorders
+Disorders of Glucose Metabolism|disorders-of-glucose-metabolism|2 Diabetes Mellitus Fundamentals|4 Type 1 Diabetes Mellitus|6 Type 2 & Type 1.5 Diabetes Mellitus|8 Diabetes Pharmacotherapy|10 Acute Complications of Diabetes|13 Chronic Complications of Diabetes|15 Hypoglycemic & Islet Cell Disorders
+Thyroid Disorders|thyroid-disorders|2 Thyroid Physiology & Testing|3 Hypothyroidism Etiologies & Presentation|4 Hypothyroidism Management & Variants|6 Hyperthyroidism Etiologies and Presentation|7 Hyperthyroidism Diagnosis & Management|9 Thyroiditis|10 Benign & Malignant Thyroid Nodules|11 Thyroid Nodule Diagnostics & Management
+@psychiatry-step-2|Psychiatry (Step 2)
+Mood Disorders|mood-disorders|2 Depressive Disorders|4 Psychotherapy|6 Overview of Antidepressants|9 SSRIs and SNRIs|11 Additional Antidepressants I|13 Additional Antidepressants II|16 Inpatient Treatment|18 Bipolar and Related Disorders|20 Lithium|23 Additional Mood Stabilizers|25 Brain Stimulation
+Psychotic Disorders|psychotic-disorders|2 Schizophrenia Spectrum Disorders|3 Other Psychotic Disorders|5 Catatonia|7 First Generation (Typical) Antipsychotics|8 Antipsychotic-Induced Movement Disorders|10 Neuroleptic Malignant Syndrome and Serotonin Syndrome|12 Capacity and Competency|15 Second-Generation (Atypical) Antipsychotics|16 Other Antipsychotics
+Anxiety & Somatic Disorders|anxiety-and-somatic-disorders|2 Anxiety Disorders|3 Obsessive-Compulsive and Related Disorders|4 Trauma- and Stressor-Related Disorders, and Dissociative Disorders|5 Somatic Symptom and Related Disorders I|7 Somatic Symptom and Related Disorders II
+@obstetrics-and-gynecology|Obstetrics and Gynecology (Step 2)
+Prenatal Care Overview|prenatal-care-overview|2 Pregnancy Diagnosis & Dating|3 Early Pregnancy Risk Assessment & Preventive Care|4 Baseline Prenatal Laboratory Testing|6 Screening for Aneuploidy & Neural Tube Defects|8 Genetic Diagnosis & Carrier Screening|10 2nd Trimester Anatomy Ultrasound|11 Antenatal Fetal Surveillance|12 Routine Pregnancy Management in the 2nd & 3rd Trimesters, Part I|13 Routine Pregnancy Management in the 2nd & 3rd Trimester, Part II
+@surgery|Surgery (Step 2)
+Fundamentals of Trauma & Critical Care|fundamentals-trauma-critical-care|2 Primary Survey: Airway and Breathing (A,B)|3 Primary Survey: Circulation, Disability, Exposure (C, D, E)|4 Diagnostic Adjuncts|6 Secondary and Tertiary Survey|7 Hemorrhagic Shock|9 Nonhemorrhagic Shock
+Acute Abdomen|acute-abdomen|2 Approach to the Acute Abdomen|4 Acute Appendicitis|6 Acute Biliary Disorders|9 Small Bowel Obstruction|10 Large Bowel Obstruction & Pseudo-Obstruction|12 Abdominal Hernias|13 Acute Mesenteric Ischemia
+General Surgery|general-surgery|2 Ulcer Complications & Gastric Outlet Obstruction|3 Bariatric Surgery I|4 Bariatric Surgery II|6 Gastric Cancer & Gastrectomy|7 Splenic Surgery|9 Complicated Diverticulitis & Intra-Abdominal Abscess|10 Necrotizing Soft Tissue Infections`.split('\n').forEach(line => {
+        if (line[0] === '@') { const [route, name] = line.slice(1).split('|'); s = { route, name }; return; }
+        const [name, route, ...ls] = line.split('|'), u = { s, name, route };
+        ls.forEach(x => { const i = x.indexOf(' '); out.push({ id: 'm' + out.length, u, title: x.slice(i + 1), index: +x.slice(0, i), bites: false, more: true }); });
+    });
+    return out;
+})();
+// Every lesson by its full name ("Biochemistry › Vitamins › Vitamin C") and by the key a lecture saves it under, which doesn't depend on its place in the list
+const bcPath = v => `${v.u.s.name} › ${v.u.name} › ${v.title}`;
+const bcPlain = t => String(t).replace(/[α⍺]/g, 'alpha').replace(/β/g, 'beta');   // α-Thalassemia and β-Thalassemia are different lessons
+const bcKey = v => `${v.u.s.route}/${v.u.route}/${bcSlug(bcPlain(v.title))}`;
+const bcPathKey = t => bcPlain(t).split(/\s*[›>]\s*/).map(normTitle).join(' › ');
+let bcNames = null;
+function bcIndex() {
+    if (!bcNames) {
+        bcNames = { path: new Map(), key: new Map(), title: new Map() };
+        [...BC_CATALOG.filter(v => !BC_GENERIC.test(v.title)), ...BC_MORE].forEach(v => {
+            const p = bcPathKey(bcPath(v)), k = bcKey(v), t = normTitle(bcPlain(v.title));
+            if (!bcNames.path.has(p)) bcNames.path.set(p, v);
+            if (!bcNames.key.has(k)) bcNames.key.set(k, v);
+            bcNames.title.set(t, bcNames.title.has(t) ? null : v);   // null: more than one lesson has this title
+        });
+    }
+    return bcNames;
+}
+const bcByKey = k => bcIndex().key.get(k) || null;
+// A Bootcamp lesson named in a lecture file ("bootcamp": [...]): "Subject › Module › Title", or just a title only one lesson has. Exact names only.
+const bcByName = name => bcIndex().path.get(bcPathKey(name)) || bcIndex().title.get(normTitle(bcPlain(name))) || null;
 
 // ---------- the Sketchy lesson catalog (read from your Sketchy account, Nov 30 2026: 152 lessons; the rest of SketchyPharm added Dec 9 2026: 101 lessons) ----------
 // Micro (Bacteria, Viruses, Fungi, Parasites), Pharm (all 9 units) and Immuno › The Innate Immune System.
@@ -4314,7 +4498,7 @@ function sketchyByName(name) {
 }
 
 // ---------- links to the videos themselves ----------
-const VIDEO_SITES = { bnb: /boardsbeyond\.com/i, bootcamp: /bootcamp\.com/i, scholarrx: /scholarrx\.com/i };
+const VIDEO_SITES = { bnb: /boardsbeyond\.(?:com|mheducation\.com)/i, bootcamp: /bootcamp\.com/i, scholarrx: /scholarrx\.com/i };
 const VIDEO_SEARCH = { bnb: 'boardsbeyond.com', bootcamp: 'bootcamp.com', scholarrx: 'scholarrx.com' };
 const vidKey = (id, label) => `${id}|${label}`.toLowerCase();
 // A link to a video inside a card's fields counts as that video's address when the card is tagged with just that one video
@@ -5358,7 +5542,7 @@ function guideFor(l, entries = guideEntries()) {
 }
 // B&B videos to do instead of an AMBOSS session: the lecture's B&B entries in your resource guide, plus its B&B link
 const bnbFromUrl = u => {
-    const m = /boardsbeyond\.com\/video\/[^/]+\/([^/?#]+)/i.exec(u || '');
+    const m = /boardsbeyond\.(?:com|mheducation\.com)\/video\/[^/]+\/([^/?#]+)/i.exec(u || '');
     return m ? m[1].split('-').map(w => /^(and|of|the|in|to)$/.test(w) ? w : w.charAt(0).toUpperCase() + w.slice(1)).join(' ') : '';
 };
 const bnbTopicsFor = (l, entries) => bnbTopicList(l, entries).map(({ name, href }) =>
@@ -5380,6 +5564,7 @@ function bnbTopicList(l, entries = guideEntries()) {
     })));
     const u = safeUrl(l.url);
     if (bnbFromUrl(u)) add(bnbFromUrl(u), u);
+    if (Array.isArray(l.bnbPicks)) { lectureBnb(l).forEach(x => add(x.v.title, bnbUrl(x.v))); return out; }   // the lecture names its own B&B videos
     ((l.vidmap || {}).bnb || []).forEach(([label]) => add(lastSeg(label), videoLink('bnb', label)));   // the B&B videos its picked cards are tagged with
     (((l.slideVids || {}).list) || []).forEach(([id]) => { const v = bnbById(id); if (v) add(v.title, bnbUrl(v)); });   // and the ones its slides and quizzes cover
     return out;
@@ -5472,20 +5657,79 @@ async function loadLectureVideos() {
     } catch (err) { console.error(err); }
     finally { lecVidBusy = false; }
 }
-// The B&B videos for a lecture: from its picked cards' tags (with card counts), then from its slides and quizzes
-function lectureBnb(l) {
+// The B&B videos and Bootcamp lessons a lecture's file names ("bnb": [...], "bootcamp": [...], or set with ✕ / + here), saved as ids (B&B) or keys (Bootcamp)
+const VID_KINDS = {
+    bnb: { field: 'bnbPicks', name: 'B&B', word: 'video', key: v => v.id, get: k => bnbById(k), byName: bnbByName, label: v => v.title },
+    bootcamp: { field: 'bcPicks', name: 'Bootcamp', word: 'lesson', key: bcKey, get: bcByKey, byName: bcByName, label: bcPath }
+};
+// The videos matched automatically: from the lecture's picked cards' tags (with card counts), then from its slides and quizzes
+function autoBnb(l) {
     const out = [], seen = new Set();
     ((l.vidmap || {}).bnb || []).forEach(([label, n]) => { const v = bnbMatch(label); const key = v ? v.id : 'l:' + label; if (!seen.has(key)) { seen.add(key); out.push({ v, label, cards: n }); } });
     (((l.slideVids || {}).list) || []).forEach(([id]) => { const v = bnbById(id); if (v && !seen.has(v.id)) { seen.add(v.id); out.push({ v, label: v.title, slides: true }); } });
     if (!out.length) { const v = bnbMatch(l.name); if (v) out.push({ v, label: v.title, name: true }); }
     return out;
 }
-// The Bootcamp lessons for a lecture: from its picked cards' #Bootcamp tags, then from its slides and quizzes
-function lectureBc(l) {
+function autoBc(l) {
     const out = [], seen = new Set();
     ((l.vidmap || {}).bootcamp || []).forEach(([label, n]) => { const v = bcMatch(label); const key = v && !v.unitOnly && !v.subjectOnly ? v.id : 'l:' + label; if (!seen.has(key)) { seen.add(key); out.push({ v, label, cards: n }); } });
-    (((l.slideVids || {}).bc) || []).forEach(([id]) => { const v = bcById(id); if (v && !seen.has(v.id)) { seen.add(v.id); out.push({ v, label: `${v.u.s.name} › ${v.u.name} › ${v.title}`, slides: true }); } });
+    (((l.slideVids || {}).bc) || []).forEach(([id]) => { const v = bcById(id); if (v && !seen.has(v.id)) { seen.add(v.id); out.push({ v, label: bcPath(v), slides: true }); } });
     return out;
+}
+// -> { main, passing, named }, like lectureSketchy. main: the list the lecture names, if it names one at all (even an empty one), in its own order; otherwise every
+// automatic match. passing: automatic matches that aren't on a named list.
+function lectureVids(l, kind) {
+    const K = VID_KINDS[kind], auto = kind === 'bnb' ? autoBnb(l) : autoBc(l), named = Array.isArray(l[K.field]);
+    if (!named) return { main: auto, passing: [], named };
+    const single = x => x.v && !x.v.unitOnly && !x.v.subjectOnly;
+    const main = l[K.field].map(K.get).filter(Boolean).map(v => ({ ...(auto.find(x => x.v === v) || {}), v, label: K.label(v), picked: true }));
+    const mine = new Set(main.map(x => x.v));
+    return { main, passing: auto.filter(x => !single(x) || !mine.has(x.v)), named };
+}
+function lectureBnb(l) { return lectureVids(l, 'bnb').main; }
+function lectureBc(l) { return lectureVids(l, 'bootcamp').main; }
+// Fix a lecture's B&B or Bootcamp list by hand: ✕ drops one, + adds one, "none" empties it, "automatic" goes back to matching
+function editLectureVids(id, act, kind, key) {
+    const db = loadDb(), l = lectureList(db).find(x => x.id === id), K = VID_KINDS[kind];
+    if (!l || !K) return;
+    const one = x => x.v && !x.v.unitOnly && !x.v.subjectOnly;
+    const cur = lectureVids(l, kind).main.filter(one).map(x => K.key(x.v));
+    if (act === 'vp-del') l[K.field] = cur.filter(x => String(x) !== key);
+    else if (act === 'vp-add') { const v = K.get(kind === 'bnb' ? +key : key); if (v) l[K.field] = [...new Set([...cur, K.key(v)])]; }
+    else if (act === 'vp-none') l[K.field] = [];
+    else if (act === 'vp-auto') delete l[K.field];
+    saveDb(db);
+    skOpen.add(`${id}|${kind}`);
+    renderUpcoming();
+}
+// B&B and Bootcamp videos you've watched: { "bnb:<id>" or "bootcamp:<key>": "YYYY-MM-DD" }. One mark per video, shared by every lecture that lists it.
+// Just for you to keep track: unlike Sketchy lessons, they don't hold a lecture open (you'd rarely watch both).
+function toggleVidDone(key, on) {
+    const db = loadDb();
+    db.vidDone = db.vidDone || {};
+    if (on) db.vidDone[key] = db.vidDone[key] || todayKey(); else delete db.vidDone[key];
+    saveDb(db);
+    renderUpcoming();
+}
+// One line of a lecture's videos: "B&B: … · edit ▾"
+function vidLineHtml(l, kind, max, db) {
+    const K = VID_KINDS[kind], { main, passing, named } = lectureVids(l, kind);
+    if (!main.length && !passing.length && !named) return '';
+    const id = escHtml(l.id), openKey = `${l.id}|${kind}`, done = db.vidDone || {};
+    const single = x => x.v && !x.v.unitOnly && !x.v.subjectOnly;
+    const item = x => bnbItemHtml(x, db, kind);
+    const chk = x => { if (!named || !single(x)) return ''; const k = `${kind}:${K.key(x.v)}`, w = done[k]; return `<input type="checkbox" class="sk-chk" data-vid-done="${escHtml(k)}" ${w ? 'checked' : ''} title="${w ? `Watched ${w}` : 'Mark watched'}" aria-label="Mark ${escHtml(x.v.title)} watched">`; };
+    const btn = (x, act, sym, tip) => single(x) ? `<button class="link-btn" data-act="${act}" data-id="${id}" data-kind="${kind}" data-key="${escHtml(K.key(x.v))}" title="${tip}">${sym}</button>` : '';
+    const shown = main.slice(0, max), extra = main.length - shown.length;
+    const lead = shown.length ? shown.map(x => chk(x) + item(x)).join(', ') : `<span class="muted">no ${K.word} picked for this lecture</span>`;
+    const label = ['edit', extra > 0 && `+${extra} more`, passing.length && `${passing.length} other${passing.length === 1 ? '' : 's'}`].filter(Boolean).join(' · ');
+    const where = x => kind === 'bootcamp' && single(x) ? ` <span class="muted">${escHtml(x.v.u.s.name)} › ${escHtml(x.v.u.name)}</span>` : '';
+    const pop = `<details class="sk-drop" data-id="${escHtml(openKey)}"${skOpen.has(openKey) ? ' open' : ''}><summary title="Remove or add this lecture's ${escHtml(K.name)} ${K.word}s, and see the rest">${label} ▾</summary><div class="sk-pop">`
+        + (main.length ? `<div class="sk-h">For this lecture</div>${main.map(x => `<div class="sk-it">${chk(x)}<span>${item(x)}${where(x)}</span>${btn(x, 'vp-del', '✕', 'Not for this lecture')}</div>`).join('')}` : '')
+        + (passing.length ? `<div class="sk-h">From its cards and slides</div>${passing.map(x => `<div class="sk-it"><span>${item(x)}${where(x)}</span>${btn(x, 'vp-add', '+', 'Add to this lecture')}</div>`).join('')}` : '')
+        + `<div class="sk-foot">${[main.length && `<button class="link-btn" data-act="vp-none" data-id="${id}" data-kind="${kind}" title="No ${escHtml(K.name)} ${K.word} goes with this lecture">none</button>`, named && `<button class="link-btn" data-act="vp-auto" data-id="${id}" data-kind="${kind}" title="Forget this list and match automatically again">automatic</button>`].filter(Boolean).join(' · ')}</div></div></details>`;
+    const hint = kind === 'bnb' ? customQuizHint(shown.map(x => x.v)) : bcTestHint(shown.map(x => x.v));
+    return `${escHtml(K.name)}: ${lead} · ${pop}${hint ? ` · ${hint}` : ''}`;
 }
 // The Sketchy lessons for a lecture -> { main, passing, named }.
 // main: the lessons the lecture file names ("sketchy": [...], written by Claude from the slides, or set with ✕ / + here), if it
@@ -5556,8 +5800,8 @@ function sketchyForQuestion(q, l) {
     if (pick) return skById(pick[0]);
     return skById((hits.find(([id]) => mine.has(id)) || hits[0])[0]);
 }
-function bnbItemHtml(x, db) {
-    return videoHtml('bnb', x.label, { db }) + (x.cards ? ` <span class="muted">(${x.cards} card${x.cards === 1 ? '' : 's'})</span>` : x.slides ? ' <span class="muted">(slides)</span>' : '');
+function bnbItemHtml(x, db, kind = 'bnb') {
+    return videoHtml(kind, x.label, { db }) + (x.cards ? ` <span class="muted">(${x.cards} card${x.cards === 1 ? '' : 's'})</span>` : x.slides ? ' <span class="muted">(slides)</span>' : '');
 }
 // Where those videos sit in B&B's Custom Quiz builder (it can't be pre-filled by a link)
 function customQuizHint(vs) {
@@ -5578,11 +5822,8 @@ document.addEventListener('toggle', e => {
     if (d && d.dataset && d.dataset.moreId) { if (d.open) openMore.add(d.dataset.moreId); else openMore.delete(d.dataset.moreId); }
 }, true);
 function lecVideosHtml(l, max = 4, db = loadDb(), inToday = false) {
-    const vm = l.vidmap || {}, bnb = lectureBnb(l);
-    const parts = [];
-    if (bnb.length) parts.push(`B&amp;B: ${bnb.slice(0, max).map(x => bnbItemHtml(x, db)).join(', ')}${bnb.length > max ? ` <span class="muted">+${bnb.length - max} more</span>` : ''} · ${customQuizHint(bnb.slice(0, max).map(x => x.v))}`);
-    const bc = lectureBc(l);
-    if (bc.length) { const hint = bcTestHint(bc.slice(0, max).map(x => x.v)); parts.push(`Bootcamp: ${bc.slice(0, max).map(x => videoHtml('bootcamp', x.label, { db }) + (x.cards ? ` <span class="muted">(${x.cards} card${x.cards === 1 ? '' : 's'})</span>` : x.slides ? ' <span class="muted">(slides)</span>' : '')).join(', ')}${bc.length > max ? ` <span class="muted">+${bc.length - max} more</span>` : ''}${hint ? ' · ' + hint : ''}`); }
+    const vm = l.vidmap || {};
+    const parts = ['bnb', 'bootcamp'].map(kind => vidLineHtml(l, kind, max, db)).filter(Boolean);
     const sk = lectureSketchy(l);
     if (!(inToday && lecSketchy(l).length) && (sk.main.length || sk.passing.length)) {   // on Today, a lecture's own lessons get rows of their own
         const id = escHtml(l.id), shown = sk.main.slice(0, max), extra = sk.main.length - shown.length;
@@ -5605,7 +5846,11 @@ function lecVideosHtml(l, max = 4, db = loadDb(), inToday = false) {
 function topVideoUrl(l, db = loadDb()) {
     const b = lectureBnb(l)[0];
     if (b) { const u = videoLink('bnb', b.label, db); if (u) return u; }
-    for (const r of VIDEO_RESOURCES) { const x = ((l.vidmap || {})[r.id] || [])[0]; const u = x && videoLink(r.id, x[0], db); if (u) return u; }
+    const c = Array.isArray(l.bcPicks) && lectureBc(l)[0];
+    if (c) return bcLinkOf(c.v);
+    for (const r of VIDEO_RESOURCES) {
+        if (VID_KINDS[r.id] && Array.isArray(l[VID_KINDS[r.id].field])) continue;   // the lecture names its own list: nothing to guess const x = ((l.vidmap || {})[r.id] || [])[0]; const u = x && videoLink(r.id, x[0], db); if (u) return u;
+    }
     return '';
 }
 
@@ -5753,7 +5998,7 @@ $('autoUnsuspendInput').addEventListener('change', e => {
 });
 
 // ---------- import a list of lectures (from Claude) ----------
-// { "lectures": [ { "name", "date": "YYYY-MM-DD", "type", "notes": [note ids], "note"? } ] }
+// { "lectures": [ { "name", "date": "YYYY-MM-DD", "type", "notes": [note ids], "sketchy"?: [titles], "bnb"?: [titles], "bootcamp"?: ["Subject › Module › Title"], "note"? } ] }
 async function importLectures() {
     const file = $('lecImportInput').files[0];
     $('lecImportInput').value = '';
@@ -5772,7 +6017,7 @@ async function importLectures() {
     const list = lectureList(db).slice();
     let added = 0, updated = 0;
     let nPicks = 0, skNamed = 0;
-    const skMissed = [];
+    const skMissed = [], vidMissed = [], vidNamed = { bnb: 0, bootcamp: 0 };
     incoming.forEach(x => {
         const type = LECTURE_TYPES.includes(x.type) ? x.type : (x.type || '');
         const changes = { type };
@@ -5782,6 +6027,12 @@ async function importLectures() {
             x.sketchy.forEach(n => { const s = sketchyByName(n); if (s) { if (!changes.sketchy.includes(s.id)) changes.sketchy.push(s.id); } else skMissed.push(String(n)); });
             skNamed += changes.sketchy.length;
         }
+        Object.entries(VID_KINDS).forEach(([kind, K]) => {   // optional: B&B videos and Bootcamp lessons named by title
+            if (!Array.isArray(x[kind])) return;
+            const keys = changes[K.field] = [];
+            x[kind].forEach(n => { const v = K.byName(n); if (!v) vidMissed.push(`${n} (${K.name})`); else if (!keys.includes(K.key(v))) keys.push(K.key(v)); });
+            vidNamed[kind] += keys.length;
+        });
         if (x.deck) changes.deck = String(x.deck);
         if (Array.isArray(x.add)) changes.add = x.add.filter(c => c && (c.front || c.cloze)).map(c => c.cloze ? { cloze: String(c.cloze), extra: String(c.extra || '') } : { front: String(c.front), back: String(c.back || '') });
         if (Array.isArray(x.notes) && x.notes.length) {   // Claude's card picks
@@ -5805,6 +6056,8 @@ async function importLectures() {
     const skLess = new Set(incoming.flatMap(x => { const l = list.find(y => y.name.toLowerCase() === String(x.name).toLowerCase() && y.date === x.date); return l ? lectureSketchy(l).main.map(s => s.s.id) : []; })).size;
     upMsg(`Imported ${added + updated} lecture${added + updated === 1 ? '' : 's'}${updated ? ` (${updated} updated)` : ''}${nPicks ? ` with ${nPicks.toLocaleString()} picked note${nPicks === 1 ? '' : 's'}` : ''}.`
         + (skLess ? ` Matched ${skLess} Sketchy lesson${skLess === 1 ? '' : 's'} so far${skNamed ? ` (${skNamed} named in the file)` : ''}; more come in once the page reads the picked cards in Anki and any slides you add.` : '')
+        + (vidNamed.bnb || vidNamed.bootcamp ? ` The file names ${[vidNamed.bnb && `${vidNamed.bnb} B&amp;B video${vidNamed.bnb === 1 ? '' : 's'}`, vidNamed.bootcamp && `${vidNamed.bootcamp} Bootcamp lesson${vidNamed.bootcamp === 1 ? '' : 's'}`].filter(Boolean).join(' and ')}.` : '')
+        + (vidMissed.length ? ` No video found for: ${escHtml(vidMissed.slice(0, 5).join(', '))}${vidMissed.length > 5 ? '…' : ''}.` : '')
         + (skMissed.length ? ` No Sketchy lesson found for: ${escHtml(skMissed.slice(0, 5).join(', '))}${skMissed.length > 5 ? '…' : ''}.` : '')
         + (ankiTags ? '' : ' Open this page with Anki running to unsuspend them on their due dates.'));
     renderUpcoming();
@@ -6197,7 +6450,7 @@ async function fileText(f) {
     if (/\.(txt|md)$/i.test(name) || /^text\//.test(f.type)) return f.blob.text();
     return '';
 }
-const filesSig = l => 'v3|' +QUIZ_SLOTS.map(([slot]) => (((l.quiz || {}).files || {})[slot] || {}).name || '').join('|');
+const filesSig = l => 'v4|' +QUIZ_SLOTS.map(([slot]) => (((l.quiz || {}).files || {})[slot] || {}).name || '').join('|');
 let slideScanBusy = false;
 async function scanLectureFiles(force = false) {
     if (slideScanBusy) return;
@@ -6524,7 +6777,7 @@ function renderQuiz() {
             ${q.s ? `<p class="muted"><b>Slide source:</b> ${escHtml(q.s)}</p>` : ''}
             ${picked !== q.a ? (list => list.length ? `<p><b>Review:</b> ${list.join(' · ')}</p>` : '')([...videoForQuestion(q, l).map(c => c.kind === 'bnb'
                 ? `B&amp;B <a href="${escHtml(bnbUrl(c.v))}" target="_blank" rel="noopener noreferrer">${escHtml(c.v.title)}</a> <span class="muted">(${c.v.q} quiz questions on its page)</span>`
-                : `Bootcamp <a href="${escHtml(bcUrl(c.v))}" target="_blank" rel="noopener noreferrer">${escHtml(c.v.title)}</a>${` · ${bcTestHint([c.v])}`}`),
+                : `Bootcamp <a href="${escHtml(bcUrl(c.v))}" target="_blank" rel="noopener noreferrer">${escHtml(c.v.title)}</a>${(t => t ? ` · ${t}` : '')(bcTestHint([c.v]))}`),
                 ...(s => s ? [`Sketchy <a href="${escHtml(s.url)}" target="_blank" rel="noopener noreferrer">${escHtml(s.title)}</a> <span class="muted">(${s.min} min)</span>`] : [])(sketchyForQuestion(q, l))]) : ''}</div>` : '';
         html = `<div class="qz-count">Question ${i + 1} of ${n}</div>
             <div class="qz-stem">${escHtml(q.v)}</div>${opts}${why}`;
@@ -8913,11 +9166,15 @@ document.addEventListener('change', e => {
     if (t.dataset && t.dataset.task) toggleTask(t.dataset.task, t.checked);
     if (t.dataset && t.dataset.lec && t.dataset.part) toggleLecturePart(t.dataset.lec, t.dataset.part, t.checked);
     if (t.dataset && t.dataset.skDone) toggleSketchyDone(t.dataset.skDone, t.checked);
+    if (t.dataset && t.dataset.vidDone) toggleVidDone(t.dataset.vidDone, t.checked);
 });
 // keep a lecture's Sketchy dropdown open across redraws
 document.addEventListener('toggle', e => {
     const d = e.target;
-    if (d.classList && d.classList.contains('sk-drop')) { if (d.open) skOpen.add(d.dataset.id); else skOpen.delete(d.dataset.id); }
+    if (d.classList && d.classList.contains('sk-drop')) {
+        if (d.open) { skOpen.add(d.dataset.id); d.parentElement.querySelectorAll('details.sk-drop[open]').forEach(o => { if (o !== d) o.open = false; }); }   // one menu at a time per lecture
+        else skOpen.delete(d.dataset.id);
+    }
 }, true);
 
 // ============================================================
@@ -9258,6 +9515,9 @@ document.addEventListener('click', e => {
             break;
         case 'sk-del': case 'sk-add': case 'sk-none': case 'sk-auto':
             editLectureSketchy(el.dataset.id, el.dataset.act, el.dataset.sk != null ? +el.dataset.sk : null, el.dataset.where === 'today');
+            break;
+        case 'vp-del': case 'vp-add': case 'vp-none': case 'vp-auto':
+            editLectureVids(el.dataset.id, el.dataset.act, el.dataset.kind, el.dataset.key);
             break;
         case 'sk-more':
             if (skOpen.has(el.dataset.id)) skOpen.delete(el.dataset.id); else skOpen.add(el.dataset.id);
