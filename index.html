@@ -399,7 +399,7 @@
     <header>
         <div>
             <h1 style="margin:0; font-size: 1.8em;">Study Tracker</h1>
-            <div style="font-size: 0.75em; color: #a0aec0; margin-top: 2px;">Version: Dec 6 · New clozes use the AnKing note type</div>
+            <div style="font-size: 0.75em; color: #a0aec0; margin-top: 2px;">Version: Dec 19 · Step 1 style questions, built on your Anki cards too</div>
             <div id="syncStatus" style="font-size: 0.85em; font-weight: bold; color: #e53e3e; margin-top: 4px;">Sync: Offline</div>
             <div id="ankiStatus" style="font-size: 0.85em; font-weight: bold; color: #a0aec0; margin-top: 2px;">Anki: not connected</div>
         </div>
@@ -649,7 +649,7 @@
                 <span>Practice exams</span>
                 <span style="font-size:0.6em; color:#718096; font-weight:normal;"><span id="examSummary"></span> <a style="margin-left:8px;" href="quiz.html?tab=exams" target="_blank" rel="noopener" title="Take the exams here, on any device">Share page</a></span>
             </h2></summary>
-            <p class="muted" style="margin-top:-4px;">Pick lectures and Gemini writes a full exam from their slides, in the style of any past exams you add, with images on some questions. Take it on the share page, under Exams.</p>
+            <p class="muted" style="margin-top:-4px;">Pick lectures and Gemini writes a full exam from their slides, CYK quizzes and Anki cards, in USMLE Step 1 style or your course’s block exam style, with images on some questions. Take it on the share page, under Exams.</p>
             <div id="examCreator"></div>
             <div id="examList"></div>
             <details class="help" style="margin-top:12px;">
@@ -659,6 +659,7 @@
                         <div class="ex-srcs" id="examSrcBoxes"></div>
                         <label class="ex-auto"><input type="checkbox" id="examAutoScanInput"> When an exam starts, first find pictures for its lectures that aren’t in the Picture library yet (slower; off means exams use only what the library already has)</label>
                     </div>
+                    <label class="field full">Prompt for <select id="examPromptStyle"><option value="step">USMLE Step 1 style</option><option value="course">Course block exam style</option></select></label>
                     <label class="field full">Exam prompt <span class="qhint">the page adds the files, which lectures each batch of 10 covers, how many images, and the answer format</span>
                         <textarea id="examPromptInput" rows="10" spellcheck="false"></textarea>
                     </label>
@@ -669,7 +670,7 @@
                 </div>
                 <div id="examSetStatus" class="status-msg"></div>
                 <ol>
-                    <li>Questions are written 10 at a time from the slides of the lectures you pick, spread evenly across them. Past exams only set the style, difficulty and which topics get weight.</li>
+                    <li>Questions are written 10 at a time from the slides, CYK quizzes and Anki cards of the lectures you pick, spread evenly across the lectures. Keep Anki open when you start an exam so its cards can be read. Past exams show which topics get weight; in Course block exam style they also set the wording and difficulty.</li>
                     <li>Every question's answer choices are shuffled, so the right answer is equally likely to be A to E.</li>
                     <li><b>Images, at most</b> is a ceiling, not a target. Gemini adds a picture only where a real exam would show one and it helps answer the question (each image question has to say what the picture adds, or it gets no picture). Most image questions can still be answered from the text alone; the picture is a second, confirming clue. Every image is a picture from your Picture library, shown as it is (pictures with giveaway labels are left out); nothing is drawn, so a question with no fitting library picture has no image. The pictures an exam uses are copied to your GitHub repo (exam-images folder) so the share page can show them.</li>
                     <li>Writing an exam takes a few minutes; keep this page open. If it stops (closed tab, quota), click <b>Continue</b>: it picks up where it left off.</li>
@@ -712,7 +713,17 @@
                     <label class="field">Most quizzes per day
                         <input type="number" id="gemMaxInput" min="1" max="10">
                     </label>
-                    <label class="field full">Your prompt <span class="qhint">the page adds the lecture files and asks for the answer in a format it can read</span>
+                    <label class="field">Question style <span class="qhint">for lecture quizzes; exams have their own choice</span>
+                        <select id="gemStyleSelect"><option value="step">USMLE Step 1</option><option value="course">Course weekly quiz</option></select>
+                    </label>
+                    <label class="field">Questions per 10 built on Anki cards <span class="qhint">quizzes and exams; 0 turns cards off</span>
+                        <input type="number" id="gemCardsInput" min="0" max="10">
+                    </label>
+                    <div class="field full" style="font-weight:bold; font-size:0.8em; color:#4a5568;">Official Step 1 sample questions <span class="qhint">optional style reference, kept on this computer. <a href="https://www.usmle.org/exam-resources/step-1-materials/step-1-sample-test-questions" target="_blank" rel="noopener noreferrer">Get the PDF from usmle.org</a></span>
+                        <div style="font-weight:normal; margin:4px 0;" id="stepGuideNow"></div>
+                        <input type="file" id="stepGuideInput" aria-label="Add the official Step 1 sample questions" accept=".pdf,.pptx,.docx,.txt,.md,application/pdf">
+                    </div>
+                    <label class="field full">Prompt for this style <span class="qhint">the page adds the lecture files and cards, and asks for the answer in a format it can read</span>
                         <textarea id="gemPromptInput" rows="12" spellcheck="false"></textarea>
                     </label>
                 </div>
@@ -724,8 +735,10 @@
                 <details class="help">
                     <summary>How it works</summary>
                     <ol>
-                        <li>On a lecture's row in Lectures, click <b>Quiz</b> (or pick the lecture under <b>Lecture quizzes</b> on this tab) and add the lecture slides and the practice quiz (PDF, PowerPoint .pptx or Word .docx). PDF works best: Gemini sees the images and tables. From PowerPoint, only the text and speaker notes are sent.</li>
-                        <li>Once both are in, the page sends them with your prompt to Gemini and saves one quiz for each day in <b>Quiz days after the lecture</b>. The slides are the source; the practice quiz only sets the style.</li>
+                        <li>On a lecture's row in Lectures, click <b>Quiz</b> (or pick the lecture under <b>Lecture quizzes</b> on this tab) and add the lecture slides and the CYK / practice quiz (PDF, PowerPoint .pptx or Word .docx). PDF works best: Gemini sees the images and tables. From PowerPoint, only the text and speaker notes are sent.</li>
+                        <li>Once both are in, the page sends them with your prompt to Gemini and saves one quiz for each day in <b>Quiz days after the lecture</b>. Questions come from the slides, the CYK quiz and the Anki cards picked for the lecture.</li>
+                        <li><b>Anki cards:</b> when a quiz is written, the page reads the lecture’s picked cards from Anki (keep it open on this computer) and Gemini turns some into patient questions. Cards you keep missing go first, and a card already used in a quiz goes last. After you answer, a question built on a card links to it.</li>
+                        <li><b>Question style:</b> USMLE Step 1 hides the diagnosis and asks for the mechanism behind a patient’s findings. Course weekly quiz uses your earlier prompt. Switching changes quizzes written from then on; <b>Rewrite unfinished quizzes</b> on a lecture redoes the ones you haven’t started.</li>
                         <li>The lecture's <b>Quiz</b> panel shows each quiz's status as it's written, with <b>Open</b> to check or take it early.</li>
                         <li>On those days, Today shows a <b>Lecture quiz</b> row. At most <b>Most quizzes per day</b> show at once; the rest wait for the next day. A lecture's second quiz is written to test different facts than its first.</li>
                         <li>The files stay on the computer you added them on; the questions and your scores sync, so you can take the quizzes on your phone.</li>
@@ -5849,7 +5862,10 @@ function topVideoUrl(l, db = loadDb()) {
     const c = Array.isArray(l.bcPicks) && lectureBc(l)[0];
     if (c) return bcLinkOf(c.v);
     for (const r of VIDEO_RESOURCES) {
-        if (VID_KINDS[r.id] && Array.isArray(l[VID_KINDS[r.id].field])) continue;   // the lecture names its own list: nothing to guess const x = ((l.vidmap || {})[r.id] || [])[0]; const u = x && videoLink(r.id, x[0], db); if (u) return u;
+        if (VID_KINDS[r.id] && Array.isArray(l[VID_KINDS[r.id].field])) continue;   // the lecture names its own list: nothing to guess
+        const x = ((l.vidmap || {})[r.id] || [])[0];
+        const u = x && videoLink(r.id, x[0], db);
+        if (u) return u;
     }
     return '';
 }
@@ -5879,7 +5895,7 @@ function lecRow(l, cls, connected) {
             ${u ? `<a class="btn-small" href="${escHtml(u)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none; border-radius:4px;">Watch</a>` : ''}
             ${canUnsusp ? `<button class="btn-small" data-act="lec-unsuspend" data-id="${escHtml(l.id)}" ${connected ? 'title="Unsuspend this lecture’s picked cards now"' : 'disabled title="Open Anki on this computer"'}>Unsuspend now</button>` : ''}
             ${hasCards ? `<button class="btn-small" data-act="lec-cards" data-id="${escHtml(l.id)}" ${connected ? '' : 'disabled title="Open Anki on this computer"'}>Cards</button>` : ''}
-            <button class="btn-small" data-act="quiz-files" data-id="${escHtml(l.id)}" title="Add the slides and practice quiz for Gemini practice questions">Quiz</button>
+            <button class="btn-small" data-act="quiz-files" data-id="${escHtml(l.id)}" title="Add the slides and CYK / practice quiz for Gemini practice questions">Quiz</button>
             <button class="btn-small" data-act="lec-remove" data-id="${escHtml(l.id)}" title="Remove this lecture">✕</button>
         </div>
     </div>${quizPanelId === l.id ? quizPanel(l) : ''}`;
@@ -6178,14 +6194,567 @@ function bnbVideos() {
     }).filter(Boolean).sort((a, b) => a.tag.localeCompare(b.tag, undefined, { numeric: true, sensitivity: 'base' }));
 }
 
-const DEFAULT_QUIZ_PROMPT = "You are an expert medical education assessment specialist designing high-yield practice questions for a pre-clinical medical school curriculum.\n\nGenerate a 10-question multiple-choice practice quiz based EXCLUSIVELY on the knowledge contained within the attached Lecture Materials.\n\n---\n\n### CRITICAL SCOPE & SOURCE CONSTRAINTS:\n\n1. **Strict Source Grounding (Zero Hallucination / No Outside Syllabi):**\n   - Every question vignette, correct answer, and distractor must be solvable SOLELY using facts, anatomical relationships, pathophysiology, mechanisms, and clinical notes present in the attached LECTURE MATERIALS.\n   - Do NOT introduce outside diseases, drug classes, or diagnostic pathways that are absent from the provided slides.\n\n2. **Structural Calibration vs. Content Isolation:**\n   - The attached Reference Practice Quizzes are provided SOLELY to calibrate:\n     * Question style, vignette pacing, and tone (e.g., acute vs. insidious presentation, physical exam layout, phrasing of lead-in stems).\n     * Question depth (e.g., Step 1 / Step 2 reasoning instead of simple 1st-order recall).\n   - DO NOT copy, rephrase, or lightly adapt the clinical scenarios, patient presentations, or exact facts tested in the Reference Practice Quizzes. Every single question must test fresh material synthesized directly from the Lecture Materials.\n\n---\n\n### TOPIC COVERAGE & ANTI-REPETITION DIRECTIVE:\n\nTo avoid repetitive questions and ensure the entire deck is evaluated:\n\n1. **Dynamic Section Partitioning:** Scan the attached lecture materials from start to finish. Divide the entire document into 5 distinct, sequential sections or overarching themes (e.g., Section 1: Intro/Foundational Principles; Section 2: Anatomical/Histological/Physiological Mechanisms; Section 3: Clinical Presentation/Pathology; Section 4: Diagnostics/Localization/Workup; Section 5: Nuances, Exceptions, and Secondary Complications).\n2. **Quota Enforcement:** Write exactly 2 questions per section.\n3. **No Redundant Targets:** No two questions may evaluate the same primary anatomical structure, identical mechanism of action, or same diagnostic endpoint.\n\n---\n\n### QUESTION DESIGN RULES:\n\n1. **Clinical Vignette Lead-In:** Present a realistic, concise clinical vignette (2–4 sentences including patient demographics, pertinent positives/negatives, labs, exam, or procedural findings).\n2. **Mandatory Second-Order Reasoning:**\n   - *Step 1:* Identify the underlying lesion, abnormal physiology, biochemical step, or culprit structure from the vignette.\n   - *Step 2:* Apply that identification to answer a secondary question (e.g., \"What is the embryonic precursor?\", \"Which downstream compensatory mechanism will be observed?\", \"Which physical exam maneuver confirms this finding?\", or \"Which adjacent structure is at greatest risk?\").\n3. **Plausible Distractors (A through E):**\n   - 5 options per question.\n   - Distractors must represent closely related physiological counter-mechanisms, adjacent structures, or the incomplete answer to Step 1 alone. No throwaway, absurd, or grammatically obvious choices.\n\n---\n\n### OUTPUT FORMAT:\n\nFor each question, output:\n\n**Question [Number]**\n**Vignette and Lead-in Question**\n**Options (A–E)**\n**Correct Answer:** [Letter and explicit text]\n**Mechanistic Pathway:** Step 1 (finding identification) -> Step 2 (deductive conclusion), derived directly from slide content.\n**Distractor Rationale:** A concise 1-sentence breakdown of why each distractor is incorrect.\n**Slide Source Topic:** The slide number, title, or objective where this fact is taught.";
+// ============================================================
+// PROMPTS. Two styles for quizzes and exams:
+//   step   - USMLE Step 1 style, built from the lecture, its CYK quiz and its Anki cards (the default)
+//   course - the course's own weekly quizzes and block exam (the prompts used before)
+// STEP_TXT holds the parts the Step 1 quiz and exam prompts share.
+// ============================================================
+const STEP_TXT = {
+LOOK: `======================================================
+WHAT A STEP 1 QUESTION IS LIKE
+======================================================
+These points come from the official USMLE Step 1 sample questions and the NBME Item-Writing Guide, the manual the question writers follow.
+- Nearly every question is about a patient. Only about 1 in 20 describes a study or an experiment instead, and bare recall ("Which enzyme does X?") is almost never seen.
+- The stem runs in a fixed order: age and sex, where the patient is seen, the complaint and how long it has lasted, history, vital signs, exam, labs or other studies, and then the question as the last sentence.
+- The diagnosis the question turns on is not named. The student has to recognize it. Long-standing background conditions and current drugs can be named.
+- The question asks the student to use knowledge, not repeat it. The largest group asks for the cause or mechanism behind the findings. About 1 in 5 asks for the diagnosis. The rest ask for an expected finding, a drug or how it works, a structure, or a risk.
+- Foundational science is tested through the patient: the stem shows what goes wrong, and the question asks about the enzyme, receptor, pathway, gene, or cell behind it.
+- Options are short and all the same kind of thing.
+- The exam gives about 90 seconds per question, so a stem has to be readable in under a minute.
+- It is hard because the student must apply a mainstream fact to a new patient. It is not hard because the fact is obscure, the wording is tricky, or the stem is padded.`,
+CARDS: `USING THE ANKI CARDS
+Each line gives a card's id (K1, K2, ...) and its text, with the blanks shown as {{c1::answer}}. A card without blanks reads "question => answer". "Extra:" adds the card's own notes. Some cards are marked "missed often" (the student keeps forgetting them) or "used before" (an earlier quiz or exam was built on them).
+- Use a card only when its fact belongs to a topic the lecture teaches. Skip a card on something the lecture never touches, however high-yield it is.
+- The blank is what the card tests. Make the blank the answer, or make it the thing the student has to recognize on the way to the answer.
+- Turn the card's sentence into a patient or an experiment. Never reuse its wording: a student who has only memorized the sentence should still have to recognize it in a patient.
+- Join a card to a slide, or two cards to each other, when they cover the same condition. The card often supplies the classic finding and the slide supplies the mechanism.
+- A card may supply a board fact the lecture leaves out, such as a classic symptom, a lab finding, or a drug for a condition the lecture teaches. It may be used as a clue or as the answer.
+- The blanks of neighboring cards make good distractors.
+- Prefer cards marked "missed often". Avoid cards marked "used before"; if nothing else fits, ask something different about the card.
+- Skip cards that test a mnemonic, a percentage, a date, or a name, and cards that only make sense with their picture.
+- If a card and the lecture disagree, the lecture wins, and that point is not tested.`,
+MIX: `Question formats:
+- Patient vignette: the Step 1 stem described above, with a lab list when labs help.
+- Data vignette: a patient vignette whose lab panel, ABG, pedigree in words, graph in words, or other results must be interpreted to reach the answer. Use only the data types the lecture or the cards teach.
+- Experiment: two to four sentences about an investigator and what was observed, then a question about what explains it or what would happen next. The result must follow directly from something the sources teach.
+- Calculation: a numeric problem set in a patient or an experiment, solved with the lecture's formulas.
+There are no bare recall questions. Every stem has a patient or an experiment.
+
+Mix by lecture type (per 10 questions):
+- CLINICAL: 6 patient vignettes, 3 data vignettes, 1 experiment (or another patient vignette when the lecture has nothing to base an experiment on).
+- MECHANISM: 6 patient or data vignettes, each on a disease or drug that the lecture or its cards tie to the mechanism, and 4 experiments. If the sources name too few diseases or drugs, use more experiments.
+- QUANTITATIVE: 4 calculations, 3 data vignettes, 3 patient vignettes or experiments on the ideas behind the formulas.
+For a blended lecture, split in proportion.
+
+What the questions ask (per 10 questions):
+- 6 or 7: the cause, mechanism, normal function, or what is increased or decreased.
+- 2: the most likely diagnosis.
+- 1 or 2: a drug or how it works, a treatment, an expected finding, or an inheritance pattern.
+Use the same lead-in no more than twice per 10 questions.`,
+DIFF: `======================================================
+STEP 4: DIFFICULTY
+======================================================
+Count the links a student must make between the stem and the answer.
+- Two links is the target, for at least 7 of every 10 questions. Link 1: recognize the condition, defect, drug, or process from the findings. Link 2: name the one fact about it that the question asks for.
+- One link, for at most 2 of every 10: the findings lead straight to the answer (a diagnosis question), or the condition is named and the student applies its mechanism to something new.
+- Three links, for at most 1 of every 10, and only when all three are taught together on one slide, one table, or one card.
+- Never more than three.
+
+The right level, shown on one fact (spectrin is defective in hereditary spherocytosis):
+- Too easy: "Which protein is defective in hereditary spherocytosis?" This is recall.
+- Too obscure: the right patient, but the question asks for the gene's chromosome or the percentage of cases that are inherited. This is trivia.
+- Right: a child with jaundice, an enlarged spleen, a father whose spleen was removed, and small round red cells without central pallor. The question asks which protein is most likely abnormal.
+
+Making a question harder the right way:
+- Withhold the diagnosis and give the findings a doctor would actually see.
+- Use distractors that a student who stopped at link 1, or who confused two neighboring conditions, would choose.
+- Include one or two pertinent negatives or normal results that separate the answer from its nearest neighbor.
+Ways that are not allowed:
+- Obscure facts, trick wording, or a clue that points to a wrong answer.
+- An answer that depends on a memorized number, unless an SLO, study question, or card asks for that comparison.
+- A stem that identifies something only by what it does not do, or by odd properties the student has to decode.
+- A disease, mutation, or drug that none of the sources mention.
+
+Every question must pass three tests:
+- Source test: the correct answer can be confirmed on one slide with its notes, in one CYK answer, or on one card.
+- Cover-the-options test: a prepared student can answer from the stem and lead-in before seeing the options.
+- Stem test: the question cannot be answered from the lead-in and options alone. If it can, the patient is decoration, so rewrite it.`,
+HOUSE: `PATIENT STEMS
+- Write 4 to 8 sentences (about 60 to 130 words) plus any lab list. A simple diagnosis question can be shorter.
+- Order: "A [age]-year-old [man/woman/boy/girl]..." (days, weeks, or months for an infant), then "comes to the physician", "is brought to the emergency department", or similar, "because of" the complaint with its duration; history (past illness, drugs, diet, alcohol, travel, family); vital signs when they help; exam; studies; then the lead-in.
+- Describe findings the way they are seen ("Examination shows scleral icterus and a palpable spleen tip"), in medical terms, without interpreting them. Do not write "classic for" or "suggestive of".
+- Add routine details the sources do not give (vital signs, a normal lab value, an occupation) when they make the patient realistic. They must be medically correct, must fit the diagnosis, and must never be the clue the answer depends on.
+- List labs one per line with units, and the reference range as (N=...) for every number:
+    Hemoglobin: 8.2 g/dL (N=13.5-17.5)
+    Serum sodium: 138 mEq/L (N=136-146)
+    Urine ketones: absent
+- No trick red herrings, and no teaching statements in the stem.
+
+LEAD-INS
+- The lead-in is the last sentence, a closed question that makes sense when read alone.
+- Use the exam's phrasings:
+    "Which of the following is the most likely diagnosis?"
+    "Which of the following is the most likely cause of this patient's condition?"
+    "Which of the following mechanisms best explains these findings?"
+    "A deficiency of which of the following enzymes is the most likely cause of these findings?"
+    "The activity of which of the following is most likely increased in this patient?"
+    "Which of the following additional findings is most likely in this patient?"
+    "Which of the following best describes the mechanism of action of this drug?"
+    "Which of the following is the most appropriate pharmacotherapy?"
+
+EXPERIMENTS
+- Open with "An investigator is studying..." and state what was done and what was seen. Ask for the explanation or the expected result.
+
+CALCULATIONS
+- Use the formulas and rules of thumb exactly as the lecture gives them. For example, if the slides use t1/2 = 0.7 x Vd / CL, use 0.7.
+- One or two steps. Choose numbers so that each step comes out clean, and space the options so that rounding cannot change the answer. The explanation shows every line of the arithmetic.
+
+SEQUENCES AND DATA
+- Sequences are 12 nucleotides or fewer, written in codon groups when the reading frame matters.
+- Present a table as a small text table, and a graph or pedigree in words.
+
+ANSWER OPTIONS
+- Exactly 5 options (A-E), single best answer.
+- All 5 are the same kind of thing: enzymes, diagnoses, drugs, receptors, lab changes, inheritance patterns, or mechanisms. None can be ruled out because it does not fit the question.
+- Keep them short: a name or a short phrase. A mechanism option is one clause of 12 words or fewer.
+- Distractors come from the sources: the same slide, table, CYK option set, or neighboring cards. Each one is right for a similar patient and wrong for this one, for a reason the sources give.
+- Keep options parallel in length and grammar. The correct answer must not be the longest or the most specific.
+- Do not repeat a key word from the stem in the correct option only.
+- Put shared words in the lead-in, not in every option.
+- No "all of the above", "none of the above", or EXCEPT/NOT questions. No "always", "never", "often", "usually", or "may" in an option.`,
+EX: `======================================================
+STYLE EXAMPLES
+======================================================
+Written for this prompt to show format and difficulty. Never reuse their content, even when one matches your lecture.
+
+Example 1 (data vignette; diagnosis withheld; two links: G6PD deficiency, then what the cells lack):
+A 24-year-old man comes to the emergency department because of a 2-day history of fatigue, yellow eyes, and dark urine. Five days ago, he began taking trimethoprim-sulfamethoxazole for a skin infection. He has no history of serious illness. His mother's brother had a similar episode after taking an antimalarial drug. His temperature is 37.1 C (98.8 F), pulse is 104/min, and blood pressure is 118/74 mm Hg. Examination shows scleral icterus. Laboratory studies show:
+  Hemoglobin: 8.2 g/dL (N=13.5-17.5)
+  Reticulocyte count: 9% (N=0.5-1.5)
+  Serum haptoglobin: decreased
+  Peripheral blood smear: bite cells
+Decreased production of which of the following in erythrocytes is the most likely cause of this patient's condition?
+A. 2,3-Bisphosphoglycerate  B. ATP  C. NADH  D. NADPH  E. Succinyl-CoA
+Answer: D
+
+Example 2 (built on a card; the blank is the answer, and the sentence became a patient):
+Card: "Urea cycle disorder with hyperammonemia and increased urine orotic acid: {{c1::ornithine transcarbamylase}} deficiency"
+A 3-day-old boy is brought to the emergency department because of poor feeding, vomiting, and increasing sleepiness for 1 day. He was born at term after an uncomplicated pregnancy. His mother's brother died during the first week of life. His respirations are 68/min. Examination shows lethargy and decreased muscle tone. Laboratory studies show:
+  Serum ammonia: 620 umol/L (N<100)
+  Serum glucose: 78 mg/dL (N=40-99)
+  Serum citrulline: decreased
+  Urine orotic acid: increased
+A deficiency of which of the following enzymes is the most likely cause of these findings?
+A. Argininosuccinate synthetase  B. Carbamoyl phosphate synthetase I  C. N-acetylglutamate synthase  D. Ornithine transcarbamylase  E. Uridine monophosphate synthase
+Answer: D
+
+Example 3 (patient vignette on a drug; two links: ACE inhibitor, then the cause of its side effect):
+A 62-year-old woman comes to the physician because of a 3-week history of dry cough. She has not had fever, shortness of breath, or heartburn. Six weeks ago, she began taking lisinopril for hypertension. She does not smoke cigarettes. Her vital signs are within normal limits. The lungs are clear to auscultation. A chest x-ray shows no abnormalities. An increased concentration of which of the following is the most likely cause of this patient's cough?
+A. Aldosterone  B. Angiotensin II  C. Bradykinin  D. Endothelin  E. Vasopressin
+Answer: C
+
+Example 4 (experiment):
+An investigator is studying the effect of a new compound on an enzyme in vitro. When the compound is added, the substrate concentration needed to reach half of the maximal velocity increases. The maximal velocity does not change. Which of the following best describes the action of this compound?
+A. Binds only the enzyme-substrate complex  B. Competes with substrate for the active site  C. Increases the rate of enzyme degradation  D. Permanently modifies the active site  E. Reduces enzyme synthesis
+Answer: B
+
+Example 5 (calculation):
+A 45-year-old woman receives a single intravenous dose of an antibiotic for pyelonephritis. The drug follows first-order elimination. Her serum drug concentration is 16 mg/L 1 hour after the dose and 4 mg/L 7 hours after the dose. How many hours after the dose will the concentration be 1 mg/L?
+A. 9  B. 11  C. 13  D. 16  E. 19
+Answer: C
+Explanation: Falling from 16 to 4 mg/L is two half-lives, which took 6 hours, so one half-life is 3 hours. Falling from 4 to 1 mg/L is two more half-lives, or 6 hours. 7 + 6 = 13 hours.`
+};
+const IMAGE_RULES = `======================================================
+STEP 5: IMAGE QUESTIONS
+======================================================
+Images come ONLY from the PICTURE LIBRARY. Every image in the exam is one of its pictures, shown to students exactly as it is. Nothing is drawn, so a question with no fitting library picture has no image.
+
+When an image belongs:
+- THIS BATCH gives the MOST questions that may use an image. It is a ceiling, not a quota. Zero image questions is a fine answer for a batch, and when no PICTURE LIBRARY is given, no question in the batch has an image.
+- Add an image only where a real exam on this lecture would show one, because the finding is something students are expected to recognize by sight: a smear, a micrograph, a gross specimen, a skin finding, an imaging study, an ECG, a pedigree, or a graph the lecture teaches students to read.
+- Never add an image to decorate a question, to show something the student does not need to look at, or to meet the number. If you cannot say in one sentence what the image helps the student see, the question gets "figure": null.
+- Write the question first, as Steps 2-4 say. Then decide whether it is one of the few that a library picture would genuinely help.
+
+Choosing a library picture:
+- Each library line gives a picture's id, its type, where it comes from, and a note on what it shows. The question tests that finding, so the note must match what the question is about.
+- Prefer a picture listed under the lecture the question is assigned to: from its slides first, then its AnKing cards or the online pictures found for it. A past-exam picture or one of the student's own pictures may be used only when it shows exactly what that lecture teaches, described the way that lecture describes it.
+- A picture from AnKing or online only supplies the image. The lecture is still the only source of what the question tests: use such a picture only for a finding the lecture teaches, and test it the way the lecture does.
+- Pictures are shown as they are, so use only pictures whose labels or arrows cannot give the answer away.
+- Never use a picture that ALREADY IN THIS EXAM used, or the same picture twice in a batch. Prefer pictures not marked "used in an earlier exam".
+- If no library picture fits a question, that question has no image. Never invent an id.
+
+How the question uses it:
+- The image must help answer the question: it shows the finding the question turns on, so looking at it confirms the answer.
+- Most of the time the image should NOT be necessary. In about 3 of every 4 image questions, the stem alone is enough to answer: the history, exam, and labs point to the answer as usual, and the image shows the same finding the stem describes ("A photomicrograph of the peripheral smear is shown."), so a student who reads the image well gets a second, confirming clue.
+- At most 1 in 4 image questions may need the image, and only when recognizing that appearance is something the lecture explicitly teaches (a classic smear, histology pattern, or graph shape it shows and names). Then the stem names what is shown but does not state the image's key finding in words.
+- Every Step 4 rule still applies. Recognizing the image never adds an extra inference beyond the Step 4 limit.
+- Data tables, lab panels, and sequences are never images. Write them in the stem as text.
+
+The "figure" field:
+- "ref": the library picture's id. Required: a figure without a library id is dropped.
+- "helps": one sentence on what the image lets the student see that helps answer this question (e.g. "Shows the spherocytes that confirm hereditary spherocytosis."). An image whose "helps" you cannot fill in honestly is not added.
+- "caption": one plain sentence describing what the image shows, including the key finding. It is shown only if the picture cannot be loaded, so a student must be able to answer from the caption in place of the image.`;
+const STEP_QUIZ_PROMPT = `You are writing a 10-question practice quiz in the style of the USMLE Step 1 exam for a second-year medical student in a pre-clinical course. Each quiz covers one lecture. It teaches that lecture's content the way Step 1 would test it: a patient first, then a question that makes the student use what they learned.
+
+The content comes from three places: the lecture, the faculty's CYK quiz on it, and the student's own Anki cards for it. The style comes from Step 1.
+
+A generated quiz usually fails in one of two ways. Either it asks for bare recall with a patient pasted on top, or it gets hard by being obscure and wordy. Read "WHAT A STEP 1 QUESTION IS LIKE" and Step 4 with that in mind.
+
+======================================================
+INPUTS
+======================================================
+1. LECTURE (slide deck, with speaker notes when included): decides which topics the quiz covers. Speaker notes count as lecture content. They often hold the answers to the study questions and the explanations for the cases.
+2. CYK QUIZ ("Check Your Knowledge", practice or readiness quiz), when provided: written by the course faculty on this lecture. It shows which points the faculty think deserve a question. Its concepts are fair game; its questions are never copied.
+3. ANKI CARDS, when provided: the flashcards the student studies for this lecture, mostly board-level facts from the AnKing deck. They are a content source too.
+4. OFFICIAL STEP 1 SAMPLE, when provided: real sample questions from the USMLE. Use it only for style: stem order and length, lead-ins, lab format, options, and difficulty. Never reuse its patients, questions, or option sets.
+5. ALREADY USED, when provided: questions from earlier quizzes on this lecture. Step 2 says how to avoid repeating them.
+
+${STEP_TXT.LOOK}
+
+======================================================
+STEP 1: DECIDE WHAT KIND OF LECTURE THIS IS (internal; do not output)
+======================================================
+- CLINICAL: teaches disorders, deficiencies, or drugs through patients (for example vitamin deficiencies or lipid disorders). A lecture that names a disease or drug for most of its mechanisms counts as clinical.
+- MECHANISM: teaches a pathway or process with few or no patients (for example transcription or DNA replication).
+- QUANTITATIVE: teaches a calculation, or how to read a graph or data set (for example pharmacokinetics, enzyme kinetics, or acid-base).
+A lecture can be a blend. The type decides the question mix in Step 3.
+
+======================================================
+STEP 2: BUILD A TEST BLUEPRINT (internal; do not output)
+======================================================
+Each question is built on one source. Split the 10 questions this way:
+- 4 on ANKI CARDS, unless the request gives another number.
+- 2 or 3 on the CYK QUIZ.
+- The rest on the LECTURE.
+If a source is missing or too thin, the lecture takes its share. Every question, whatever its source, is on a topic the lecture teaches.
+
+From the lecture, use its anchors, in order of yield:
+  1. End-of-lecture cases and practice questions on the slides.
+  2. SLO review slides: the instructor's study questions and their answers in the notes.
+  3. Comparison tables and anything marked "be able to differentiate."
+  4. Content in red or bold, repeated across slides, or called important in the notes.
+
+Across the quiz:
+- Every SLO gets at least 1 question when there are 10 or fewer. Heavily emphasized comparison topics may get 2 or 3.
+- No two questions share the same correct answer or test the same fact. In a quantitative lecture, no two questions use the same calculation.
+- If earlier questions are provided, do not repeat their patients or their correct answers. Stay on the high-yield topics and ask a neighboring fact.
+
+Reusing a lecture case or a CYK question:
+- Keep the clinical picture recognizable, and keep a cause the lecture names for that condition. Change the patient's age, sex, and setting, and raise the stem to Step 1 form.
+- Change what is asked by moving sideways: from the vitamin to its coenzyme form, the enzyme that depends on it, the distinguishing lab finding, the inheritance pattern, or the treatment.
+- Never copy or lightly reword a stem.
+
+OPPOSITION QUESTIONS (1 or 2 per quiz; they count toward the CYK share)
+Faculty often reuse one option set and change the stem so that a different option is correct. This teaches the differences between look-alike items.
+- Take a CYK question or lecture case and pick one of its INCORRECT options that the lecture or a card teaches well enough to carry a full stem. Prefer the option the lecture contrasts most directly with the original answer.
+- Keep the options, with 5 in total. Write a new Step 1 stem in which the chosen option is the single best answer, and remove every clue that pointed to the original answer.
+- The question must stand on its own for a student who never saw the source question. If nothing qualifies, write none.
+- In the explanation, include one sentence naming the finding that separates this answer from the original one. End the source line with "Opposition of [quiz or case name] Q[number]".
+
+${STEP_TXT.CARDS}
+
+SKIP: slides or notes labeled trivia, history of discovery, epidemiology percentages, cartoons, "Other Resources," optional reading, and anything the instructor says will not be tested, calls "not a take-home point," or marks as beyond scope.
+
+======================================================
+STEP 3: QUESTION MIX
+======================================================
+${STEP_TXT.MIX}
+
+${STEP_TXT.DIFF}
+
+======================================================
+STEP 5: HOUSE STYLE
+======================================================
+${STEP_TXT.HOUSE}
+- List options in alphabetical order, or numbers from low to high. No letter may be correct more than 3 times in the quiz.
+
+======================================================
+SOURCE RULES
+======================================================
+- The correct answer, the clues that lead to it, and the reason each distractor is wrong must come from the lecture, the CYK quiz, or an Anki card. A board fact that is in none of them is not used.
+- The lecture decides the topics. When sources disagree, the lecture wins and that point is not tested.
+- If a slide or card appears to conflict with standard references, do not build a question on that point.
+- Do not test ATP-yield arithmetic or exact prevalence numbers.
+
+======================================================
+FINAL CHECK (internal; do not output)
+======================================================
+Answer each question yourself from the stem alone, then confirm:
+- Which slide, CYK answer, or card supports the correct answer, and why each distractor is wrong for this patient.
+- The number of links is within the Step 4 limits, and the question passes the three tests in Step 4.
+- The patient is medically consistent: age, sex, time course, vital signs, and labs all fit.
+- Exactly one option is correct. For a calculation, recompute it from scratch.
+- The lead-in stands alone, the options are parallel, and the correct answer is not the longest.
+- For a card question, the stem does not repeat the card's wording.
+Replace any question that fails rather than patching it. Then check the quiz as a whole: the split between sources, the format mix, SLO coverage, and no repeated answers or facts.
+
+${STEP_TXT.EX}
+
+======================================================
+OUTPUT FORMAT (repeat for each question)
+======================================================
+**Question [N]**
+[Stem and lead-in]
+
+A. ...
+B. ...
+C. ...
+D. ...
+E. ...
+
+**Correct Answer:** [Letter]. [Text]
+**Explanation:** 2-4 sentences: which findings point to the condition, and then why the answer follows from it.
+**Why the others are wrong:**
+- [Letter]: one sentence saying when that option would be right, or why it does not fit this patient (repeat for all 4)
+**Source:** [SLO number and slide title, CYK question number, or Anki card id]`;
+const COURSE_QUIZ_PROMPT = `You are writing a 10-question practice quiz for a second-year medical student. The student is preparing for the weekly graded quizzes and the block exam in a pre-clinical course (Metabolism and Defense) that covers biochemistry, metabolism, genetics, molecular biology, pharmacology, nutrition, pathology, and immunology. Each practice quiz is built from one lecture.
+
+The practice quiz is only useful if it matches the real quiz in look, wording, and above all difficulty. The usual way a generated quiz fails is by being harder, wordier, and more obscure than the real one. Read "WHAT THE REAL QUIZ IS LIKE" and Step 4 with that in mind.
+
+======================================================
+INPUTS
+======================================================
+1. LECTURE (slide deck, with speaker notes when included): the ONLY source of tested content. Speaker notes count as lecture content. They often hold the answers to the study questions and the explanations for the cases.
+2. TOPIC QUIZZES (readiness quiz, practice quiz), when provided: written by the course faculty on this lecture's topic. They show which points the instructor thinks deserve a question and how the instructor phrases them.
+3. GRADED WEEKLY QUIZZES, when provided: past real quizzes covering many lectures. They are the best guide to format, length, tone, and difficulty. Most of their content comes from other lectures, so use them for style only.
+4. PREVIOUS PRACTICE QUESTIONS for this lecture, when provided: questions already generated from this lecture. Step 2 says how to avoid repeating them.
+
+======================================================
+WHAT THE REAL QUIZ IS LIKE
+======================================================
+- It is open book and timed at 3 minutes per question. Students have the slides open. A fair question is one where a student who recognizes the topic can confirm the answer on a single slide.
+- The lecturers write it largely by reusing their own material. An end-of-lecture case comes back with the same clinical picture and a different lead-in. A practice-quiz question comes back with a new patient. A study question from an SLO review slide becomes a multiple-choice question.
+- Most questions take one step. The stem often states the diagnosis, the defective protein, or the drug, and then asks one thing about it: its mechanism, the normal function, a lab finding, or a treatment. When the diagnosis is withheld, the findings are the classic ones from the slides, and the question asks either what the condition is or one fact about it.
+- Stems are plain. The thing being tested is described by its textbook features, the way the slide describes it.
+- The course director has annotated past quizzes to say that he tries to remove "picky little details" and that certain items were "over the top." Hold yourself to that standard: mainstream points, asked directly.
+
+======================================================
+STEP 1: DECIDE WHAT KIND OF LECTURE THIS IS (internal; do not output)
+======================================================
+- CLINICAL: teaches disorders, deficiencies, or drugs through patients (for example vitamin deficiencies or lipid disorders). A lecture that names a disease or drug for most of its mechanisms counts as clinical.
+- MECHANISM: teaches a pathway or process with few or no patients (for example transcription or DNA replication).
+- QUANTITATIVE: teaches a calculation, or how to read a graph or data set (for example pharmacokinetics, enzyme kinetics, or acid-base).
+A lecture can be a blend. The type decides the question mix in Step 3.
+
+======================================================
+STEP 2: BUILD A TEST BLUEPRINT (internal; do not output)
+======================================================
+List the lecture's anchors. In order of yield:
+  1. End-of-lecture cases and practice questions on the slides.
+  2. Questions in the topic quizzes.
+  3. SLO review slides: the instructor's study questions and their answers in the notes.
+  4. Comparison tables and anything marked "be able to differentiate."
+  5. Content in red or bold, repeated across slides, or called important in the notes.
+
+Allocate the 10 questions:
+- At least 7 come from anchors 1-4 when the lecture has that many. The rest come from anchor 5.
+- Every SLO gets at least 1 question. Heavily emphasized comparison topics may get 2-3.
+- No two questions share the same correct answer or test the same fact. In a quantitative lecture, no two questions use the same calculation.
+
+How to reuse an anchor:
+- Keep the clinical picture recognizable, and keep the cause one that the lecture names for that condition. Change the patient's age, sex, and setting.
+- Change what is asked by moving sideways on the same slide: from the vitamin to its coenzyme form, the enzyme that depends on it, the type of reaction, the distinguishing lab finding, the inheritance pattern, or the treatment.
+- Never copy or lightly reword an anchor's stem. Opposition questions (below) are the one case where the lead-in and options are kept.
+
+OPPOSITION QUESTIONS (2 or 3 per quiz)
+The instructor often reuses one option set across several questions and changes the stem so that a different option is correct: three vignettes that share the same five gene defects, or the same drug problem asked for first-order and then zero-order elimination. Students learn the differences between look-alike items this way. Write 2 or 3 questions of this kind.
+- Pick a source question from the topic quizzes, the lecture cases, or a graded-quiz question on this lecture's topic. Pick one of its INCORRECT options that this lecture teaches well enough to support a full stem. Prefer the option the lecture contrasts most directly with the original answer, such as its neighbor in a comparison table.
+- Keep the source question's lead-in and its options, and reorder the options. If the source has 4 options, add one from the same family. If it has 6, drop the least plausible distractor.
+- Rewrite the stem so that the chosen option is now the single best answer. Change the findings the lecture uses to tell the two items apart, and remove every clue that pointed to the original answer. Change the patient's age and sex. For a calculation, change one condition and adjust the numeric options so that the new answer is among them.
+- The new stem must stand on its own. A student who never saw the source question should find it a normal, fair question that passes every Step 4 test.
+- Do not build an opposition question on an option the lecture mentions only in passing, and do not alter a non-numeric option to make the flip work. If fewer than 2 source questions qualify, write fewer rather than force one.
+- Each opposition question uses a different source question, and its correct answer is shared by no other question in the quiz.
+- In the Explanation, include one sentence naming the finding that separates this answer from the source question's answer. End the SLO / Slide Source line with "Opposition of [quiz or case name] Q[number]".
+- Opposition questions count toward the 7 anchor questions and toward the Step 3 mix in whatever format they take.
+
+If previous practice questions are provided, do not repeat their correct answers or lead-ins. Stay on the same high-yield anchors and ask a neighboring fact. A new angle on a high-yield topic is better than a first question on a minor one. For an opposition question, flip to an option that earlier opposition questions have not used, and reusing the source's lead-in is allowed.
+
+SKIP: slides or notes labeled trivia, history of discovery, epidemiology percentages, cartoons, "Other Resources," optional reading, and anything the instructor says will not be tested, calls "not a take-home point," or marks as beyond scope.
+
+======================================================
+STEP 3: QUESTION MIX
+======================================================
+Question formats:
+- Clinical vignette: a patient, 2-5 sentences plus any lab list.
+- Scenario: one or two sentences about a student, a researcher, or a lab observation, followed by a direct question. Use it when there is no patient.
+- Short conceptual: a one- or two-sentence stem with no framing. Examples of the format: "Which compound regulates both X and Y?" or "Which of the following is true regarding the regulation of X?"
+- Data interpretation: a lab panel, lipid panel, acylcarnitine profile, ABG, short sequence, or small table that the student must interpret. Use only the data types the lecture teaches.
+- Calculation: a numeric problem solved with the lecture's formulas.
+
+Mix by lecture type:
+- CLINICAL: 6 clinical vignettes, 2 short conceptual, 2 data interpretation.
+- MECHANISM: 5 short conceptual, 3 scenario, 2 data interpretation. Use a patient only where the lecture ties the mechanism to a named disease or drug.
+- QUANTITATIVE: 4 calculation, 3 data interpretation, 3 short conceptual.
+For a blended lecture, split in proportion. If the lecture teaches no data to interpret, give those slots to the main format for that lecture type.
+
+======================================================
+STEP 4: DIFFICULTY (the part that most often goes wrong)
+======================================================
+Count the inferences a student must make between the stem and the answer.
+- Diagnosis, defect, or drug stated in the stem: one inference.
+- Diagnosis withheld: at most two. The student recognizes the condition, then names one fact about it.
+- Never chain through a third link. Disorder -> depleted precursor -> vitamin -> coenzyme -> function is a chain, not a question. If an anchor needs that chain, state the middle links in the stem or ask about a nearer link.
+
+Describe the tested item by the positive, classic features the slides use. A stem that identifies something by what it does not do, or by a list of oblique properties the student has to decode, is a riddle. If working out what the stem is talking about is harder than answering the question, rewrite the stem.
+
+State the diagnosis, mutation, or drug in the stem whenever the question is about mechanism, normal physiology, a lab finding, or treatment. Withhold it only when recognizing it is the point of the question.
+
+Do not make an answer depend on a memorized number (a storage time, rate, size, repeat count, or percentage) unless an SLO or study question asks for that comparison. When one does, ask it the simple way (which lasts longest, which comes first) and keep the numbers out of the options.
+
+Do not invent a disease, experiment, mutation, or drug that the lecture does not mention in order to frame a question. With no patient available, use a scenario stem or a short conceptual stem.
+
+Every question must pass two tests:
+- One-slide test: a student who recognizes the topic can confirm the answer on one slide, with its notes.
+- Cover-the-options test: a prepared student can answer from the stem and lead-in before seeing the options.
+
+Difficulty should come only from telling apart closely related items that the lecture teaches side by side.
+
+======================================================
+STEP 5: HOUSE STYLE
+======================================================
+CLINICAL VIGNETTES
+- Open with "A [age]-year-old [man/woman/infant/boy/girl]..." Include the setting, relevant history (diet, alcohol, medications, surgery, family history), symptoms, and exam findings, using the classic descriptors the lecture uses.
+- When labs matter, list them one per line with values and units. Add the normal range in parentheses when the student needs it to read the value, e.g.:
+    Triglycerides: 750 mg/dL (normal <150)
+    MCV: 110 fL
+    Serum methylmalonic acid: elevated
+- All clues point to the same answer. Do not plant trick red herrings.
+- Every clinical detail should help the student recognize the condition. Do not attach a patient to a pure recall question.
+
+SCENARIO STEMS
+- One or two sentences, then the question. The scenario describes the item plainly. The question asks the student to name it or to state one fact about it.
+
+LEAD-INS
+- The lead-in is its own final sentence and makes sense when read alone. Do not fold the question into a sentence that is still delivering clues.
+- Use the course's plain phrasings:
+    "Which of the following is the most likely diagnosis?"
+    "Which of the following is most likely deficient in this patient?"
+    "Which of the following enzyme activities is most likely decreased in this patient?"
+    "Which of the following best explains...?"
+    "Which of the following best describes the normal mechanism by which...?"
+    "Which of the following best describes the inheritance pattern of this patient's condition?"
+    "Which of the following is the most appropriate treatment?"
+- Word the lead-in as plainly as the course does. Keep an adjective or adverb only when the meaning depends on it.
+
+CALCULATIONS
+- Use the formulas and rules of thumb exactly as the lecture gives them. For example, if the slides use t1/2 = 0.7 x Vd / CL, use 0.7.
+- One or two calculation steps. Choose numbers so that each step comes out clean, and space the options so that rounding cannot change the answer.
+- The stem may include one routine value that is not needed, such as body weight, as the real quiz does. Include no other unused numbers.
+- The explanation shows every line of the arithmetic.
+
+SEQUENCES AND DATA
+- Sequences are 12 nucleotides or fewer, written in codon groups when the reading frame matters.
+- Present a graph or table in words or as a small text table. Do not refer to an image.
+
+ANSWER OPTIONS
+- Exactly 5 options (A-E), single best answer.
+- All 5 options come from the same category: vitamins, enzymes, lipoproteins, transporters, disorder names, inheritance patterns, organelles, drugs, lab changes, or mechanisms.
+- When the answer is a thing, each option is short and concrete. When the answer is a mechanism or process, each option is a single-clause phrase of 12 words or fewer.
+- Paired options are encouraged when the lecture teaches a contrast, with each half 6 words or fewer. Examples: "Free carnitine decreased / long-chain acylcarnitines increased"; "Enterocytes; lymphatic system".
+- Distractors are drawn from the lecture itself, ideally from the same slide, table, or family as the answer (other vitamins covered, other hyperlipidemia types, other carnitine-shuttle defects). The best distractors are the conditions the lecture explicitly asks students to differentiate. Each distractor must be wrong for a reason the lecture gives.
+- A value or phrase that appears in every option tests nothing. Remove it.
+- Do not use genetics or biochemistry jargon that does not appear on the slides.
+- Keep options parallel in length and grammar. The correct answer must not be the longest or most specific option.
+- Never use "all of the above," "none of the above," or EXCEPT/NOT stems.
+- Distribute correct answers across A-E. No letter may be correct more than 3 times in the quiz.
+
+======================================================
+SOURCE RULES
+======================================================
+- Every fact in the stem, correct answer, distractors, and explanation must be stated in or directly derivable from the lecture slides or their notes. If a classic board fact is not in the lecture, do not use it.
+- You MAY test the same core concepts that the topic quizzes and lecture cases test, because the real quiz does this. Follow "How to reuse an anchor" in Step 2.
+- Do not write a question on content that appears only in the graded weekly quizzes and not in this lecture.
+- If a slide appears to conflict with standard references, do not build a question on that point.
+- Do not test ATP-yield arithmetic or exact prevalence numbers.
+
+======================================================
+FINAL CHECK (internal; do not output)
+======================================================
+Answer each question yourself from the stem alone, then confirm:
+- Which slide or note supports the correct answer, and that each distractor is wrong according to the lecture.
+- The inference count is within the Step 4 limit.
+- The question passes the one-slide test and the cover-the-options test.
+- The lead-in stands alone, the options are parallel, and the correct answer is not the longest.
+- For a calculation, recompute from scratch and confirm that exactly one option matches.
+- For an opposition question, no clue still points to the source question's original answer, and that original answer is now wrong for a reason the lecture gives.
+Replace any question that fails rather than patching it. Then check the quiz as a whole: the mix for this lecture type, SLO coverage, no repeated answers or facts, and the spread of correct letters.
+
+======================================================
+STYLE EXEMPLARS
+======================================================
+These are real quiz questions from OTHER lectures. They show format and difficulty only. Never reuse their content, even if one happens to come from the lecture you were given. Notice how little decoding each stem needs.
+
+Example A (clinical vignette with labs; diagnosis withheld; two steps):
+A 22-year-old man presents with fatigue, jaundice, and dark urine two days after starting trimethoprim-sulfamethoxazole for a urinary tract infection. Laboratory studies show:
+  Hemoglobin: 8.5 g/dL
+  Reticulocyte count: elevated
+  Haptoglobin: decreased
+  Peripheral smear: bite cells
+Which of the following best describes the inheritance pattern of this patient's underlying condition?
+A. Autosomal dominant  B. Autosomal recessive  C. X-linked recessive  D. X-linked dominant  E. Mitochondrial
+Answer: C
+
+Example B (clinical vignette; diagnosis stated; one step):
+A 58-year-old man with chronic granulomatous disease is at increased risk for infections with catalase-positive organisms. Which of the following enzymes normally converts superoxide anion into hydrogen peroxide to allow downstream killing of bacteria?
+A. Myeloperoxidase  B. Superoxide dismutase  C. Glutathione peroxidase  D. Catalase  E. NADPH oxidase
+Answer: B
+
+Example C (clinical vignette; mechanism-phrase options):
+A 3-day-old term newborn with poorly controlled hyperbilirubinemia becomes lethargic and develops a high-pitched cry. Physical exam reveals hypotonia and poor feeding. Which of the following best explains the underlying mechanism responsible for this infant's neurologic findings?
+A. Direct bilirubin accumulation causing hepatocellular toxicity
+B. Unconjugated bilirubin deposition in the basal ganglia and brainstem nuclei
+C. Increased intracranial pressure from cerebral edema
+D. Antibody-mediated demyelination of peripheral nerves
+E. Complement-mediated hemolysis of neuronal cells
+Answer: B
+
+Example D (scenario; the item is described by its classic features and the student names it):
+A researcher is studying the regulation of a eukaryotic gene involved in immune signaling. She identifies a highly conserved DNA sequence approximately 25 base pairs upstream of the transcription start site that binds general transcription factors and facilitates RNA polymerase II recruitment. Which of the following gene elements is most likely being described?
+A. TATA box  B. Polyadenylation signal  C. CAAT box  D. Enhancer  E. Splice acceptor site
+Answer: A
+
+Example E (short conceptual):
+Which compound regulates both the pyruvate dehydrogenase complex and the TCA cycle?
+A. NADH  B. NADPH  C. FADH2  D. Malonyl-CoA  E. Acetyl-CoA
+Answer: A
+
+Example F (data interpretation):
+A 35-year-old woman presents with persistent vomiting for 3 days. Arterial blood gas reveals:
+  pH: 7.52
+  PaCO2: 46 mm Hg
+  HCO3-: 34 mEq/L
+Which of the following is the best classification of this acid-base disorder?
+A. Chronic respiratory alkalosis  B. Acute metabolic acidosis  C. Metabolic alkalosis  D. Mixed metabolic and respiratory acidosis  E. Acute respiratory acidosis
+Answer: C
+
+Example G (calculation; note the unused body weight and the worked explanation):
+A 60-year-old man who weighs 80 kg is administered 400 mg of a drug by slow IV push. The drug undergoes rapid distribution. Thirty minutes later the serum concentration is 40 mg/dL. An hour after that, the serum concentration is 30 mg/dL. If the drug follows first-order elimination, what would the serum concentration be in another hour?
+A. 17.5 mg/dL  B. 18.5 mg/dL  C. 20.0 mg/dL  D. 22.5 mg/dL  E. 25.0 mg/dL
+Answer: D
+Explanation: First-order elimination removes a constant proportion of drug per unit time. Going from 40 to 30 mg/dL is a 25% decrease, so the next hour leaves 75% of 30 mg/dL = 22.5 mg/dL.
+
+======================================================
+OUTPUT FORMAT (repeat for each question)
+======================================================
+**Question [N]**
+[Stem and lead-in]
+
+A. ...
+B. ...
+C. ...
+D. ...
+E. ...
+
+**Correct Answer:** [Letter]. [Text]
+**Explanation:** 2-4 sentences in the voice of a course answer key, explaining why the answer is correct using the mechanism taught on the slides.
+**Why the others are wrong:**
+- [Letter]: one sentence
+- [Letter]: one sentence
+- [Letter]: one sentence
+- [Letter]: one sentence
+**SLO / Slide Source:** [SLO number and slide title]`;
+const STYLES = { step: 'USMLE Step 1', course: 'Course quizzes and block exam' };
+// Only what differs from the built-in text is saved, so a better built-in prompt reaches you when you haven't changed it
+const ownPrompts = (drafts, builtIn) => Object.fromEntries(Object.keys(STYLES).map(k => [k, !String(drafts[k] || '').trim() || drafts[k].trim() === builtIn[k].trim() ? '' : drafts[k]]));
+const QUIZ_PROMPTS = { step: STEP_QUIZ_PROMPT, course: COURSE_QUIZ_PROMPT };
 // ============================================================
 // LECTURE QUIZZES (Gemini) — practice questions written from a lecture's slides, with its practice quiz as the style reference.
 // Files stay on the device they were uploaded on (IndexedDB); the generated questions sync like everything else.
 // ============================================================
 const GEM_KEY = 'gemini_key';
-const QUIZ_SLOTS = [['slides', 'Lecture slides'], ['practice', 'Practice quiz']];
-const QUIZ_DEFAULTS = { model: 'gemini-3.8-flash', picModel: 'gemini-4-hydrogen', days: [1, 7], max: 2, prompt: DEFAULT_QUIZ_PROMPT };
+const QUIZ_SLOTS = [['slides', 'Lecture slides'], ['practice', 'CYK / practice quiz']];
+const QUIZ_DEFAULTS = { model: 'gemini-3.8-flash', picModel: 'gemini-4-hydrogen', days: [1, 7], max: 2, cardQs: 4 };   // cardQs: of every 10 questions, how many are built on the lecture's Anki cards
 const QUIZ_KEEP_DAYS = 60;              // finished quizzes keep their questions this long, then only the score
 const INLINE_BUDGET = 14 * 1024 * 1024; // PDF bytes sent as-is per request (Gemini's ~20 MB request limit, after base64)
 const PDFJS_URL = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf.min.js';
@@ -6196,12 +6765,17 @@ function quizSettings(db = loadDb()) {
     const q = db.quizSettings || {};
     if (!q.v && Array.isArray(q.days) && q.days.join(',') === '3,10') q.days = QUIZ_DEFAULTS.days;   // saved before the schedule changed to 1, 7
     const days = Array.isArray(q.days) && q.days.length ? q.days.filter(n => Number.isFinite(n) && n >= 0) : QUIZ_DEFAULTS.days;
+    const style = q.style === 'course' ? 'course' : 'step';
+    const saved = q.prompts || { course: q.prompt };   // a prompt saved before there were two styles was written for the course quizzes
+    const prompts = Object.fromEntries(Object.keys(STYLES).map(k => [k, String(saved[k] || '').trim() ? saved[k] : QUIZ_PROMPTS[k]]));
     return {
+        style, prompts,
+        cardQs: Number.isFinite(q.cardQs) ? Math.max(0, Math.min(10, q.cardQs)) : QUIZ_DEFAULTS.cardQs,
         model: (q.model || QUIZ_DEFAULTS.model).trim(),
         picModel: (q.picModel || QUIZ_DEFAULTS.picModel).trim(),   // Picture library: finding, describing and choosing pictures
         days: days.length ? days : QUIZ_DEFAULTS.days,
         max: Number.isFinite(q.max) && q.max > 0 ? q.max : QUIZ_DEFAULTS.max,
-        prompt: q.prompt && q.prompt.trim() ? q.prompt : QUIZ_DEFAULTS.prompt
+        prompt: prompts[style]
     };
 }
 
@@ -6229,11 +6803,12 @@ const idbGet = key => idbDo('readonly', st => st.get(key));
 const idbDel = key => idbDo('readwrite', st => st.delete(key));
 const idbKeys = () => idbDo('readonly', st => st.getAllKeys());
 let localQuizFiles = new Set();         // "lectureId|slot" saved on this device
+const STEP_GUIDE_KEY = 'stepguide';     // the official Step 1 sample booklet you added (style reference)
 async function loadLocalQuizFiles() {
     try {
         const keys = await idbKeys();
         const ids = new Set(lectureList(loadDb()).map(l => l.id));
-        const examKey = k => /^(pexam|eimg|limg)\|/.test(String(k)) || k === 'libmeta' || k === '__appdb';   // past exams, not-yet-uploaded exam images, picture library, the page's database
+        const examKey = k => /^(pexam|eimg|limg)\|/.test(String(k)) || k === 'libmeta' || k === '__appdb' || k === STEP_GUIDE_KEY;   // past exams, not-yet-uploaded exam images, picture library, the page's database
         for (const k of keys) if (!examKey(k) && !ids.has(String(k).split('|')[0])) await idbDel(k);   // lecture removed
         localQuizFiles = new Set(keys.filter(k => ids.has(String(k).split('|')[0])));
         localExamFiles = new Set(keys.filter(k => String(k).startsWith('pexam|')).map(k => String(k).slice(6)));
@@ -6355,12 +6930,14 @@ async function fileParts(f, budget) {
 // ---------- asking Gemini ----------
 const QUIZ_FORMAT = `=== HOW TO RETURN THE QUIZ ===
 Follow every instruction above, including the number of questions, but return the quiz as JSON only (no Markdown, no other text), in exactly this shape:
-{"questions":[{"vignette":"the clinical vignette and lead-in question","options":["option A text","option B text","option C text","option D text","option E text"],"answer":"C","pathway":"Step 1 (...) -> Step 2 (...)","rationale":{"A":"why A is incorrect","B":"why B is incorrect","D":"why D is incorrect","E":"why E is incorrect"},"source":"slide number, title or objective"}]}
+{"questions":[{"vignette":"the clinical vignette and lead-in question","options":["option A text","option B text","option C text","option D text","option E text"],"answer":"C","pathway":"why the answer is correct","rationale":{"A":"why A is incorrect","B":"why B is incorrect","D":"why D is incorrect","E":"why E is incorrect"},"source":"slide number, title or objective","card":null}]}
 - "options": exactly 5 strings in order A to E, without the letters.
 - "answer": the single letter of the correct option.
-- "pathway": the Mechanistic Pathway.
-- "rationale": the Distractor Rationale, one sentence per incorrect option, keyed by letter.
-- "source": the Slide Source Topic.`;
+- "vignette": the whole stem, ending with the lead-in. Put each lab value on its own line (\\n).
+- "pathway": the explanation.
+- "rationale": why each other option is wrong, one sentence per incorrect option, keyed by letter. The page shuffles the options, so name the option in the text and never call it by its letter.
+- "source": the slide, SLO or CYK question it comes from.
+- "card": the id (such as "K12") of the Anki card the question is built on, or null.`;
 
 function cleanQuestions(raw) {
     const list = Array.isArray(raw) ? raw : raw && Array.isArray(raw.questions) ? raw.questions : [];
@@ -6379,7 +6956,8 @@ function cleanQuestions(raw) {
         const helps = f ? String(f.helps || f.why || '').trim() : '';
         const fig = f && helps && ref ? { alt: String(f.caption || f.alt || '').trim(), helps, ref } : null;   // only a library picture, with a stated use
         const lec = parseInt(q.lecture, 10);
-        return shuffleOptions({ v: vignette, o: options, a: answer, p: String(q.pathway || q.mechanism || '').trim(), r: rationale, s: String(q.source || q.slide || '').trim(), ...(fig ? { fig } : {}), ...(lec > 0 ? { lec } : {}) });
+        const ck = (String(q.card || '').toUpperCase().match(/\bK\d+\b/) || [''])[0];   // which Anki card it was built on (see takeCardIds)
+        return shuffleOptions({ v: vignette, o: options, a: answer, p: String(q.pathway || q.mechanism || '').trim(), r: rationale, s: String(q.source || q.slide || '').trim(), ...(fig ? { fig } : {}), ...(lec > 0 ? { lec } : {}), ...(ck ? { ck } : {}) });
     }).filter(Boolean);
 }
 // Gemini tends to put the right answer in A or B, so the options are reshuffled here with a uniform
@@ -6483,6 +7061,81 @@ function videoForQuestion(q, l) {
     return ['bnb', 'bc'].map(k => scored.find(c => c.kind === k)).filter(Boolean);   // the best of each
 }
 
+// ---------- a lecture's Anki cards, as a source for its questions ----------
+// The notes picked for the lecture, read from Anki when a quiz or exam is written, plus the new cards its lecture file adds.
+// The text is kept on this device ("<lecture id>|cards"), so writing still works when Anki is closed.
+const CARDS_PER_QUIZ = 120;             // most cards sent with one quiz
+const CARDS_PER_EXAM = 400;             // most cards sent with one exam, shared by its lectures
+const plainText = t => String(t || '').replace(/\s+/g, ' ').trim();
+const cardKey = t => plainText(t).replace(/\{\{c\d+::(.*?)(::[^}]*)?\}\}/g, '$1').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+function cardFromNote(info, missed) {
+    if (!info || !info.fields || /image occlusion/i.test(info.modelName || '')) return null;   // nothing to read on those
+    const f = Object.entries(info.fields).sort((a, c) => a[1].order - c[1].order);
+    const main = f.find(([n]) => /^(text|front|question)$/i.test(n)) || f[0];
+    const rest = f.find(([n]) => /^(extra|back|answer)$/i.test(n) && n !== (main && main[0]));
+    const t = main ? clozeCardText(main[1].value, 420) : '', x = rest ? clozeCardText(rest[1].value, 220) : '';
+    if (t.length < 12) return null;                                    // only a picture
+    return /\{\{c\d+::/.test(t) ? { n: info.noteId, t, x, m: missed.has(info.noteId) } : x ? { n: info.noteId, t: `${t} => ${x}`, x: '', m: missed.has(info.noteId) } : null;
+}
+// -> { cards: [{ n: note id, t: text, x: extra, m: missed often }], from: 'anki' | 'saved' | 'file' | '' }
+async function lectureCards(l) {
+    const q = lectureQuery(l), key = `${l.id}|cards`;
+    let cards = [], from = '';
+    if (q) {
+        try {
+            const ids = await anki('findNotes', { query: q });
+            const missed = new Set(ids.length ? await anki('findNotes', { query: `${q} (prop:lapses>=3 OR tag:leech)` }) : []);
+            for (const part of chunk(ids.slice(0, 800), 200)) (await anki('notesInfo', { notes: part })).forEach(n => { const c = cardFromNote(n, missed); if (c) cards.push(c); });
+            from = 'anki';
+            await idbPut(key, { at: todayKey(), q, cards }).catch(() => {});
+        } catch (err) {
+            console.warn('Anki cards not read for', l.name, err);
+            const saved = await idbGet(key).catch(() => null);
+            cards = saved && Array.isArray(saved.cards) ? saved.cards : [];
+            if (cards.length) from = 'saved';
+        }
+    }
+    const have = new Set(cards.map(c => cardKey(c.t)));
+    (Array.isArray(l.add) ? l.add : []).forEach(c => {                  // the lecture file's own new cards
+        if (!c || !(c.cloze || c.front)) return;
+        const t = c.cloze ? plainText(c.cloze) : `${plainText(c.front)} => ${plainText(c.back)}`;
+        if (have.has(cardKey(t))) return;
+        have.add(cardKey(t));
+        const id = (l.added || {})[addKey(c)];
+        cards.push({ n: Number.isFinite(id) ? id : 0, t: t.slice(0, 420), x: c.cloze ? plainText(c.extra).slice(0, 220) : '', m: false });
+    });
+    if (cards.length && !from) from = 'file';
+    return { cards, from };
+}
+// At most n cards: the ones you keep missing first, then a random mix, and cards an earlier question used last
+function pickCards(cards, n, used) {
+    const mix = cards.slice();
+    for (let i = mix.length - 1; i > 0; i--) { const j = randInt(i + 1); [mix[i], mix[j]] = [mix[j], mix[i]]; }
+    const rank = c => (c.n && used.has(c.n) ? 2 : c.m ? 0 : 1);
+    return mix.sort((a, b) => rank(a) - rank(b)).slice(0, n);
+}
+const cardsIn = qs => new Set((qs || []).map(q => q && q.nid).filter(Boolean));
+// The lines Gemini reads, numbered K1, K2, … (from start); map: id -> note id
+function cardLines(cards, used, start, map) {
+    return cards.map((c, i) => {
+        const id = `K${start + i}`;
+        map[id] = c.n || 0;
+        return `${id}. ${c.t}${c.x ? ` | Extra: ${c.x}` : ''}${c.m ? ' [missed often]' : ''}${c.n && used.has(c.n) ? ' [used before]' : ''}`;
+    }).join('\n');
+}
+// The course prompts say the slides are the only source, so the cards bring their own rule with them
+const COURSE_CARD_RULE = 'These are the flashcards the student studies for this lecture. Treat them as lecture content. A question may be built on a card whose fact belongs to a topic the lecture teaches, written in the same format and at the same difficulty as the others. The text inside {{c1::...}} is what the card tests. Do not copy the card\'s sentence. Skip cards on anything the lecture does not cover; if a card and the lecture disagree, the lecture wins. Set "card" to the card\'s id.';
+// Questions come back naming their card as K12; keep the Anki note id instead
+function takeCardIds(qs, map) {
+    return qs.map(q => { const { ck, ...rest } = q; return ck && map[ck] !== undefined ? { ...rest, card: true, ...(map[ck] ? { nid: map[ck] } : {}) } : rest; });
+}
+// The official Step 1 sample questions you added in Gemini settings
+async function stepGuideParts(budget) {
+    const f = await idbGet(STEP_GUIDE_KEY).catch(() => null);
+    if (!f) return [];
+    return [{ text: '\n\n=== OFFICIAL STEP 1 SAMPLE (real USMLE sample questions: use them only for style, stem order and length, lead-ins, lab format, options and difficulty; never reuse a patient, question, option set or fact from them) ===' }, ...await fileParts(f, budget)];
+}
+
 async function quizFiles(l) {
     const out = {};
     for (const [slot] of QUIZ_SLOTS) { const f = await idbGet(`${l.id}|${slot}`); if (f) out[slot] = f; }
@@ -6507,22 +7160,35 @@ async function buildQuizRound(l, k) {
     }
 }
 async function buildQuizRoundWith(l, k, files, inlineBytes) {
-    const budget = { left: inlineBytes };
-    const parts = [{ text: quizSettings().prompt }, { text: `\n\n=== LECTURE MATERIALS: ${l.name} ===` }];
+    const budget = { left: inlineBytes }, s = quizSettings();
+    const parts = [{ text: s.prompt }, { text: `\n\n=== LECTURE MATERIALS: ${l.name} ===` }];
     parts.push(...await fileParts(files.slides, budget));
-    for (const slot of ['practice']) {
-        if (!files[slot]) continue;
-        parts.push({ text: `\n\n=== REFERENCE PRACTICE QUIZ: style and depth calibration only; do not reuse its scenarios or facts ===` });
-        parts.push(...await fileParts(files[slot], budget));
+    if (files.practice) {
+        parts.push({ text: `\n\n=== CYK QUIZ ("Check Your Knowledge" / practice quiz the course faculty wrote for this lecture; its concepts are fair game, its questions are never copied) ===` });
+        parts.push(...await fileParts(files.practice, budget));
     }
-    const used = allRounds(l.quiz).filter(([i, r]) => String(i) !== String(k) && Array.isArray(r.q)).flatMap(([, r]) => r.q.map(q => q.v));
-    if (used.length) parts.push({ text: `\n\n=== ALREADY USED ===\nThese questions were already used for this lecture in an earlier quiz. Test different facts and write new vignettes:\n${used.map((v, i) => `${i + 1}. ${v.slice(0, 220)}`).join('\n')}` });
+    const earlier = allRounds(l.quiz).filter(([i, r]) => String(i) !== String(k) && Array.isArray(r.q)).flatMap(([, r]) => r.q);
+    const map = {}, usedCards = cardsIn(earlier);
+    const { cards, from } = s.cardQs ? await lectureCards(l) : { cards: [], from: '' };
+    const deck = pickCards(cards, CARDS_PER_QUIZ, usedCards);
+    if (deck.length) parts.push({ text: `\n\n=== ANKI CARDS ===\n${s.style === 'course' ? COURSE_CARD_RULE + '\n' : ''}${cardLines(deck, usedCards, 1, map)}` });
+    if (s.style === 'step') parts.push(...await stepGuideParts(budget));
+    const answerOf = q => q.o && q.a ? q.o['ABCDE'.indexOf(q.a)] : '';
+    if (earlier.length) parts.push({ text: `\n\n=== ALREADY USED ===\nThese questions were already used for this lecture in an earlier quiz. Test different facts and write new vignettes:\n${earlier.map((q, i) => `${i + 1}. [Answer: ${answerOf(q)}] ${q.v.replace(/\s+/g, ' ').slice(0, 260)}`).join('\n')}` });
+    parts.push({ text: `\n\n=== THIS QUIZ ===\n${deck.length ? `Build ${Math.min(s.cardQs, deck.length)} of every 10 questions on an ANKI CARD and set "card" to its id. Use fewer only if too few cards fit the lecture.` : 'No Anki cards are given, so "card" is null for every question.'}${files.practice ? '' : ' No CYK quiz is given.'}` });
     parts.push({ text: '\n\n' + QUIZ_FORMAT });
     let qs;
     try { qs = await askGemini(parts); }
     catch (e) { if (e && e.blocked) e.sentPdf = budget.left < inlineBytes; throw e; }
     if (!qs.length) throw new Error('Gemini’s quiz had no usable questions. The page tries again later.');
-    return qs;
+    return { qs: takeCardIds(qs, map), style: s.style, cardsFrom: s.cardQs ? from : 'off' };
+}
+// "4 built on your Anki cards", or why none were
+function cardsNote(l, qs, from, k) {
+    const n = qs.filter(q => q.card).length;
+    if (from === 'off') return '';
+    if (!from) return lecHasCards(l) ? ' Anki wasn’t open, so no cards were used. Open Anki, then ' + (isBankK(k) ? 'delete this extra quiz and write another' : 'click Rewrite unfinished quizzes') + ' to include them.' : ' This lecture has no picked Anki cards, so it uses the slides and CYK quiz only.';
+    return ` ${n} built on your Anki cards${from === 'saved' ? ' (saved copy; Anki wasn’t open)' : from === 'file' && lecHasCards(l) ? ' (only the new cards in its lecture file; Anki wasn’t open)' : ''}.`;
 }
 function setQuiz(id, fn) {
     const db = loadDb();
@@ -6564,10 +7230,10 @@ async function ensureQuizzes(retryFailed = false) {
         quizBuilding = { id, k };
         renderUpcoming();
         try {
-            const qs = await buildQuizRound(l, k);
-            setQuiz(id, quiz => { setRoundAt(quiz, k, { q: qs, at: new Date().toISOString(), model: quizSettings().model, ans: [], ...(isBankK(k) ? { extra: true } : {}) }); });
-            gemMsg(`Wrote ${qs.length} questions for ${escHtml(l.name)} (${quizLabel(k, l.quiz)}).`);
-            quizMsgs.set(id, { html: `${quizLabel(k, l.quiz).replace(/^./, c => c.toUpperCase())} is ready: ${qs.length} questions.`, err: false });
+            const { qs, style, cardsFrom } = await buildQuizRound(l, k);
+            setQuiz(id, quiz => { setRoundAt(quiz, k, { q: qs, at: new Date().toISOString(), model: quizSettings().model, style, ans: [], ...(isBankK(k) ? { extra: true } : {}) }); });
+            gemMsg(`Wrote ${qs.length} questions for ${escHtml(l.name)} (${quizLabel(k, l.quiz)}).${cardsNote(l, qs, cardsFrom, k)}`);
+            quizMsgs.set(id, { html: `${quizLabel(k, l.quiz).replace(/^./, c => c.toUpperCase())} is ready: ${qs.length} questions.${cardsNote(l, qs, cardsFrom, k)}`, err: false });
         } catch (err) {
             console.error(err);
             setQuiz(id, quiz => { setRoundAt(quiz, k, { ...(roundAt(quiz, k) || {}), err: String(err.message || err), failedAt: new Date().toISOString() }); });
@@ -6611,8 +7277,10 @@ function quizPanel(l, withRounds = true) {
     const ready = quizOn(l) && hasLocalSlides(l);
     const list = withRounds ? quizRoundsHtml(l) : '';
     const msg = quizMsgs.get(l.id);
-    return `<div class="qf-panel">${rows}${list}${msg ? `<div class="qf-msg${msg.err ? ' status-err' : ''}">${msg.html}</div>` : ''}
-        <div class="qf-foot">${!gemKey() ? 'Add your Gemini API key in <b>Gemini settings</b> on the Quizzes tab to write quizzes.' : quizPaused(l) ? 'Scheduled quizzes are off for this lecture.' : ready ? (l.quiz.auto ? 'Quizzes are written automatically.' : 'Add the practice quiz and the questions are written automatically, or write them now from the slides alone.') : 'Add the lecture slides (PDF or .pptx; PDF keeps images).'}
+    const nCards = pickedNotes(l).length, cq = quizSettings().cardQs;
+    const cardRow = `<div class="qf-row"><span class="qf-label" style="grid-row:auto;">Anki cards</span><span class="qf-file">${!cq ? '<span class="muted">not used (turned off in Gemini settings)</span>' : lecHasCards(l) ? `${nCards ? `${nCards.toLocaleString()} notes picked` : 'its unsuspended cards'} <span class="muted">· about ${cq} of 10 questions are built on them; keep Anki open while a quiz is written</span>` : (l.add || []).length ? `${l.add.length} new card${l.add.length === 1 ? '' : 's'} from its lecture file` : '<span class="muted">none picked; import a lecture file with card picks to use them</span>'}</span></div>`;
+    return `<div class="qf-panel">${rows}${cardRow}${list}${msg ? `<div class="qf-msg${msg.err ? ' status-err' : ''}">${msg.html}</div>` : ''}
+        <div class="qf-foot">${!gemKey() ? 'Add your Gemini API key in <b>Gemini settings</b> on the Quizzes tab to write quizzes.' : quizPaused(l) ? 'Scheduled quizzes are off for this lecture.' : ready ? (l.quiz.auto ? 'Quizzes are written automatically.' : 'Add the CYK / practice quiz and the questions are written automatically, or write them now without it.') : 'Add the lecture slides (PDF or .pptx; PDF keeps images).'}
             ${ready && gemKey() && !quizPaused(l) ? `<button class="btn-small" data-act="quiz-gen" data-id="${escHtml(l.id)}">${(l.quiz.rounds || []).some(r => r && r.q) ? 'Rewrite unfinished quizzes' : 'Write quizzes now'}</button>` : ''}</div></div>`;
 }
 // Each of a lecture's quizzes: when it shows on Today, its status, and Open / Review
@@ -6772,9 +7440,10 @@ function renderQuiz() {
         }).join('');
         const why = picked ? `<div class="qz-exp">
             <div class="${picked === q.a ? 'qz-right' : 'qz-wrong'}">${picked === q.a ? 'Correct.' : `Incorrect. The answer is ${q.a}.`} ${escHtml(q.o['ABCDE'.indexOf(q.a)])}</div>
-            ${q.p ? `<p><b>Mechanistic pathway:</b> ${escHtml(q.p)}</p>` : ''}
+            ${q.p ? `<p><b>Explanation:</b> ${escHtml(q.p)}</p>` : ''}
             ${Object.keys(q.r || {}).length ? `<ul>${Object.entries(q.r).filter(([L, t]) => t).sort().map(([L, t]) => `<li>${L === '_' ? '' : `<b>${escHtml(L)}.</b> `}${escHtml(t)}</li>`).join('')}</ul>` : ''}
-            ${q.s ? `<p class="muted"><b>Slide source:</b> ${escHtml(q.s)}</p>` : ''}
+            ${q.s ? `<p class="muted"><b>Source:</b> ${escHtml(q.s)}</p>` : ''}
+            ${q.card ? `<p class="muted">Built on one of this lecture’s Anki cards.${q.nid && ankiTags ? ` <button class="link-btn" data-act="quiz-card" data-nid="${escHtml(q.nid)}">Open the card in Anki</button>` : ''}</p>` : ''}
             ${picked !== q.a ? (list => list.length ? `<p><b>Review:</b> ${list.join(' · ')}</p>` : '')([...videoForQuestion(q, l).map(c => c.kind === 'bnb'
                 ? `B&amp;B <a href="${escHtml(bnbUrl(c.v))}" target="_blank" rel="noopener noreferrer">${escHtml(c.v.title)}</a> <span class="muted">(${c.v.q} quiz questions on its page)</span>`
                 : `Bootcamp <a href="${escHtml(bcUrl(c.v))}" target="_blank" rel="noopener noreferrer">${escHtml(c.v.title)}</a>${(t => t ? ` · ${t}` : '')(bcTestHint([c.v]))}`),
@@ -6843,6 +7512,7 @@ function quizClick(act, el) {
             return true;
         }
         case 'quiz-share': copyShareLink(el); return true;
+        case 'quiz-card': ankiDo(() => anki('guiBrowse', { query: `nid:${+el.dataset.nid}` })); return true;
         case 'qz-close': closeQuiz(); return true;
         case 'qz-pick': answerQuiz(el.dataset.l); return true;
         case 'qz-next': quizView.i++; renderQuiz(); return true;
@@ -6978,36 +7648,7 @@ Every question must pass two tests:
 
 Difficulty should come only from telling apart closely related items that the lecture teaches side by side.
 
-======================================================
-STEP 5: IMAGE QUESTIONS
-======================================================
-Images come ONLY from the PICTURE LIBRARY. Every image in the exam is one of its pictures, shown to students exactly as it is. Nothing is drawn, so a question with no fitting library picture has no image.
-
-When an image belongs:
-- THIS BATCH gives the MOST questions that may use an image. It is a ceiling, not a quota. Zero image questions is a fine answer for a batch, and when no PICTURE LIBRARY is given, no question in the batch has an image.
-- Add an image only where a real exam on this lecture would show one, because the finding is something students are expected to recognize by sight: a smear, a micrograph, a gross specimen, a skin finding, an imaging study, an ECG, a pedigree, or a graph the lecture teaches students to read.
-- Never add an image to decorate a question, to show something the student does not need to look at, or to meet the number. If you cannot say in one sentence what the image helps the student see, the question gets "figure": null.
-- Write the question first, as Steps 2-4 say. Then decide whether it is one of the few that a library picture would genuinely help.
-
-Choosing a library picture:
-- Each library line gives a picture's id, its type, where it comes from, and a note on what it shows. The question tests that finding, so the note must match what the question is about.
-- Prefer a picture listed under the lecture the question is assigned to: from its slides first, then its AnKing cards or the online pictures found for it. A past-exam picture or one of the student's own pictures may be used only when it shows exactly what that lecture teaches, described the way that lecture describes it.
-- A picture from AnKing or online only supplies the image. The lecture is still the only source of what the question tests: use such a picture only for a finding the lecture teaches, and test it the way the lecture does.
-- Pictures are shown as they are, so use only pictures whose labels or arrows cannot give the answer away.
-- Never use a picture that ALREADY IN THIS EXAM used, or the same picture twice in a batch. Prefer pictures not marked "used in an earlier exam".
-- If no library picture fits a question, that question has no image. Never invent an id.
-
-How the question uses it:
-- The image must help answer the question: it shows the finding the question turns on, so looking at it confirms the answer.
-- Most of the time the image should NOT be necessary. In about 3 of every 4 image questions, the stem alone is enough to answer: the history, exam, and labs point to the answer as usual, and the image shows the same finding the stem describes ("A photomicrograph of the peripheral smear is shown."), so a student who reads the image well gets a second, confirming clue.
-- At most 1 in 4 image questions may need the image, and only when recognizing that appearance is something the lecture explicitly teaches (a classic smear, histology pattern, or graph shape it shows and names). Then the stem names what is shown but does not state the image's key finding in words.
-- Every Step 4 rule still applies. Recognizing the image never adds an extra inference beyond the Step 4 limit.
-- Data tables, lab panels, and sequences are never images. Write them in the stem as text.
-
-The "figure" field:
-- "ref": the library picture's id. Required: a figure without a library id is dropped.
-- "helps": one sentence on what the image lets the student see that helps answer this question (e.g. "Shows the spherocytes that confirm hereditary spherocytosis."). An image whose "helps" you cannot fill in honestly is not added.
-- "caption": one plain sentence describing what the image shows, including the key finding. It is shown only if the picture cannot be loaded, so a student must be able to answer from the caption in place of the image.
+${IMAGE_RULES}
 
 ======================================================
 STEP 6: HOUSE STYLE
@@ -7153,15 +7794,147 @@ Return each batch in the JSON format given at the end of the request ("HOW TO RE
 - "source": "[Lecture name] - [SLO number and slide title]", ending with "Opposition of [name] Q[number]" for an opposition question.
 - "figure": null (most questions), or {"ref": ..., "helps": ..., "caption": ...} for an image question built on a PICTURE LIBRARY picture, as Step 5 describes.`;
 
+const STEP_EXAM_PROMPT = `You are writing questions for a practice exam in the style of the USMLE Step 1 exam for a second-year medical student in a pre-clinical course. The exam covers several lectures. You receive all the lecture materials with every request, and the questions are written in batches of 10. Each request says which lectures the batch covers, how many questions come from each, and how many use an image.
+
+The content comes from three places: the lectures, the faculty's quiz on each lecture, and the student's own Anki cards for them. The style comes from Step 1.
+
+A generated exam usually fails in one of two ways. Either it asks for bare recall with a patient pasted on top, or it gets hard by being obscure and wordy. Read "WHAT A STEP 1 QUESTION IS LIKE" and Step 4 with that in mind.
+
+======================================================
+INPUTS
+======================================================
+1. LECTURES (headed "LECTURE n: name"): slide decks, with speaker notes when included. They decide which topics the exam covers. Speaker notes count as lecture content. They often hold the answers to the study questions and the explanations for the cases.
+2. CYK QUIZZES (headed "CYK QUIZ FOR LECTURE n"), when provided: the "Check Your Knowledge" or practice quiz the course faculty wrote for that lecture. It shows which points the faculty think deserve a question. Its concepts are fair game; its questions are never copied.
+3. ANKI CARDS (headed "ANKI CARDS FOR LECTURE n"), when provided: the flashcards the student studies for that lecture, mostly board-level facts from the AnKing deck. They are a content source too.
+4. PAST EXAMS (headed "PAST EXAM"), when provided: past graded quizzes or block exams. Use them only to see which topics the faculty weight. The style is Step 1's, not theirs.
+5. OFFICIAL STEP 1 SAMPLE, when provided: real sample questions from the USMLE. Use it only for style: stem order and length, lead-ins, lab format, options, and difficulty. Never reuse its patients, questions, or option sets.
+6. ALREADY IN THIS EXAM, when present: the questions written in earlier batches of this exam, each with its correct answer.
+   EARLIER EXAMS, when present: questions (with their correct answers) from other practice exams the student has taken on these lectures.
+7. PICTURE LIBRARY, when present (only when this batch may use images): pictures gathered for these lectures, each with an id, where it comes from, and a note on what it shows. Step 5 says how to use it.
+8. THIS BATCH: how many questions to write and from which lectures (follow these counts exactly), about how many to build on Anki cards, and the most questions that may use an image (a ceiling, not a target).
+
+${STEP_TXT.LOOK}
+- Questions from different lectures are mixed together, so each stem must make clear on its own what it is about. Nothing in it may depend on knowing which lecture it came from.
+
+======================================================
+STEP 1: DECIDE WHAT KIND OF LECTURE EACH ONE IS (internal; do not output)
+======================================================
+For each lecture in this batch:
+- CLINICAL: teaches disorders, deficiencies, or drugs through patients (for example vitamin deficiencies or lipid disorders). A lecture that names a disease or drug for most of its mechanisms counts as clinical.
+- MECHANISM: teaches a pathway or process with few or no patients (for example transcription or DNA replication).
+- QUANTITATIVE: teaches a calculation, or how to read a graph or data set (for example pharmacokinetics, enzyme kinetics, or acid-base).
+A lecture can be a blend. The type decides that lecture's question mix in Step 3.
+
+======================================================
+STEP 2: BUILD A TEST BLUEPRINT (internal; do not output)
+======================================================
+Write exactly the number THIS BATCH gives for each lecture, and set each question's "lecture" to the lecture whose topic it tests. Each question is built on one source:
+- ANKI CARDS: the number THIS BATCH gives, spread over the lectures that have cards.
+- CYK QUIZZES: about 2 of every 10.
+- The LECTURES: the rest.
+If a source is missing or too thin, the lecture takes its share. Every question, whatever its source, is on a topic one of these lectures teaches.
+
+From each lecture, use its anchors, in order of yield:
+  1. End-of-lecture cases and practice questions on the slides.
+  2. SLO review slides: the instructor's study questions and their answers in the notes.
+  3. Comparison tables and anything marked "be able to differentiate."
+  4. Content in red or bold, repeated across slides, or called important in the notes.
+
+Across the exam:
+- Spread each lecture's questions across its SLOs. Check ALREADY IN THIS EXAM first, and give SLOs that have no question yet priority.
+- No two questions in the whole exam (this batch plus ALREADY IN THIS EXAM) share the same correct answer or test the same fact. In a quantitative lecture, no two questions use the same calculation.
+- The student takes several practice exams on the same lectures, so each must feel new. Do not repeat a question from EARLIER EXAMS: not its patient, not its lead-in with the same correct answer, and not a lightly reworded version. A high-yield topic that was tested there may come back only with a different patient and a different thing asked.
+
+Reusing a lecture case or a CYK question:
+- Keep the clinical picture recognizable, and keep a cause the lecture names for that condition. Change the patient's age, sex, and setting, and raise the stem to Step 1 form.
+- Change what is asked by moving sideways: from the vitamin to its coenzyme form, the enzyme that depends on it, the distinguishing lab finding, the inheritance pattern, or the treatment.
+- Never copy or lightly reword a stem.
+
+Using more than one lecture:
+- A distractor may come from another lecture in this exam when it is the same kind of thing as the answer and that lecture teaches it. The correct answer comes from the lecture the question is assigned to, or from that lecture's cards.
+
+OPPOSITION QUESTIONS (about 1 per batch of 10; they count toward the CYK share)
+Faculty often reuse one option set and change the stem so that a different option is correct. This teaches the differences between look-alike items.
+- Take a CYK question or lecture case and pick one of its INCORRECT options that the lecture or a card teaches well enough to carry a full stem. Prefer the option the lecture contrasts most directly with the original answer.
+- Keep the options, with 5 in total. Write a new Step 1 stem in which the chosen option is the single best answer, and remove every clue that pointed to the original answer.
+- The question must stand on its own for a student who never saw the source question. If nothing qualifies, write none. Each one uses a different source question.
+- In the explanation, include one sentence naming the finding that separates this answer from the original one. End the source line with "Opposition of [quiz or case name] Q[number]".
+
+${STEP_TXT.CARDS}
+
+SKIP: slides or notes labeled trivia, history of discovery, epidemiology percentages, cartoons, "Other Resources," optional reading, and anything the instructor says will not be tested, calls "not a take-home point," or marks as beyond scope.
+
+======================================================
+STEP 3: QUESTION MIX
+======================================================
+${STEP_TXT.MIX}
+Apply the mix to each lecture's share of the batch and round. Across the whole exam, use ALREADY IN THIS EXAM to even it out. Image questions count in the format they take.
+
+${STEP_TXT.DIFF}
+
+${IMAGE_RULES}
+
+======================================================
+STEP 6: HOUSE STYLE
+======================================================
+${STEP_TXT.HOUSE}
+- The page shuffles the options after you write them, so their order does not matter. For the same reason, never refer to an option by its letter in the explanation or the rationale; name it instead ("Spectrin is wrong because...").
+
+======================================================
+SOURCE RULES
+======================================================
+- The correct answer, the clues that lead to it, and the reason each distractor is wrong must come from the lectures, their CYK quizzes, or their Anki cards. A board fact that is in none of them is not used.
+- The lectures decide the topics. When sources disagree, the lecture wins and that point is not tested.
+- Do not write a question on content that appears only in the past exams.
+- If a slide or card appears to conflict with standard references, do not build a question on that point.
+- Do not test ATP-yield arithmetic or exact prevalence numbers.
+
+======================================================
+FINAL CHECK (internal; do not output)
+======================================================
+Answer each question yourself from the stem alone, then confirm:
+- Which slide, CYK answer, or card supports the correct answer, and why each distractor is wrong for this patient.
+- The number of links is within the Step 4 limits, and the question passes the three tests in Step 4.
+- The patient is medically consistent: age, sex, time course, vital signs, and labs all fit.
+- Exactly one option is correct. For a calculation, recompute it from scratch.
+- The lead-in stands alone, the options are parallel, and the correct answer is not the longest.
+- For a card question, the stem does not repeat the card's wording.
+- For an image question: "ref" is an id from the PICTURE LIBRARY whose note matches what the question tests, "helps" names what it adds, and its labels cannot give the answer away.
+Replace any question that fails rather than patching it. Then check the batch as a whole: the count from each lecture, the number built on cards, the format mix, and no repeats of ALREADY IN THIS EXAM or EARLIER EXAMS.
+
+${STEP_TXT.EX}
+
+Example 6 (image question; the history alone points to the answer, and the smear confirms it):
+A 7-year-old boy is brought to the physician because of a 3-month history of fatigue and two episodes of yellow eyes. His father had his spleen removed as a teenager. Examination shows scleral icterus and a palpable spleen tip. A photomicrograph of his peripheral blood smear is shown. An abnormality of which of the following proteins is the most likely cause of this patient's condition?
+A. Beta-globin  B. Ferrochelatase  C. Glucose-6-phosphate dehydrogenase  D. Pyruvate kinase  E. Spectrin
+Answer: E
+figure: {"ref": "f3k9q", "helps": "Shows the spherocytes that confirm hereditary spherocytosis.", "caption": "Peripheral blood smear with many small, round red cells that lack central pallor."}  (f3k9q being the library line "smear · Lecture 2, slide 14 · Peripheral smear in hereditary spherocytosis: many small round red cells without central pallor.")
+
+======================================================
+OUTPUT
+======================================================
+Return each batch in the JSON format given at the end of the request ("HOW TO RETURN THE QUESTIONS"), with no other text. The fields hold:
+- "lecture": the number of the lecture the question is assigned to.
+- "vignette": the stem and lead-in. Put each lab value on its own line.
+- "options": the 5 option texts, without letters.
+- "answer": the letter of the correct option.
+- "pathway": the explanation, 2-4 sentences: which findings point to the condition, and then why the answer follows from it. For a calculation, every line of the arithmetic.
+- "rationale": one sentence per incorrect option, keyed by its letter, naming the option and saying when it would be right or why it does not fit this patient.
+- "source": "[Lecture name] - [SLO number and slide title]", "[Lecture name] - CYK Q[number]", or "[Lecture name] - Anki card".
+- "card": the id of the Anki card the question is built on, or null.
+- "figure": null (most questions), or {"ref": ..., "helps": ..., "caption": ...} for an image question built on a PICTURE LIBRARY picture, as Step 5 describes.`;
+const EXAM_PROMPTS = { step: STEP_EXAM_PROMPT, course: DEFAULT_EXAM_PROMPT };
+
 const EXAM_FORMAT = `=== HOW TO RETURN THE QUESTIONS ===
 Return JSON only (no Markdown, no other text), in exactly this shape:
-{"questions":[{"lecture":1,"vignette":"the clinical vignette and lead-in question","options":["option A text","option B text","option C text","option D text","option E text"],"answer":"C","pathway":"Step 1 (...) -> Step 2 (...)","rationale":{"A":"why A is incorrect","B":"why B is incorrect","D":"why D is incorrect","E":"why E is incorrect"},"source":"lecture name and slide number or title","figure":null}]}
+{"questions":[{"lecture":1,"vignette":"the clinical vignette and lead-in question","options":["option A text","option B text","option C text","option D text","option E text"],"answer":"C","pathway":"why the answer is correct","rationale":{"A":"why A is incorrect","B":"why B is incorrect","D":"why D is incorrect","E":"why E is incorrect"},"source":"lecture name and slide number or title","card":null,"figure":null}]}
 - "lecture": the number of the lecture the question comes from (from the LECTURE headings).
 - "options": exactly 5 strings in order A to E, without the letters.
 - "answer": the single letter of the correct option.
 - "pathway": the explanation of why the answer is correct.
 - "rationale": one sentence per incorrect option, keyed by letter (name the option in the sentence, not its letter).
 - "source": the lecture name and the SLO or slide the fact comes from.
+- "card": the id (such as "K12") of the Anki card the question is built on, or null.
 - "figure": null for a question without an image (most questions). For a question with an image: {"ref":"f3k9q","helps":"one sentence on what the image lets the student see that helps answer","caption":"one plain sentence describing what the image shows, shown to the student only if the picture can't be loaded"}.
 - "ref": the id of the PICTURE LIBRARY picture the question uses. Images come only from the library: with no fitting picture (or no library), "figure" is null.`;
 
@@ -7169,16 +7942,17 @@ const LIB_SOURCE_NAMES = { slides: 'Lecture slides and practice quizzes', exam: 
 const libSrcGroup = src => src === 'practice' ? 'slides' : src;
 const EXAM_BATCH = 10;                  // questions per Gemini request
 const EXAM_MAX_Q = 200;                 // most questions in one exam
-const EXAM_DEFAULTS = { prompt: DEFAULT_EXAM_PROMPT };
 const examSettings = (db = loadDb()) => {
     const s = db.examSettings || {};
     const srcs = Array.isArray(s.srcs) ? s.srcs.filter(k => LIB_SOURCE_NAMES[k]) : Object.keys(LIB_SOURCE_NAMES);
-    return { prompt: s.prompt && s.prompt.trim() ? s.prompt : EXAM_DEFAULTS.prompt, srcs, autoScan: s.autoScan === true };
+    const saved = s.prompts || { course: s.prompt };   // saved before there were two styles
+    const prompts = Object.fromEntries(Object.keys(STYLES).map(k => [k, String(saved[k] || '').trim() ? saved[k] : EXAM_PROMPTS[k]]));
+    return { prompts, srcs, autoScan: s.autoScan === true };
 };
 const examList = db => Array.isArray(db.exams) ? db.exams : [];
 const examFiles = db => Array.isArray(db.examFiles) ? db.examFiles : [];
 let localExamFiles = new Set();         // past-exam ids saved on this device
-let examForm = { name: '', lec: new Set(), skip: new Set(), n: 30, imgs: 6 };   // skip: past exams left out of this exam
+let examForm = { name: '', lec: new Set(), skip: new Set(), n: 30, imgs: 6, style: 'step' };   // skip: past exams left out of this exam
 let examBuilding = null;                // { id, text }
 const examMsgs = new Map();             // exam id -> last error, for its row
 let examCreatorSig = '';
@@ -7227,9 +8001,10 @@ async function removePastExam(id) {
 // ---------- writing the questions ----------
 // Which lecture each question comes from: round-robin, so every batch of 10 is spread across the lectures
 const examPlan = (nLecs, n, rot = 0) => Array.from({ length: n }, (_, i) => (i + rot) % nLecs);
-async function examSourceParts(lecs, pastIds, inlineBytes) {
-    const budget = { left: inlineBytes };
-    const parts = [{ text: examSettings().prompt }];
+const examStyle = e => e.style || 'course';   // exams started before there were two styles
+async function examSourceParts(e, lecs, pastIds, inlineBytes) {
+    const budget = { left: inlineBytes }, style = examStyle(e);
+    const parts = [{ text: examSettings().prompts[style] }];
     for (const [i, l] of lecs.entries()) {
         const f = await idbGet(`${l.id}|slides`);
         if (!f) throw new Error(`The slides for “${l.name}” aren’t saved on this device.`);
@@ -7239,16 +8014,27 @@ async function examSourceParts(lecs, pastIds, inlineBytes) {
     for (const [i, l] of lecs.entries()) {   // each lecture's practice quiz, when it has one: the faculty's own questions on it
         const f = await idbGet(`${l.id}|practice`).catch(() => null);
         if (!f) continue;
-        parts.push({ text: `\n\n=== TOPIC QUIZ FOR LECTURE ${i + 1}: ${l.name} ===` });
+        parts.push({ text: `\n\n=== ${style === 'step' ? 'CYK QUIZ' : 'TOPIC QUIZ'} FOR LECTURE ${i + 1}: ${l.name} ===` });
         parts.push(...await fileParts(f, budget));
+    }
+    const map = {}, noCards = [];
+    if (quizSettings().cardQs) {   // each lecture's Anki cards, numbered straight through
+        const used = cardsIn([...examEarlierQuestions(e, lecs), ...lecs.flatMap(l => allRounds(l.quiz).flatMap(([, r]) => r.q || []))]);
+        const per = Math.max(15, Math.min(CARDS_PER_QUIZ, Math.floor(CARDS_PER_EXAM / lecs.length)));
+        for (const [i, l] of lecs.entries()) {
+            const { cards } = await lectureCards(l);
+            if (!cards.length) { noCards.push(l.name); continue; }
+            parts.push({ text: `\n\n=== ANKI CARDS FOR LECTURE ${i + 1}: ${l.name} ===\n${style === 'course' ? COURSE_CARD_RULE + '\n' : ''}${cardLines(pickCards(cards, per, used), used, Object.keys(map).length + 1, map)}` });
+        }
     }
     for (const id of pastIds) {
         const f = await idbGet(`pexam|${id}`);
         if (!f) continue;
-        parts.push({ text: `\n\n=== PAST EXAM: ${f.name} (style, difficulty and topic weighting only; do not reuse its questions or scenarios) ===` });
+        parts.push({ text: `\n\n=== PAST EXAM: ${f.name} (${style === 'step' ? 'topic weighting only' : 'style, difficulty and topic weighting only'}; do not reuse its questions or scenarios) ===` });
         parts.push(...await fileParts(f, budget));
     }
-    return { parts, sentPdf: budget.left < inlineBytes };
+    if (style === 'step') parts.push(...await stepGuideParts(budget));
+    return { parts, sentPdf: budget.left < inlineBytes, map, noCards };
 }
 // Questions from your other exams that share a lecture with this one (newest first, at most 400), so a new exam doesn't repeat them
 function examEarlierQuestions(e, lecs) {
@@ -7272,7 +8058,7 @@ function usageText(u) {
     if (!u || !u.calls) return '';
     return `Gemini: ${fmtTok(u.in)} tokens in${u.in ? ` (${Math.round(100 * u.cached / u.in)}% from its cache)` : ''} · ${fmtTok(u.out + u.think)} out${u.think ? ` (${fmtTok(u.think)} of it thinking)` : ''} · ${u.calls} request${u.calls === 1 ? '' : 's'}`;
 }
-function examBatchParts(e, lecs, start, k) {
+function examBatchParts(e, lecs, start, k, map = {}) {
     const plan = examPlan(lecs.length, e.n, e.rot || 0).slice(start, start + k);
     const counts = lecs.map((l, i) => [i, plan.filter(x => x === i).length]).filter(([, c]) => c);
     const figsSoFar = e.q.filter(q => q.fig).length;
@@ -7296,7 +8082,10 @@ function examBatchParts(e, lecs, start, k) {
                 return `${it.id} · ${it.type} · ${from} · ${it.shows.replace(/\s+/g, ' ')}${usedBefore.has(it.id) ? ' · used in an earlier exam' : ''}`;
             }).join('\n')}` });
     }
-    parts.push({ text: `\n\n=== THIS BATCH ===\nWrite exactly ${k} new questions (questions ${start + 1}–${start + k} of a ${e.n}-question exam):\n${counts.map(([i, c]) => `- ${c} from Lecture ${i + 1} (${lecs[i].name})`).join('\n')}\n${wantImgs && pick.length ? `Up to ${wantImgs} of these ${k} questions may use an image, and only a PICTURE LIBRARY picture. This is a ceiling, not a target: add one only where a real exam would show it and it helps the student answer (say how in "helps"); fewer, or none, is fine. Every other question has "figure": null.` : 'None of these questions use an image: "figure" is null for every question.'}` });
+    const taken = cardsIn(e.q), gone = Object.keys(map).filter(id => map[id] && taken.has(map[id])), nCards = Object.keys(map).length - gone.length;
+    const wantCards = Math.min(nCards, Math.round(quizSettings().cardQs * k / 10));
+    const cardLine = wantCards ? `Build about ${wantCards} of these ${k} questions on an ANKI CARD and set "card" to its id. Use fewer only if too few cards fit the lectures.${gone.length ? ` This exam already used these cards, so don't use them again: ${gone.join(', ')}.` : ''}` : '"card" is null for every question.';
+    parts.push({ text: `\n\n=== THIS BATCH ===\nWrite exactly ${k} new questions (questions ${start + 1}–${start + k} of a ${e.n}-question exam):\n${counts.map(([i, c]) => `- ${c} from Lecture ${i + 1} (${lecs[i].name})`).join('\n')}\n${cardLine}\n${wantImgs && pick.length ? `Up to ${wantImgs} of these ${k} questions may use an image, and only a PICTURE LIBRARY picture. This is a ceiling, not a target: add one only where a real exam would show it and it helps the student answer (say how in "helps"); fewer, or none, is fine. Every other question has "figure": null.` : 'None of these questions use an image: "figure" is null for every question.'}` });
     parts.push({ text: '\n\n' + EXAM_FORMAT });
     return parts;
 }
@@ -7371,18 +8160,18 @@ async function buildExam(id) {
         let src = null, inline = INLINE_BUDGET, tries = 0;
         while ((e = getExam(id)) && e.q.length < e.n) {
             if (++tries > Math.ceil(e.n / EXAM_BATCH) + 3) throw new Error('Gemini kept returning too few usable questions. Click Continue to try again.');
-            if (!src) { examStep('Reading the lecture slides and past exams…'); src = await examSourceParts(lecs, e.pastExams.map(p => p.id), inline); }
+            if (!src) { examStep('Reading the slides, quizzes, Anki cards and past exams…'); src = await examSourceParts(e, lecs, e.pastExams.map(p => p.id), inline); setExam(id, x => { x.noCards = src.noCards; }); }
             const start = e.q.length, k = Math.min(EXAM_BATCH, e.n - start);
             examStep(`Writing questions ${start + 1}–${start + k} of ${e.n}…`);
             let qs;
             // the same opening (prompt, slides, quizzes, past exams, earlier exams) goes first in every batch, so Gemini's automatic cache can reuse it
-            try { qs = await askGemini([...src.parts, ...examBatchParts(e, lecs, start, k)], { onUsage: u => setExam(id, x => addUsage(x, u)) }); }
+            try { qs = await askGemini([...src.parts, ...examBatchParts(e, lecs, start, k, src.map)], { onUsage: u => setExam(id, x => addUsage(x, u)) }); }
             catch (err) {
                 if (err && err.blocked && src.sentPdf) { inline = 0; src = null; continue; }   // blocked with PDFs: try again with the slides as text
                 throw err;
             }
             const usedRefs = new Set(e.q.map(q => q.fig && q.fig.ref).filter(Boolean));
-            qs = qs.slice(0, k).map(q => {
+            qs = takeCardIds(qs.slice(0, k), src.map).map(q => {
                 const L = lecs[(q.lec || 0) - 1], out = { ...q };
                 delete out.lec;
                 if (L) out.ln = L.name;
@@ -7453,7 +8242,7 @@ function renderExamTab(force = false) {
             const here = localExamFiles.has(f.id);
             return `<div class="ex-file"><label><input type="checkbox" data-examfile="${escHtml(f.id)}" ${here && !examForm.skip.has(f.id) ? 'checked' : ''} ${here ? '' : 'disabled'}> ${escHtml(f.name)}${here ? '' : ' <span class="muted">(on another device)</span>'}</label>
                 <button class="btn-small" data-act="exam-file-del" data-id="${escHtml(f.id)}" title="Remove this past exam">✕</button></div>`;
-        }).join('') : '<p class="muted" style="margin:4px 0;">None yet. Past exams are optional: they teach Gemini the real exam’s style, difficulty and what gets tested.</p>';
+        }).join('') : '<p class="muted" style="margin:4px 0;">None yet. Past exams are optional: they show Gemini which topics your course weights. In Course block exam style they also set the wording and difficulty.</p>';
         const can = gemKey() && !examBuilding;
         $('examCreator').innerHTML = `
             <div class="ex-grid">
@@ -7464,7 +8253,7 @@ function renderExamTab(force = false) {
                     ${usable.length < lecs.length ? '<p class="muted ex-note">Greyed-out lectures have no slides on this device. Add them with <b>Files</b> under Lecture quizzes.</p>' : ''}
                 </div>
                 <div class="ex-box">
-                    <div class="ex-head"><b>Past exams</b> <span class="muted">style reference</span></div>
+                    <div class="ex-head"><b>Past exams</b> <span class="muted">topic and style reference</span></div>
                     <div class="ex-files">${fileRows}</div>
                     <label class="ex-upload">Add past exams <input type="file" id="examFileInput" multiple accept=".pdf,.pptx,.docx,.txt,.md,application/pdf"></label>
                 </div>
@@ -7472,6 +8261,7 @@ function renderExamTab(force = false) {
             <div class="ex-row">
                 <label class="field ex-name">Exam name <input type="text" id="examName" placeholder="Practice exam ${examList(db).length + 1}" value="${escHtml(examForm.name)}"></label>
                 <label class="field ex-num">Questions <input type="number" id="examN" min="5" max="200" step="5" value="${examForm.n}"></label>
+                <label class="field" style="flex:0 1 190px;">Style <select id="examStyle">${Object.entries(STYLES).map(([k, v]) => `<option value="${k}" ${examForm.style === k ? 'selected' : ''}>${escHtml(k === 'course' ? 'Course block exam' : v)}</option>`).join('')}</select></label>
                 <label class="field ex-num" title="The most questions that get a picture. Gemini adds one only where it helps answer the question, so an exam often has fewer.">Images, at most <input type="number" id="examImgs" min="0" max="100" value="${examForm.imgs}"><span class="qhint" id="examLibHint"></span></label>
                 <button class="btn-primary ex-go" data-act="exam-write" ${can ? '' : 'disabled'}>${examBuilding ? 'Writing…' : 'Write exam'}</button>
             </div>
@@ -7519,8 +8309,10 @@ function renderExamList() {
         const btns = examReady(e)
             ? `<a class="btn-small" style="text-decoration:none;" href="${escHtml(examShareUrl(e.id))}" target="_blank" rel="noopener">Open</a> <button class="btn-small" data-act="exam-copy" data-id="${escHtml(e.id)}">Copy link</button> <button class="btn-small" data-act="exam-download" data-id="${escHtml(e.id)}" title="One HTML file with the questions and images inside: works offline, and you can send it to anyone">Download</button>`
             : building ? '' : `<button class="btn-small btn-go" data-act="exam-continue" data-id="${escHtml(e.id)}" ${gemKey() && !examBuilding ? '' : 'disabled'}>Continue</button>`;
+        const nCard = e.q.filter(q => q.card).length;
+        const cardTxt = [nCard ? `${nCard} built on your Anki cards` : '', (e.noCards || []).length ? `no Anki cards read for ${escHtml(e.noCards.slice(0, 3).join(', '))}${e.noCards.length > 3 ? ` +${e.noCards.length - 3} more` : ''}` : ''].filter(Boolean).join(' · ');
         const use = usageText(e.usage);
-        return `<div class="qf-quiz ex-item"><span><b>${escHtml(e.name)}</b> <span class="muted">· ${escHtml(fmt(e.at))} · ${escHtml(lecNames.slice(0, 3).join(', '))}${lecNames.length > 3 ? ` +${lecNames.length - 3} more` : ''}${e.pastExams.length ? ` · styled on ${e.pastExams.length} past exam${e.pastExams.length === 1 ? '' : 's'}` : ''}</span><br>${status}${use ? `<br><span class="muted ex-use" title="Tokens Gemini reported for writing this exam. “From its cache” is the part of the input Gemini reused from the previous batch, which it bills at a lower rate.">${escHtml(use)}</span>` : ''}</span>
+        return `<div class="qf-quiz ex-item"><span><b>${escHtml(e.name)}</b> <span class="muted">· ${escHtml(fmt(e.at))} · ${escHtml(lecNames.slice(0, 3).join(', '))}${lecNames.length > 3 ? ` +${lecNames.length - 3} more` : ''}${e.pastExams.length ? ` · with ${e.pastExams.length} past exam${e.pastExams.length === 1 ? '' : 's'}` : ''}</span>${e.style === 'step' ? ' <span class="muted">· Step 1 style</span>' : ''}<br>${status}${cardTxt ? `<br><span class="muted">${cardTxt}</span>` : ''}${use ? `<br><span class="muted ex-use" title="Tokens Gemini reported for writing this exam. “From its cache” is the part of the input Gemini reused from the previous batch, which it bills at a lower rate.">${escHtml(use)}</span>` : ''}</span>
             <span class="ex-btns">${btns}${building ? '' : ` <button class="btn-small" data-act="exam-del" data-id="${escHtml(e.id)}" title="Delete this exam">✕</button>`}</span></div>`;
     }).join('') : '';
 }
@@ -7577,9 +8369,11 @@ async function downloadExamFile(id, btn) {
         examMsg(escHtml(`Couldn’t build the file: ${err.message || err}`), true);
     } finally { btn.disabled = false; btn.textContent = label; }
 }
+let examDrafts = {};   // both styles' prompts as edited in the form
 function fillExamSettings() {
     const s = examSettings();
-    if ($('examPromptInput')) $('examPromptInput').value = s.prompt;
+    examDrafts = { ...s.prompts };
+    if ($('examPromptInput')) $('examPromptInput').value = examDrafts[$('examPromptStyle').value];
     document.querySelectorAll('[data-libsrc]').forEach(x => { x.checked = s.srcs.includes(x.dataset.libsrc); });
     if ($('examAutoScanInput')) $('examAutoScanInput').checked = s.autoScan;
 }
@@ -7610,7 +8404,7 @@ function examClick(act, el) {
                 at: new Date().toISOString(), n, imgs,
                 lectures: lecs.map(l => ({ id: l.id, name: l.name })),
                 pastExams: past.map(f => ({ id: f.id, name: f.name })),
-                model: quizSettings().model, rot: Math.floor(Math.random() * lecs.length), q: []
+                model: quizSettings().model, style: STYLES[examForm.style] ? examForm.style : 'step', rot: Math.floor(Math.random() * lecs.length), q: []
             };
             db.exams = [e, ...examList(db)];
             saveDb(db);
@@ -7640,14 +8434,14 @@ function examClick(act, el) {
         }
         case 'exam-save-settings': {
             const db = loadDb();
-            const p = $('examPromptInput').value;
-            db.examSettings = { prompt: p.trim() === DEFAULT_EXAM_PROMPT.trim() ? '' : p, srcs: [...document.querySelectorAll('[data-libsrc]')].filter(x => x.checked).map(x => x.dataset.libsrc), autoScan: $('examAutoScanInput').checked };
+            examDrafts[$('examPromptStyle').value] = $('examPromptInput').value;
+            db.examSettings = { prompts: ownPrompts(examDrafts, EXAM_PROMPTS), srcs: [...document.querySelectorAll('[data-libsrc]')].filter(x => x.checked).map(x => x.dataset.libsrc), autoScan: $('examAutoScanInput').checked };
             saveDb(db);
             fillExamSettings();
             $('examSetStatus').textContent = 'Saved.';
             return true;
         }
-        case 'exam-reset-prompt': $('examPromptInput').value = DEFAULT_EXAM_PROMPT; $('examSetStatus').textContent = 'Prompt reset. Click Save to keep it.'; return true;
+        case 'exam-reset-prompt': $('examPromptInput').value = EXAM_PROMPTS[$('examPromptStyle').value]; $('examSetStatus').textContent = 'Prompt reset. Click Save to keep it.'; return true;
     }
     return libClick(act, el);
 }
@@ -7655,6 +8449,7 @@ document.addEventListener('change', e => {
     const t = e.target;
     if (t.dataset && t.dataset.examlec) { t.checked ? examForm.lec.add(t.dataset.examlec) : examForm.lec.delete(t.dataset.examlec); countExamLecs(); }
     else if (t.dataset && t.dataset.examfile) { t.checked ? examForm.skip.delete(t.dataset.examfile) : examForm.skip.add(t.dataset.examfile); }
+    else if (t.id === 'examPromptStyle') { examDrafts[t.value === 'step' ? 'course' : 'step'] = $('examPromptInput').value; $('examPromptInput').value = examDrafts[t.value]; }
     else if (t.id === 'examFileInput' && t.files && t.files.length) addPastExams([...t.files]);
 });
 document.addEventListener('input', e => {
@@ -7662,6 +8457,7 @@ document.addEventListener('input', e => {
     if (t.id === 'examName') examForm.name = t.value;
     else if (t.id === 'examN') examForm.n = t.value;
     else if (t.id === 'examImgs') examForm.imgs = t.value;
+    else if (t.id === 'examStyle') examForm.style = t.value;
     else if (t.id === 'examLecFilter') filterExamLecs();
 });
 fillExamSettings();
@@ -8468,6 +9264,7 @@ fillExamSettings();
 libLoad().then(() => { renderLibrary(); countExamLecs(); });
 
 // ---------- settings ----------
+let quizDrafts = {};   // both styles' prompts as edited in the form
 function fillQuizSettings() {
     const s = quizSettings();
     $('gemKeyInput').value = gemKey();
@@ -8475,12 +9272,36 @@ function fillQuizSettings() {
     $('gemPicModelInput').value = s.picModel;
     $('gemDaysInput').value = s.days.join(', ');
     $('gemMaxInput').value = s.max;
-    $('gemPromptInput').value = s.prompt;
+    $('gemCardsInput').value = s.cardQs;
+    $('gemStyleSelect').value = s.style;
+    quizDrafts = { ...s.prompts };
+    $('gemPromptInput').value = quizDrafts[s.style];
+    renderStepGuide();
 }
+$('gemStyleSelect').addEventListener('change', e => {   // the box shows the chosen style's prompt; edits to the other one are kept until you save
+    quizDrafts[e.target.value === 'step' ? 'course' : 'step'] = $('gemPromptInput').value;
+    $('gemPromptInput').value = quizDrafts[e.target.value];
+});
+async function renderStepGuide() {
+    const f = await idbGet(STEP_GUIDE_KEY).catch(() => null);
+    $('stepGuideNow').innerHTML = f ? `<b>${escHtml(f.name)}</b> <button type="button" class="link-btn" id="stepGuideDel">Remove</button>` : '<span class="muted">none added; the prompt’s built-in Step 1 rules are used on their own</span>';
+    if (f) $('stepGuideDel').addEventListener('click', async () => { await idbDel(STEP_GUIDE_KEY).catch(() => {}); renderStepGuide(); });
+}
+$('stepGuideInput').addEventListener('change', async e => {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!/\.(pdf|pptx|docx|txt|md)$/i.test(file.name)) { gemMsg('Use a PDF, PowerPoint (.pptx), Word (.docx) or text file for the Step 1 sample.', true); return; }
+    try { await idbPut(STEP_GUIDE_KEY, { name: file.name, type: file.type, blob: file, added: new Date().toISOString() }); gemMsg(`Added ${escHtml(file.name)}. Step 1 style quizzes and exams written on this computer now follow it.`); }
+    catch (err) { console.error(err); gemMsg('This browser couldn’t save the file (private window or storage full).', true); }
+    renderStepGuide();
+});
 $('gemSaveBtn').addEventListener('click', () => {
     const key = $('gemKeyInput').value.trim();
     try { key ? localStorage.setItem(GEM_KEY, key) : localStorage.removeItem(GEM_KEY); } catch {}
     const days = [...new Set($('gemDaysInput').value.split(/[^\d]+/).filter(Boolean).map(Number))].sort((a, b) => a - b);
+    const style = $('gemStyleSelect').value;
+    quizDrafts[style] = $('gemPromptInput').value;
     const db = loadDb();
     db.quizSettings = {
         v: 2,
@@ -8488,7 +9309,8 @@ $('gemSaveBtn').addEventListener('click', () => {
         picModel: $('gemPicModelInput').value.trim() || QUIZ_DEFAULTS.picModel,
         days: days.length ? days : QUIZ_DEFAULTS.days,
         max: Math.max(1, Math.min(10, parseInt($('gemMaxInput').value, 10) || QUIZ_DEFAULTS.max)),
-        prompt: $('gemPromptInput').value.trim() === DEFAULT_QUIZ_PROMPT.trim() ? '' : $('gemPromptInput').value
+        cardQs: Math.max(0, Math.min(10, Number.isFinite(parseInt($('gemCardsInput').value, 10)) ? parseInt($('gemCardsInput').value, 10) : QUIZ_DEFAULTS.cardQs)),
+        style, prompts: ownPrompts(quizDrafts, QUIZ_PROMPTS)
     };
     saveDb(db);
     fillQuizSettings();
@@ -8496,7 +9318,7 @@ $('gemSaveBtn').addEventListener('click', () => {
     renderUpcoming();
     ensureQuizzes(true);
 });
-$('gemResetPromptBtn').addEventListener('click', () => { $('gemPromptInput').value = DEFAULT_QUIZ_PROMPT; gemMsg('Prompt reset. Click Save to keep it.'); });
+$('gemResetPromptBtn').addEventListener('click', () => { $('gemPromptInput').value = QUIZ_PROMPTS[$('gemStyleSelect').value]; gemMsg('Prompt reset. Click Save to keep it.'); });
 fillQuizSettings();
 loadLocalQuizFiles().then(() => renderUpcoming());
 
@@ -8545,7 +9367,7 @@ function renderQuizTab({ rows, due, done, qq, lectures, today }) {
             ${quizRoundsHtml(l)}
             ${quizPanelId === l.id ? quizPanel(l, false) : ''}
         </div>`;
-    }).join('') : '<p class="muted" style="margin:4px 0;">No lecture quizzes yet. Pick a lecture above (or click <b>Quiz</b> on its row in Lectures) and add its slides and practice quiz.</p>');
+    }).join('') : '<p class="muted" style="margin:4px 0;">No lecture quizzes yet. Pick a lecture above (or click <b>Quiz</b> on its row in Lectures) and add its slides and CYK / practice quiz.</p>');
     renderExamTab();
 }
 document.addEventListener('change', e => {
