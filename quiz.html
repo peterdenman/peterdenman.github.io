@@ -130,6 +130,9 @@
     .qchart td[colspan] { white-space: normal; width: auto; color: inherit; }
     .qchart .sec th { background: var(--teal-soft); color: var(--teal); font-weight: 700; }
     .stem .fig { margin: 10px 0; white-space: normal; }
+    .hx { font-style: normal; margin-top: 8px; }
+    .hx a { color: var(--accent); }
+    .host-card { color: var(--accent); font-weight: 700; text-decoration: underline; }
     .keyinfo { margin: 18px 32px 6px; border-top: 1px solid var(--line); }
     .keyinfo-tabs { display: flex; gap: 22px; }
     .keyinfo-tabs span { display: inline-flex; align-items: center; gap: 6px; padding: 12px 0 10px; font-weight: 700; font-size: .78rem; letter-spacing: .7px; text-transform: uppercase; color: var(--teal); border-bottom: 3px solid var(--teal); }
@@ -259,8 +262,18 @@ const saveJson = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); }
 const prefs = loadJson(PREF_KEY);
 const quizKey = (l, k, r) => `${l.id}|${k}|${r.q.length}|${r.q[0].v.slice(0, 40)}`;   // a rewritten quiz starts fresh
 const examKey = e => `exam|${e.id}|${e.q.length}`;
-const getAns = key => loadJson(ANS_KEY)[key] || [];
-function setAns(key, a) { const all = loadJson(ANS_KEY); all[key] = a; saveJson(ANS_KEY, all); }
+// Opened inside the Study Tracker page (window.HOST): one quiz, whose answers come from that page and go back to it,
+// so its scores, Today list and misses stay up to date. Highlights, cross-outs, flags and times stay in this browser as usual.
+const HOST = window.HOST || null;
+const getAns = key => HOST ? (HOST.ans || []).slice() : loadJson(ANS_KEY)[key] || [];
+function setAns(key, a) {
+    if (HOST) {
+        a.forEach((L, i) => { if (L && !(HOST.ans || [])[i]) parent.postMessage({ type: 'answer', i, L }, '*'); });
+        HOST.ans = a.slice();
+        return;
+    }
+    const all = loadJson(ANS_KEY); all[key] = a; saveJson(ANS_KEY, all);
+}
 let stateCache = null;
 const allStates = () => stateCache || (stateCache = loadJson(STATE_KEY));
 const getState = key => { const s = allStates(); return s[key] || (s[key] = { struck: {}, marked: [], t: {} }); };
@@ -300,7 +313,7 @@ function sess() {
     if (view.type === 'quiz') {
         const l = lectures.find(x => x.id === view.id), x = quizOf(l, view.k), r = x && x.r;
         if (!r) return null;
-        return { title: l.name, sub: x.label, qs: r.q, key: quizKey(l, view.k, r), exam: false, mode: 'study' };
+        return { title: l.name, sub: (HOST && HOST.label) || x.label, qs: r.q, key: quizKey(l, view.k, r), exam: false, mode: 'study' };
     }
     const e = exams.find(x => x.id === view.id);
     if (!e) return null;
@@ -318,7 +331,7 @@ const totalTime = st => Object.values(st.t || {}).reduce((a, b) => a + b, 0);
 // ---------- home ----------
 function topBar(title, sub, withMenu) {
     const solo = window.EMBEDDED && exams.length === 1 && !lectures.length;   // a downloaded exam file has nothing to go back to
-    const back = withMenu && !solo ? `<button class="top-back" data-act="home" title="Back to all ${view && view.type === 'exam' ? 'exams' : 'quizzes'}" aria-label="Back to all ${view && view.type === 'exam' ? 'exams' : 'quizzes'}">${ICON.back}<span>All ${view && view.type === 'exam' ? 'exams' : 'quizzes'}</span></button>` : '';
+    const back = withMenu && !solo ? `<button class="top-back" data-act="home" title="Back to all ${view && view.type === 'exam' ? 'exams' : 'quizzes'}" aria-label="Back to all ${view && view.type === 'exam' ? 'exams' : 'quizzes'}">${ICON.back}<span>${HOST ? 'Close' : `All ${view && view.type === 'exam' ? 'exams' : 'quizzes'}`}</span></button>` : '';
     return `<header class="top">${back}${withMenu ? `<button class="icon-btn menu" data-act="side" aria-label="Questions">${ICON.menu}</button>` : ''}
         <span class="brand">${esc(title)}${sub ? `<small>${esc(sub)}</small>` : ''}</span><span class="sp"></span>
         ${withMenu ? `<button class="icon-btn" data-act="font" title="Text size" aria-label="Text size">${ICON.text}</button>` : ''}</header>`;
@@ -532,12 +545,12 @@ function optHtml(s, q, i, ans, st) {
         </div>`;
     }).join('');
 }
-function keyInfo(q) {
+function keyInfo(q, missed) {
     const loose = q.r && q.r._ ? `<div style="margin-top:6px">${esc(q.r._)}</div>` : '';
     return `<div class="keyinfo"><div class="keyinfo-tabs"><span>${ICON.lines} Key info</span></div>
         <div class="keyinfo-body"><div class="avatar">${ICON.bulb}</div>
             <div class="keyinfo-text"><span class="ans">Answer: ${esc(q.a)}. ${esc(q.o[LET.indexOf(q.a)])}</span>${q.p ? esc(q.p) : ''}${loose}${q.fig && q.fig.helps ? `<div style="margin-top:6px"><b>The picture:</b> ${esc(q.fig.helps)}</div>` : ''}
-                ${q.s || q.ln ? `<div class="keyinfo-src">${q.ln ? `Lecture: ${esc(q.ln)}` : ''}${q.ln && q.s ? ' · ' : ''}${q.s ? `Source: ${esc(q.s)}` : ''}</div>` : ''}</div></div></div>`;
+                ${q.s || q.ln ? `<div class="keyinfo-src">${q.ln ? `Lecture: ${esc(q.ln)}` : ''}${q.ln && q.s ? ' · ' : ''}${q.s ? `Source: ${esc(q.s)}` : ''}</div>` : ''}${HOST ? `${q.hxCard || ''}${missed && q.hxReview ? q.hxReview : ''}` : ''}</div></div></div>`;
 }
 function sideHtml(s, ans, st) {
     const n = s.qs.length, answered = s.qs.filter((_, i) => ans[i]).length;
@@ -583,7 +596,7 @@ function renderSess() {
                 : `<div class="big">${right} / ${n}<small>${p}%</small></div>${answered < n ? `<p class="muted">${n - answered} not answered.</p>` : ''}`}
             ${!examLive && lecRows.length > 1 ? `<div class="bylec">${lecRows.map(([name, [r, t]]) => `<div class="bylec-row"><span>${esc(name)}</span><b>${r}/${t}</b><span class="bar"><span style="width:${Math.round(100 * r / t)}%"></span></span></div>`).join('')}</div>` : ''}
             <div class="sum-actions">${examLive ? '<button class="btn primary" data-act="end">End exam and see answers</button><button class="btn" data-goto="0">Back to questions</button>'
-                : `<button class="btn primary" data-goto="${Math.max(0, s.qs.findIndex((q, i) => ans[i] !== q.a))}">Review ${right < n ? 'missed questions' : 'answers'}</button><button class="btn" data-act="restart">Start over</button><button class="btn" data-act="home">All ${s.exam ? 'exams' : 'quizzes'}</button>${s.exam ? `${window.EMBEDDED ? '' : '<button class="btn" data-act="download" title="One HTML file with the questions and images inside: works offline, and you can send it to anyone">Download as HTML</button>'}` : ''}`}</div><p class="muted" id="dlNote"></p>
+                : `<button class="btn primary" data-goto="${Math.max(0, s.qs.findIndex((q, i) => ans[i] !== q.a))}">Review ${right < n ? 'missed questions' : 'answers'}</button>${HOST ? '' : '<button class="btn" data-act="restart">Start over</button>'}<button class="btn" data-act="home">${HOST ? 'Close' : `All ${s.exam ? 'exams' : 'quizzes'}`}</button>${s.exam ? `${window.EMBEDDED ? '' : '<button class="btn" data-act="download" title="One HTML file with the questions and images inside: works offline, and you can send it to anyone">Download as HTML</button>'}` : ''}`}</div><p class="muted" id="dlNote"></p>
         </div>`;
     } else {
         const i = view.i, q = s.qs[i], rev = revealed(s, ans, i), marked = (st.marked || []).includes(i);
@@ -593,7 +606,7 @@ function renderSess() {
                 <button class="tool ${prefs.hlOff ? '' : 'on-hl'}" data-act="hl-toggle" title="When on, selecting words in the question highlights them; click a highlight to remove it">${ICON.pen} ${prefs.hlOff ? 'Highlighter off' : 'Highlighter'}</button>
                 <button class="tool ${marked ? 'on' : ''}" data-act="mark" title="Mark this question (M)">${marked ? ICON.flagF : ICON.flag} ${marked ? 'Marked' : 'Mark'}</button></div>
             <div class="stem" id="stem">${stemBody(q)}</div>${figInStem(q) ? '' : figHtml(q)}
-            ${rev ? keyInfo(q) : ''}
+            ${rev ? keyInfo(q, ans[i] !== q.a) : ''}
             <div class="opts">${optHtml(s, q, i, ans, st)}</div>
             <div class="qfoot">${rev && Object.keys(q.r || {}).some(k => k !== '_') ? `<button class="tool" data-act="all">${ICON.lines} ${showAll ? 'Hide' : 'Show all'} explanations</button>` : ''}<span class="sp"></span>
                 <button class="btn" data-act="prev" ${i === 0 ? 'disabled' : ''}>Previous</button>
@@ -839,8 +852,9 @@ document.addEventListener('click', e => {
     if (t.dataset.goto != null) return moveTo(+t.dataset.goto);
     if (t.dataset.pick) return pick(t.dataset.pick);
     if (t.dataset.strike) return toggleStrike(t.dataset.strike);
+    if (t.dataset.hostCard) { parent.postMessage({ type: 'card', nid: +t.dataset.hostCard }, '*'); return; }
     switch (t.dataset.act) {
-        case 'home': if (view) tab = view.type === 'quiz' ? 'quizzes' : 'exams'; return go(null);
+        case 'home': if (HOST) { parent.postMessage({ type: 'close' }, '*'); return; } if (view) tab = view.type === 'quiz' ? 'quizzes' : 'exams'; return go(null);
         case 'side': sideOpen = !sideOpen; document.getElementById('side').classList.toggle('open', sideOpen); document.querySelector('.scrim').classList.toggle('open', sideOpen); return;
         case 'font': prefs.fs = ((prefs.fs == null ? 1 : prefs.fs) + 1) % FONT_SIZES.length; saveJson(PREF_KEY, prefs); return renderSess();
         case 'next': return moveTo(view.i + 1);
@@ -873,7 +887,7 @@ document.addEventListener('contextmenu', e => {
     toggleStrike(b.dataset.pick);
 });
 document.addEventListener('keydown', e => {
-    if (e.key === 'Escape') { const lb = document.querySelector('.lightbox'); if (lb) lb.remove(); return; }
+    if (e.key === 'Escape') { const lb = document.querySelector('.lightbox'); if (lb) lb.remove(); else if (HOST) parent.postMessage({ type: 'close' }, '*'); return; }
     if (!view || !view.type || view.summary || e.target.tagName === 'INPUT' || e.metaKey || e.ctrlKey || e.altKey) return;
     const k = e.key.toUpperCase();
     if (/^[A-E]$/.test(k)) { const s = sess(); if (s && !revealed(s, getAns(s.key), view.i)) pick(k); return; }
@@ -894,6 +908,7 @@ document.addEventListener('keydown', e => {
             .filter(e => e && e.id && e.done && Array.isArray(e.q) && e.q.length)
             .map(e => ({ ...e, lectures: Array.isArray(e.lectures) ? e.lectures : [] }))
             .sort((a, b) => String(b.at || '').localeCompare(String(a.at || '')));
+        if (HOST) return openQuiz(HOST.id, HOST.k);
         const p = new URLSearchParams(location.search);
         if (p.get('tab') === 'exams') tab = 'exams';
         const eid = p.get('e'), ex = eid && exams.find(x => x.id === eid);
