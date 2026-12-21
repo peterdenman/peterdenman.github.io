@@ -787,7 +787,7 @@
                         <li><b>Pictures:</b> a quiz can use the lecture’s pictures from the <b>Picture library</b>, which scans a lecture as soon as you add its files (you can turn that off below), up to <b>Pictures per quiz</b>. Gemini adds one only where a real exam would show it, and the picture appears inside the question where it belongs (with the exam, the studies, or a chart’s Diagnostic studies). With GitHub sync set up, the pictures are also copied to your repo (quiz-images folder) so the quiz shows them on your phone.</li>
                         <li><b>Question style:</b> USMLE Step 1 hides the diagnosis and asks for the mechanism behind a patient’s findings. Course weekly quiz uses your earlier prompt. Switching changes quizzes written from then on; <b>Rewrite unfinished quizzes</b> on a lecture redoes the ones you haven’t started.</li>
                         <li>The lecture's <b>Quiz</b> panel shows each quiz's status as it's written, with <b>Open</b> to check or take it early.</li>
-                        <li>On those days, Today shows a <b>Lecture quiz</b> row. At most <b>Most quizzes per day</b> show at once; the rest wait for the next day. A lecture's second quiz is written to test different facts than its first.</li>
+                        <li>On those days, Today shows a <b>Lecture quiz</b> row, but only once everything else for the lecture is ticked off (Watch or B&amp;B cards, Practice quiz, Sketchy, B&amp;B). If you finish later than that, the quiz goes on the day after you finish. At most <b>Most quizzes per day</b> show at once; the rest wait for the next day. A lecture's second quiz is written to test different facts than its first.</li>
                         <li>The files stay on the computer you added them on; the questions and your scores sync, so you can take the quizzes on your phone. With <b>Google Drive backup</b> set up (in the Picture library), the slides, CYK quizzes and Bootcamp notes are also saved to its <b>Lecture files</b> folder, and <b>Restore</b> brings them back on another computer or after a cleared browser.</li>
                         <li>Done with a lecture (e.g. after its exam)? Click <b>Turn quizzes off</b> under it in <b>Lecture quizzes</b>, or <b>Stop</b> on its Today row. Its remaining quizzes aren't written or shown, and it drops out of the AMBOSS 3-day and 2-week checks (a check with only turned-off lectures disappears). Scores are kept, and you can turn them back on anytime.</li>
                         <li>AI-written questions can have a wrong answer key. Each question names the slide it comes from, so you can check one that looks off.</li>
@@ -7492,11 +7492,11 @@ function quizRoundsHtml(l) {
         <button class="btn-small" data-act="quiz-pause" data-id="${escHtml(l.id)}" data-off="${paused ? '0' : '1'}">${paused ? 'Turn quizzes back on' : 'Turn quizzes off'}</button></div>`;
     return quizOn(l) ? `<div class="qf-quizzes">${toggle}${s.days.map((n, k) => {
         const r = (l.quiz.rounds || [])[k] || {};
-        const when = new Date(addDays(l.date, n) + 'T00:00:00').toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+        const due = quizDue(l, n), when = due ? new Date(due + 'T00:00:00').toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }) : '';
         const has = r.q && r.q.length;
         const btn = has ? `<button class="btn-small" data-act="quiz-open" data-id="${escHtml(l.id)}" data-k="${k}">${r.doneAt ? 'Review' : (r.ans || []).some(Boolean) ? 'Resume' : 'Open'}</button>` : '';
         if (paused && !r.doneAt) return `<div class="qf-quiz"><span><b>Quiz ${k + 1}</b> · off · ${has ? `${r.q.length} questions, not on Today` : 'won’t be written'}</span>${btn}</div>`;
-        return `<div class="qf-quiz"><span><b>Quiz ${k + 1}</b> · ${r.doneAt ? 'done' : 'due'} ${escHtml(r.doneAt ? new Date(r.doneAt + 'T00:00:00').toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }) : when)} · ${quizStatus(l, k)}</span>${btn}</div>`;
+        return `<div class="qf-quiz"><span><b>Quiz ${k + 1}</b> · ${r.doneAt ? 'done' : due ? 'due' : 'not scheduled until the lecture is finished'} ${escHtml(r.doneAt ? new Date(r.doneAt + 'T00:00:00').toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }) : when)} · ${quizStatus(l, k)}</span>${btn}</div>`;
     }).join('')}${quizBankHtml(l)}${[...(l.quiz.rounds || []), ...(l.quiz.bank || [])].some(r => r && r.q && r.q.length)
         ? `<div class="qf-quiz"><span class="muted">Anyone with the link can take these, no key needed</span><span><button class="btn-small" data-act="quiz-share" data-id="${escHtml(l.id)}">Copy share link</button> <a class="btn-small" style="text-decoration:none;" href="${escHtml(shareUrl(l.id))}" target="_blank" rel="noopener">Preview</a></span></div>` : ''}</div>` : '';
 }
@@ -7533,6 +7533,27 @@ document.addEventListener('change', e => {
 // Each lecture with slides gets a quiz on each day in "days after the lecture"; at most `max` quizzes a day,
 // oldest first; the rest wait for the next day. A lecture's second quiz waits until its first is done.
 // A quiz that hasn't been written yet doesn't take a slot (its lecture shows why on the Quizzes tab).
+// Nothing is scheduled until everything else for the lecture is ticked off (Watch / B&B cards, Practice quiz, Sketchy, B&B):
+// its quiz then goes on the day after you finish, or on its usual day if that's later.
+function quizDue(l, n) {   // null while the lecture still has something open
+    const fin = lecDoneDay(l);
+    if (!fin) return null;
+    const usual = addDays(l.date, n), next = addDays(fin, 1);
+    return usual > next ? usual : next;
+}
+// What a lecture still has open, e.g. "Practice quiz, Sketchy (1 of 3 left)"
+function lecLeft(l) {
+    const part = (name, list, isDone) => { const n = list.filter(x => !isDone(x)).length; return n ? `${name}${list.length > 1 ? ` (${n} of ${list.length} left)` : ''}` : ''; };
+    return [...LEC_PARTS.filter(([k]) => !l[k]).map(([k, label]) => k === 'watched' && lecHasCards(l) ? 'B&B cards' : label),
+        part('Sketchy', lecSketchy(l), skDone), part('B&B', lecBnbTodo(l), bnbDone)].filter(Boolean).join(', ');
+}
+// Footnotes for quizzes held back: the lecture isn't finished, or was finished today
+function quizHeldNotes(qq) {
+    const out = qq.held.slice(0, 3).map(x => `${escHtml(x.l.name)} quiz ${x.k + 1} waits until the lecture is finished. Left: ${escHtml(lecLeft(x.l))}.`);
+    if (qq.held.length > 3) out.push(`${qq.held.length - 3} more quiz${qq.held.length === 4 ? ' waits' : 'zes wait'} on unfinished lectures.`);
+    if (qq.next.length) out.push(`Queued for tomorrow: ${qq.next.map(x => `${escHtml(x.l.name)} quiz ${x.k + 1}`).join(', ')}.`);
+    return out;
+}
 function quizQueue(lectures, today) {
     const s = quizSettings(), items = [];
     lectures.forEach(l => {
@@ -7540,21 +7561,24 @@ function quizQueue(lectures, today) {
         s.days.forEach((n, k) => {
             const r = (l.quiz.rounds || [])[k] || {};
             const prevDone = k === 0 || ((l.quiz.rounds || [])[k - 1] || {}).doneAt;
-            items.push({ l, k, due: addDays(l.date, n), r, prevDone });
+            items.push({ l, k, usual: addDays(l.date, n), due: quizDue(l, n), r, prevDone });
         });
     });
     const doneToday = items.filter(x => x.r.doneAt === today);
-    const open = items.filter(x => !x.r.doneAt && x.prevDone && x.due <= today && x.r.q && x.r.q.length)   // only written quizzes take a slot
+    const open = items.filter(x => !x.r.doneAt && x.prevDone && x.due && x.due <= today && x.r.q && x.r.q.length)   // only written quizzes take a slot
         .sort((a, b) => ((b.r.ans || []).length > 0) - ((a.r.ans || []).length > 0) || a.due.localeCompare(b.due) || a.l.date.localeCompare(b.l.date) || a.k - b.k);
     const slots = Math.max(0, s.max - doneToday.length);
     // free slots left today: offer the next written quizzes early (optional, not counted in the day's total)
     const free = slots - Math.min(open.length, slots);
-    const early = free > 0 ? items.filter(x => !x.r.doneAt && x.prevDone && x.due > today && x.r.q && x.r.q.length)
+    const early = free > 0 ? items.filter(x => !x.r.doneAt && x.prevDone && x.due && x.due > today && lecDoneDay(x.l) < today && x.r.q && x.r.q.length)
         .sort((a, b) => ((b.r.ans || []).length > 0) - ((a.r.ans || []).length > 0) || a.due.localeCompare(b.due) || a.k - b.k)
         .slice(0, free).map(x => ({ ...x, early: true })) : [];
     // due, but no questions yet (writing failed, or the slides are on another device)
-    const stuck = items.filter(x => !x.r.doneAt && x.prevDone && x.due <= today && !(x.r.q && x.r.q.length));
-    return { show: [...doneToday, ...open.slice(0, slots), ...early], waiting: Math.max(0, open.length - slots), total: s.days.length, stuck };
+    const stuck = items.filter(x => !x.r.doneAt && x.prevDone && x.due && x.due <= today && !(x.r.q && x.r.q.length));
+    // its usual day has come, but the lecture isn't finished (held) or was only finished today (next: goes on tomorrow)
+    const late = items.filter(x => !x.r.doneAt && x.prevDone && x.usual <= today);
+    const held = late.filter(x => !x.due), next = late.filter(x => x.due && x.due > today);
+    return { show: [...doneToday, ...open.slice(0, slots), ...early], waiting: Math.max(0, open.length - slots), total: s.days.length, stuck, held, next };
 }
 function quizStatus(l, k) {
     const r = roundAt(l.quiz, k) || {};
@@ -7577,7 +7601,7 @@ function quizLine(l) {
     }
     return ' · Quizzes: ' + s.days.map((n, k) => {
         const r = (l.quiz.rounds || [])[k] || {};
-        const when = new Date(addDays(l.date, n) + 'T00:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+        const due = quizDue(l, n), when = r.doneAt || due ? new Date((r.doneAt || due) + 'T00:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : 'after the lecture is finished';
         return r.doneAt ? `${when} ${r.score}/${r.n}` : `${when}${r.q ? '' : quizBuilding && quizBuilding.id === l.id && quizBuilding.k === k ? ' (writing…)' : r.err ? ' (failed)' : ' (not written yet)'}`;
     }).join(', ');
 }
@@ -9755,6 +9779,7 @@ function renderQuizTab({ rows, due, done, qq, lectures, today }) {
     $('quizTabSummary').textContent = due ? `${done} of ${due} done` : '';
     const foot = [];
     if (qq.stuck.length) foot.push(qq.stuck.slice(0, 3).map(x => `${escHtml(x.l.name)} quiz ${x.k + 1} is due but has no questions yet: ${quizStatus(x.l, x.k)}`).join('<br>'));
+    foot.push(...quizHeldNotes(qq));
     if (qq.waiting) foot.push(`${qq.waiting} more lecture quiz${qq.waiting === 1 ? '' : 'zes'} waiting; ${qq.waiting === 1 ? 'it shows' : 'they show'} on the next days, a few at a time.`);
     if (rows.some(r => r.includes('Open cards'))) foot.push('“Open cards” shows them in Anki’s Browse window: select all, then Start Qbank Session (AMBOSS add-on).');
     $('quizToday').innerHTML = (rows.length ? rows.join('') : '<p class="muted" style="margin:4px 0;">No quizzes due today.</p>')
@@ -9764,8 +9789,8 @@ function renderQuizTab({ rows, due, done, qq, lectures, today }) {
     const up = [];
     lectures.forEach(l => {
         if (quizOn(l) && !quizPaused(l)) quizSettings().days.forEach((n, k) => {
-            const d = addDays(l.date, n), r = (l.quiz.rounds || [])[k] || {};
-            if (!r.doneAt && d > today && daysBetween(today, d) <= 7) up.push({ d, kind: 'Lecture quiz', text: `${l.name} · quiz ${k + 1}` });
+            const d = quizDue(l, n), r = (l.quiz.rounds || [])[k] || {};
+            if (!r.doneAt && d && d > today && daysBetween(today, d) <= 7) up.push({ d, kind: 'Lecture quiz', text: `${l.name} · quiz ${k + 1}` });
         });
         if (l.watched && !quizPaused(l)) FOLLOW_UP_DAYS.forEach((n, k) => {
             const d = addDays(l.watched, n);
@@ -10374,6 +10399,7 @@ function renderToday() {
     if (nl) extras.push(`<b>${nl} new leech${nl === 1 ? '' : 'es'}</b> since you last checked. <a href="#" data-act="open-leeches">Review ${nl === 1 ? 'it' : 'them'} in Leeches</a>; fixing leeches early saves review time.`);
     if (weakNote) extras.push(weakNote);
     if (qq.stuck.length) extras.push(qq.stuck.slice(0, 3).map(x => `${escHtml(x.l.name)} quiz ${x.k + 1} is due but has no questions yet: ${quizStatus(x.l, x.k)}`).join('<br>'));
+    extras.push(...quizHeldNotes(qq));
     if (qq.waiting) extras.push(`${qq.waiting} more lecture quiz${qq.waiting === 1 ? '' : 'zes'} waiting; ${qq.waiting === 1 ? 'it shows' : 'they show'} on the next days, a few at a time.`);
     if (moreLecs > 0) extras.push(`${moreLecs} more lecture${moreLecs === 1 ? '' : 's'} due; they’ll show here as you finish these.`);
     if (laterTasks.length) extras.push(`Your tasks for later: ${laterTasks.slice(0, 6).map(t => `<span class="task-later">${escHtml(t.text)} <span class="muted">(${escHtml(relDate(t.date))})</span><button class="link-btn" data-act="task-remove" data-id="${escHtml(t.id)}" aria-label="Remove task">✕</button></span>`).join('')}${laterTasks.length > 6 ? ` +${laterTasks.length - 6} more` : ''}`);
