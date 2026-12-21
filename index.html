@@ -141,6 +141,13 @@
         .leech-text { font-size: 0.92em; color: #2d3748; line-height: 1.45; overflow-wrap: anywhere; }
         .leech-text b { color: #1a202c; background: #fefcbf; padding: 0 2px; border-radius: 2px; }
         .leech-row .actions { display: flex; gap: 4px; flex-shrink: 0; }
+        .miss-opts { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 8px; font-size: 0.85em; color: #4a5568; }
+        .miss-opts select { width: auto; padding: 4px 8px; }
+        .miss-row.fixed .leech-text { color: #a0aec0; }
+        .miss-ok { color: #276749; } .miss-bad { color: #c53030; }
+        .miss-more[open] { margin-top: 6px; }
+        .miss-stem { font-size: 1em; margin: 8px 0; }
+        .miss-ol { margin: 6px 0; padding-left: 22px; } .miss-ol li.ok { color: #276749; font-weight: 600; } .miss-ol li.bad { color: #c53030; text-decoration: line-through; }
         @media (max-width: 600px) {
             .leech-row { flex-direction: column; }
             .leech-row .actions { align-self: flex-end; }
@@ -353,6 +360,7 @@
         .qz-chart .qz-sec th { background: #edf2f7; color: #1a202c; font-weight: 600; }
         .qz-chart .qz-fig { margin: 4px 0; }
         @media (max-width: 600px) { .qz-chart td:first-child { white-space: normal; width: 38%; } }
+        .qz-labs { flex: 0 0 auto; font-size: 0.95em; }
         .qz-stem { font-size: 1.12em; line-height: 1.6; color: #1a202c; margin-bottom: 18px; white-space: pre-wrap; }
         .qz-opt { display: block; width: 100%; text-align: left; border: 1px solid #cbd5e0; background: white; border-radius: 6px; padding: 13px 16px; margin: 8px 0; cursor: pointer; font: inherit; font-size: 1em; color: #1a202c; line-height: 1.45; }
         .qz-opt:hover:not([disabled]) { border-color: #4299e1; background: #f7fbff; }
@@ -404,6 +412,25 @@
         .help ol { padding-left: 20px; font-size: 0.88em; line-height: 1.55; }
         code { background: #edf2f7; padding: 1px 4px; border-radius: 3px; font-size: 0.9em; }
 
+        .lab-panel { position: fixed; top: 0; right: 0; bottom: 0; width: min(440px, 100vw); z-index: 2000; background: #fff; box-shadow: -8px 0 24px rgba(0,0,0,.18); display: flex; flex-direction: column; font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #1a202c; text-align: left; }
+        .lab-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; border-bottom: 1px solid #e2e8f0; font-size: 1.05em; }
+        .lab-x { flex: none; width: auto; background: none; border: 0; font-size: 1.1em; cursor: pointer; color: #4a5568; padding: 4px 8px; }
+        .lab-tools { display: flex; gap: 10px; align-items: center; padding: 10px 16px 6px; }
+        .lab-find { flex: 1; min-width: 0; width: auto; padding: 7px 10px; border: 1px solid #cbd5e0; border-radius: 6px; font: inherit; }
+        .lab-si { display: inline-flex; gap: 5px; align-items: center; font-size: .9em; color: #4a5568; white-space: nowrap; cursor: pointer; }
+        .lab-si input { width: auto; margin: 0; }
+        .lab-tabs { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px 16px 10px; border-bottom: 1px solid #e2e8f0; }
+        .lab-tab { flex: none; width: auto; background: #edf2f7; color: #2d3748; border: 0; border-radius: 999px; padding: 4px 11px; font: inherit; font-size: .85em; font-weight: 600; cursor: pointer; }
+        .lab-tab.on { background: #2b6cb0; color: #fff; }
+        .lab-body { flex: 1; overflow: auto; padding: 4px 16px 12px; }
+        .lab-group { font-weight: 700; font-size: .75em; text-transform: uppercase; letter-spacing: .05em; color: #718096; margin: 14px 0 4px; }
+        table.lab-table { width: 100%; border-collapse: collapse; font-size: .92em; }
+        table.lab-table td { padding: 5px 0; border-bottom: 1px solid #edf2f7; vertical-align: top; text-align: left; font-size: 1em; }
+        table.lab-table td:first-child { padding-right: 12px; color: #2d3748; }
+        table.lab-table td:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+        .lab-none { color: #718096; }
+        .lab-src { padding: 8px 16px; border-top: 1px solid #e2e8f0; font-size: .78em; color: #718096; }
+        .lab-src a { color: inherit; }
     </style>
 </head>
 <body>
@@ -412,7 +439,7 @@
     <header>
         <div>
             <h1 style="margin:0; font-size: 1.8em;">Study Tracker</h1>
-            <div style="font-size: 0.75em; color: #a0aec0; margin-top: 2px;">Version: Dec 20 · Pictures in lecture quizzes</div>
+            <div style="font-size: 0.75em; color: #a0aec0; margin-top: 2px;">Version: Dec 20 · Misses, practice quizzes, lab values, lecture file backup</div>
             <div id="syncStatus" style="font-size: 0.85em; font-weight: bold; color: #e53e3e; margin-top: 4px;">Sync: Offline</div>
             <div id="ankiStatus" style="font-size: 0.85em; font-weight: bold; color: #a0aec0; margin-top: 2px;">Anki: not connected</div>
         </div>
@@ -426,7 +453,7 @@
         <button class="tab active" data-view="dashboard">Dashboard</button>
         <button class="tab" data-view="quizzes">Quizzes<span class="tab-badge hidden" id="quizBadge"></span></button>
         <button class="tab" data-view="history">History</button>
-        <button class="tab" data-view="leeches">Leeches</button>
+        <button class="tab" data-view="leeches">Leeches / Misses</button>
     </nav>
 
     <div id="viewDashboard">
@@ -760,7 +787,7 @@
                         <li><b>Question style:</b> USMLE Step 1 hides the diagnosis and asks for the mechanism behind a patient’s findings. Course weekly quiz uses your earlier prompt. Switching changes quizzes written from then on; <b>Rewrite unfinished quizzes</b> on a lecture redoes the ones you haven’t started.</li>
                         <li>The lecture's <b>Quiz</b> panel shows each quiz's status as it's written, with <b>Open</b> to check or take it early.</li>
                         <li>On those days, Today shows a <b>Lecture quiz</b> row. At most <b>Most quizzes per day</b> show at once; the rest wait for the next day. A lecture's second quiz is written to test different facts than its first.</li>
-                        <li>The files stay on the computer you added them on; the questions and your scores sync, so you can take the quizzes on your phone.</li>
+                        <li>The files stay on the computer you added them on; the questions and your scores sync, so you can take the quizzes on your phone. With <b>Google Drive backup</b> set up (in the Picture library), the slides, CYK quizzes and Bootcamp notes are also saved to its <b>Lecture files</b> folder, and <b>Restore</b> brings them back on another computer or after a cleared browser.</li>
                         <li>Done with a lecture (e.g. after its exam)? Click <b>Turn quizzes off</b> under it in <b>Lecture quizzes</b>, or <b>Stop</b> on its Today row. Its remaining quizzes aren't written or shown, and it drops out of the AMBOSS 3-day and 2-week checks (a check with only turned-off lectures disappears). Scores are kept, and you can turn them back on anytime.</li>
                         <li>AI-written questions can have a wrong answer key. Each question names the slide it comes from, so you can check one that looks off.</li>
                         <li>Protect your key: in Google Cloud Console, restrict it to the Gemini API and to your site's address.</li>
@@ -771,6 +798,27 @@
     </div>
 
     <div id="viewLeeches" class="hidden">
+        <div class="card" id="missCard">
+            <h2 style="display:flex; justify-content:space-between; align-items:baseline; gap:10px;">
+                <span>Missed quiz questions</span>
+                <span id="missSummary" style="font-size:0.6em; color:#718096; font-weight:normal;"></span>
+            </h2>
+            <p class="muted" style="margin-top:-4px;">Questions you got wrong in your lecture quizzes and practice quizzes. When a question was built on one of your Anki cards, that card is tagged <code>StudyTracker::Missed</code> in Anki the next time this page is open with Anki. Any other miss can become a new card with <b>Add card</b>. Get it right in a practice quiz and it’s cleared.</p>
+            <div class="miss-opts"><label class="lec-auto"><input type="checkbox" id="missDueInput"> Also make a missed card due today in Anki</label>
+                <select id="missFilter" aria-label="Show"><option value="open">Open</option><option value="fixed">Cleared</option><option value="all">All</option></select></div>
+            <div id="missStatus" class="status-msg" style="margin:0 0 8px;"></div>
+            <div id="missList"></div>
+        </div>
+        <div class="card" id="reviewCard">
+            <h2>Practice quizzes from your misses and leeches</h2>
+            <p class="muted" style="margin-top:-4px;">Gemini writes new questions on the facts you keep getting wrong, in your quiz style. A question you get wrong goes back on the misses list; one you get right clears its miss.</p>
+            <div class="ex-row" style="margin-top:4px;">
+                <label class="field" style="flex:1 1 200px;">From <select id="reviewFrom"><option value="both">Misses and leeches</option><option value="misses">Misses only</option><option value="leeches">Leeches only</option></select></label>
+                <label class="field ex-num">Questions <input type="number" id="reviewN" min="5" max="20" step="5" value="10"></label>
+                <button class="btn-primary ex-go" id="reviewWriteBtn" data-act="review-write">Write practice quiz</button>
+            </div>
+            <div id="reviewList"></div>
+        </div>
         <div class="card">
             <h2 style="display:flex; justify-content:space-between; align-items:baseline; gap:10px;">
                 <span>Leeches</span>
@@ -1152,6 +1200,7 @@ async function connectAnki({ silent = false } = {}) {
         loadTodayStats();
         loadReviewHistory();
         loadLeeches();
+        syncMisses();
         setAnkiStatus(true, `connected (${ankiTags.length.toLocaleString()} tags)`);
         progress('Connected. Click Refresh to analyze your stats.');
         renderNotebook();
@@ -7007,7 +7056,7 @@ async function fileParts(f, budget) {
 // ---------- asking Gemini ----------
 const QUIZ_FORMAT = `=== HOW TO RETURN THE QUIZ ===
 Follow every instruction above, including the number of questions, but return the quiz as JSON only (no Markdown, no other text), in exactly this shape:
-{"questions":[{"vignette":"the clinical vignette and lead-in question","options":["option A text","option B text","option C text","option D text","option E text"],"answer":"C","pathway":"why the answer is correct","rationale":{"A":"why A is incorrect","B":"why B is incorrect","D":"why D is incorrect","E":"why E is incorrect"},"source":"slide number, title or objective","card":null,"figure":null}]}
+{"questions":[{"vignette":"the clinical vignette and lead-in question","options":["option A text","option B text","option C text","option D text","option E text"],"answer":"C","pathway":"why the answer is correct","rationale":{"A":"why A is incorrect","B":"why B is incorrect","D":"why D is incorrect","E":"why E is incorrect"},"source":"slide number, title or objective","card":null,"figure":null,"cloze":"one Anki cloze sentence"}]}
 - "options": exactly 5 strings in order A to E, without the letters.
 - "answer": the single letter of the correct option.
 - "vignette": the whole stem, ending with the lead-in. Put each lab value, and each line of a chart-format stem, on its own line (\\n).
@@ -7015,7 +7064,8 @@ Follow every instruction above, including the number of questions, but return th
 - "rationale": why each other option is wrong, one sentence per incorrect option, keyed by letter. The page shuffles the options, so name the option in the text and never call it by its letter.
 - "source": the slide, SLO or CYK question it comes from.
 - "card": the id (such as "K12") of the Anki card the question is built on, or null.
-- "figure": null, unless the request gives a PICTURE LIBRARY and the question uses one of its pictures: then {"ref":"the picture's id","helps":"one sentence on what the picture lets the student see","caption":"one plain sentence on what it shows, including the key finding"}.`;
+- "figure": null, unless the request gives a PICTURE LIBRARY and the question uses one of its pictures: then {"ref":"the picture's id","helps":"one sentence on what the picture lets the student see","caption":"one plain sentence on what it shows, including the key finding"}.
+- "cloze": one short AnKing-style cloze sentence with the fact this question tests and its answer inside {{c1::...}} (for example "Hereditary spherocytosis is caused by defects in {{c1::spectrin}} or ankyrin."). It becomes an Anki card if the student misses the question.`;
 
 function cleanQuestions(raw) {
     const list = Array.isArray(raw) ? raw : raw && Array.isArray(raw.questions) ? raw.questions : [];
@@ -7034,8 +7084,9 @@ function cleanQuestions(raw) {
         const helps = f ? String(f.helps || f.why || '').trim() : '';
         const fig = f && helps && ref ? { alt: String(f.caption || f.alt || '').trim(), helps, ref } : null;   // only a library picture, with a stated use
         const lec = parseInt(q.lecture, 10);
+        const cz = /\{\{c\d+::/.test(String(q.cloze || '')) ? String(q.cloze).trim().slice(0, 400) : '';   // an Anki card for this fact, if you miss it
         const ck = (String(q.card || '').toUpperCase().match(/\bK\d+\b/) || [''])[0];   // which Anki card it was built on (see takeCardIds)
-        return shuffleOptions({ v: vignette, o: options, a: answer, p: String(q.pathway || q.mechanism || '').trim(), r: rationale, s: String(q.source || q.slide || '').trim(), ...(fig ? { fig } : {}), ...(lec > 0 ? { lec } : {}), ...(ck ? { ck } : {}) });
+        return shuffleOptions({ v: vignette, o: options, a: answer, p: String(q.pathway || q.mechanism || '').trim(), r: rationale, s: String(q.source || q.slide || '').trim(), ...(fig ? { fig } : {}), ...(lec > 0 ? { lec } : {}), ...(ck ? { ck } : {}), ...(cz ? { cz } : {}) });
     }).filter(Boolean);
 }
 // Gemini tends to put the right answer in A or B, so the options are reshuffled here with a uniform
@@ -7384,6 +7435,7 @@ async function saveQuizFile(id, slot, picked) {
     renderUpcoming();
     if (l && l.quiz.auto) ensureQuizzes();
     if (slot !== 'bootcamp') scanLectureFiles();   // match the new file to B&B videos
+    libLoad().then(() => setTimeout(driveAuto, 0));   // and back it up to Google Drive, when you're connected
 }
 // The Picture library scans for one lecture, queued as soon as you add one of its files. Its quizzes wait for them (see roundsToBuild).
 // Uses the sources ticked under "Library pictures an exam may use" (Exam settings).
@@ -7405,6 +7457,7 @@ async function removeQuizFile(id, slot) {
     if (slot !== 'bootcamp' && libMeta) { await libRemoveWhere(it => it.from === `${slot}|${id}`); delete libMeta.scans[`${slot}|${id}`]; await libSave(); renderLibrary(); }   // its pictures go too
     renderUpcoming();
     if (slot !== 'bootcamp') scanLectureFiles();
+    libLoad().then(() => setTimeout(driveAuto, 0));
 }
 function quizPanel(l, withRounds = true) {
     const f = (l.quiz && l.quiz.files) || {};
@@ -7530,21 +7583,33 @@ function quizLine(l) {
 
 // ---------- taking a quiz ----------
 let quizView = null;   // { id, k, i }
+// The quiz a view points at: a lecture's quiz, or a practice quiz from your misses and leeches (id "rv…")
+function quizHost(id, k) {
+    const db = loadDb();
+    if (String(id).startsWith('rv')) { const r = reviewList(db).find(x => x.id === id); return r && Array.isArray(r.q) ? { l: { id, name: r.name, review: true }, r } : null; }
+    const l = lectureList(db).find(x => x.id === id), r = l && roundAt(l.quiz, k);
+    return r && Array.isArray(r.q) ? { l, r } : null;
+}
+function setQuizRound(id, k, fn) {
+    if (!String(id).startsWith('rv')) return setQuiz(id, quiz => fn(roundAt(quiz, k)));
+    const db = loadDb(), r = reviewList(db).find(x => x.id === id);
+    if (r) { fn(r); saveDb(db); }
+}
 function openQuiz(id, k) {
-    const l = lectureList(loadDb()).find(x => x.id === id);
-    const r = l && roundAt(l.quiz, k);
-    if (!r || !r.q || !r.q.length) return;
-    const ans = r.ans || [];
-    const first = r.q.findIndex((_, i) => !ans[i]);
+    const h = quizHost(id, k);
+    if (!h || !h.r.q.length) return;
+    const ans = h.r.ans || [];
+    const first = h.r.q.findIndex((_, i) => !ans[i]);
     quizView = { id, k, i: first < 0 ? 0 : first, summary: first < 0 };
     renderQuiz();
 }
-function closeQuiz() { quizView = null; $('quizOverlay').classList.add('hidden'); document.body.classList.remove('quiz-open'); renderUpcoming(); }
+function closeQuiz() { quizView = null; labsOpen(false); $('quizOverlay').classList.add('hidden'); document.body.classList.remove('quiz-open'); renderUpcoming(); renderMisses(); }
 function answerQuiz(letter) {
     const { id, k, i } = quizView;
     const today = todayKey();
-    setQuiz(id, quiz => {
-        const r = roundAt(quiz, k);
+    const before = quizHost(id, k);
+    if (!before || (before.r.ans || [])[i]) return;
+    setQuizRound(id, k, r => {
         r.ans = r.ans || [];
         if (r.ans[i]) return;
         r.ans[i] = letter;
@@ -7554,6 +7619,8 @@ function answerQuiz(letter) {
             r.score = r.q.filter((q, j) => r.ans[j] === q.a).length;
         }
     });
+    const q = before.r.q[i];
+    if (letter !== q.a) recordMiss(before.l, q, letter); else clearMissFor(q);
     renderQuiz();
 }
 // The stem with its picture where the question puts it (else after the stem). The caption shows only if the picture can't load.
@@ -7603,15 +7670,15 @@ function loadQuizFigs(box) {
 function renderQuiz() {
     const box = $('quizOverlay');
     if (!quizView) { box.classList.add('hidden'); return; }
-    const l = lectureList(loadDb()).find(x => x.id === quizView.id);
-    const r = l && roundAt(l.quiz, quizView.k);
-    if (!r || !r.q) { closeQuiz(); return; }
+    const host = quizHost(quizView.id, quizView.k), l = host && host.l, r = host && host.r;
+    if (!r) { closeQuiz(); return; }
     const ans = r.ans || [], n = r.q.length;
     const answered = r.q.filter((_, j) => ans[j]).length;
     const dots = r.q.map((q, j) => `<button class="qz-dot ${ans[j] ? (ans[j] === q.a ? 'ok' : 'bad') : ''} ${!quizView.summary && j === quizView.i ? 'cur' : ''}" data-act="qz-goto" data-i="${j}" aria-label="Question ${j + 1}${ans[j] ? (ans[j] === q.a ? ', correct' : ', incorrect') : ''}">${j + 1}</button>`).join('');
     const top = `<header class="qz-top"><div class="qz-top-in">
-            <div class="qz-title"><b>${escHtml(l.name)}</b> · ${quizLabel(quizView.k, l.quiz)}</div>
+            <div class="qz-title"><b>${escHtml(l.name)}</b> · ${l.review ? 'practice from your misses and leeches' : quizLabel(quizView.k, l.quiz)}</div>
             <div class="qz-dots">${dots}</div>
+            <button class="link-btn qz-labs" data-labs="1" title="The lab reference values (L)">Lab values</button>
             <button class="link-btn qz-close" data-act="qz-close">Close</button></div>
         <div class="qz-bar"><span style="width:${Math.round(answered / n * 100)}%"></span></div></header>`;
     let html, foot;
@@ -7623,6 +7690,7 @@ function renderQuiz() {
         foot = `<span></span><button class="btn-primary" data-act="qz-close">Done</button>`;
     } else {
         const i = quizView.i, q = r.q[i], picked = ans[i];
+        const vl = l.review ? lectureList(loadDb()).find(x => x.id === q.lecId) : l;   // whose videos to suggest
         const opts = q.o.map((o, j) => {
             const L = 'ABCDE'[j];
             const cls = !picked ? '' : L === q.a ? 'correct' : L === picked ? 'wrong' : 'dim';
@@ -7634,15 +7702,15 @@ function renderQuiz() {
             ${q.fig && q.fig.helps ? `<p><b>The picture:</b> ${escHtml(q.fig.helps)}</p>` : ''}
             ${Object.keys(q.r || {}).length ? `<ul>${Object.entries(q.r).filter(([L, t]) => t).sort().map(([L, t]) => `<li>${L === '_' ? '' : `<b>${escHtml(L)}.</b> `}${escHtml(t)}</li>`).join('')}</ul>` : ''}
             ${q.s ? `<p class="muted"><b>Source:</b> ${escHtml(q.s)}</p>` : ''}
-            ${q.card ? `<p class="muted">Built on one of this lecture’s Anki cards.${q.nid && ankiTags ? ` <button class="link-btn" data-act="quiz-card" data-nid="${escHtml(q.nid)}">Open the card in Anki</button>` : ''}</p>` : ''}
-            ${picked !== q.a ? (list => list.length ? `<p><b>Review:</b> ${list.join(' · ')}</p>` : '')([...videoForQuestion(q, l).map(c => c.kind === 'bnb'
+            ${q.card ? `<p class="muted">Built on one of your Anki cards.${q.nid && ankiTags ? ` <button class="link-btn" data-act="quiz-card" data-nid="${escHtml(q.nid)}">Open the card in Anki</button>` : ''}</p>` : ''}
+            ${picked !== q.a ? (list => list.length ? `<p><b>Review:</b> ${list.join(' · ')}</p>` : '')([...(vl ? videoForQuestion(q, vl) : []).map(c => c.kind === 'bnb'
                 ? `B&amp;B <a href="${escHtml(bnbUrl(c.v))}" target="_blank" rel="noopener noreferrer">${escHtml(c.v.title)}</a> <span class="muted">(${c.v.q} quiz questions on its page)</span>`
                 : `Bootcamp <a href="${escHtml(bcUrl(c.v))}" target="_blank" rel="noopener noreferrer">${escHtml(c.v.title)}</a>${(t => t ? ` · ${t}` : '')(bcTestHint([c.v]))}`),
-                ...(s => s ? [`Sketchy <a href="${escHtml(s.url)}" target="_blank" rel="noopener noreferrer">${escHtml(s.title)}</a> <span class="muted">(${s.min} min)</span>`] : [])(sketchyForQuestion(q, l))]) : ''}</div>` : '';
+                ...(s => s ? [`Sketchy <a href="${escHtml(s.url)}" target="_blank" rel="noopener noreferrer">${escHtml(s.title)}</a> <span class="muted">(${s.min} min)</span>`] : [])(vl ? sketchyForQuestion(q, vl) : null)]) : ''}</div>` : '';
         html = `<div class="qz-count">Question ${i + 1} of ${n}</div>
             <div class="qz-stem">${quizStemHtml(q)}</div>${opts}${why}`;
         foot = `<button class="btn-small" data-act="qz-prev" ${i === 0 ? 'disabled' : ''}>Back</button>
-            <span class="qz-keys">Keys: A–E to answer · ← → to move · Esc to close</span>
+            <span class="qz-keys">Keys: A–E to answer · ← → to move · L lab values · Esc to close</span>
             ${i < n - 1 ? `<button class="btn-primary" data-act="qz-next">Next</button>` : `<button class="btn-primary" data-act="qz-end">${r.doneAt ? 'See score' : 'Finish'}</button>`}`;
     }
     box.innerHTML = `<div class="qz-page" role="dialog" aria-modal="true" aria-label="Lecture quiz">${top}<main class="qz-main">${html}</main><footer class="qz-foot"><div class="qz-foot-in">${foot}</div></footer></div>`;
@@ -7657,6 +7725,7 @@ document.addEventListener('keydown', e => {
     if (quizView.summary) return;
     const k = e.key.toUpperCase();
     if (/^[A-E]$/.test(k)) { const b = document.querySelector(`#quizOverlay [data-l="${k}"]:not([disabled])`); if (b) b.click(); }
+    if (k === 'L' && !e.metaKey && !e.ctrlKey) labsOpen(!document.getElementById('labPanel'));
     if (e.key === 'ArrowRight' || e.key === 'Enter') { const b = document.querySelector('#quizOverlay [data-act="qz-next"], #quizOverlay [data-act="qz-end"]'); if (b) b.click(); }
     if (e.key === 'ArrowLeft') { const b = document.querySelector('#quizOverlay [data-act="qz-prev"]:not([disabled])'); if (b) b.click(); }
 });
@@ -7704,6 +7773,7 @@ function quizClick(act, el) {
             return true;
         }
         case 'quiz-share': copyShareLink(el); return true;
+        case 'miss-card': case 'miss-clear': case 'miss-del': case 'review-write': case 'review-del': return missClick(act, el);
         case 'quiz-file-del': removeQuizFile(el.dataset.id, el.dataset.slot); return true;
         case 'quiz-card': ankiDo(() => anki('guiBrowse', { query: `nid:${+el.dataset.nid}` })); return true;
         case 'qz-close': closeQuiz(); return true;
@@ -9176,7 +9246,7 @@ const driveClientId = () => String(loadDb().driveClientId || '').trim();
 const driveOn = () => !!(driveTok && driveTok.exp > Date.now() + 60000);
 const driveState = () => { libMeta.drive = libMeta.drive || { files: {}, gone: [] }; libMeta.drive.files = libMeta.drive.files || {}; libMeta.drive.gone = libMeta.drive.gone || []; return libMeta.drive; };
 const drivePending = () => libMeta ? libMeta.items.filter(it => !driveState().files[it.id]).length : 0;
-const driveNeeds = () => !!(libMeta && driveClientId() && (drivePending() || driveState().gone.length || (libMeta.rev || 0) !== driveState().rev));
+const driveNeeds = () => !!(libMeta && driveClientId() && (drivePending() || lecPending() || lecStale().length || driveState().gone.length || (libMeta.rev || 0) !== driveState().rev));
 let gisLoading = null;
 function loadGis() {
     if (window.google && google.accounts && google.accounts.oauth2) return Promise.resolve();
@@ -9265,6 +9335,82 @@ async function driveUpload(meta, blob, fileId = '') {
     if (r.status === 404) return '';
     return (await r.json()).id;
 }
+// ---------- lecture files (slides, CYK quizzes, Bootcamp notes): in the same backup, in its "Lecture files" folder ----------
+const LEC_FILE_SLOTS = ['slides', 'practice', 'bootcamp'];
+const lecDrive = () => { const d = driveState(); d.lec = d.lec || { files: {} }; d.lec.files = d.lec.files || {}; return d.lec; };
+const lecFileMeta = (l, slot) => ((l.quiz || {}).files || {})[slot];
+// on this device and not backed up, or replaced since
+const lecToBackUp = () => lectureList(loadDb()).flatMap(l => LEC_FILE_SLOTS.map(slot => ({ l, slot, key: `${l.id}|${slot}`, f: lecFileMeta(l, slot) })))
+    .filter(x => localQuizFiles.has(x.key) && x.f && (!lecDrive().files[x.key] || lecDrive().files[x.key].name !== x.f.name || lecDrive().files[x.key].size !== x.f.size));
+const lecPending = () => libMeta ? lecToBackUp().length : 0;
+// backed up, but the lecture or that file is gone (on any device)
+const lecStale = () => !libMeta ? [] : Object.keys(lecDrive().files).filter(key => { const [id, slot] = key.split('|'), l = lectureList(loadDb()).find(x => x.id === id); return !l || !lecFileMeta(l, slot); });
+async function driveLecFolder(parent) {
+    const ld = lecDrive();
+    if (ld.folder) {
+        const r = await driveFetch(`${DRIVE_API}/${ld.folder}?fields=id,trashed`);
+        if (r.ok && !(await r.json()).trashed) return ld.folder;
+        Object.assign(ld, { folder: '', index: '', files: {} });
+    }
+    const found = (await driveList(parent)).find(f => (f.appProperties || {}).studyTrackerLecFiles === '1');
+    if (found) return (ld.folder = found.id);
+    const r = await (await driveFetch(`${DRIVE_API}?fields=id`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'Lecture files', parents: [parent], mimeType: 'application/vnd.google-apps.folder', appProperties: { studyTrackerLecFiles: '1' } }) })).json();
+    return (ld.folder = r.id);
+}
+async function driveBackupLectureFiles(parent) {
+    const ld = lecDrive(), todo = lecToBackUp(), stale = lecStale();
+    if (!todo.length && !stale.length) return;
+    const sub = await driveLecFolder(parent);
+    for (const key of stale) { for (const fid of ld.files[key].fids || []) await driveFetch(`${DRIVE_API}/${fid}`, { method: 'DELETE' }).catch(() => {}); delete ld.files[key]; }
+    for (const [i, x] of todo.entries()) {
+        const rec = await idbGet(x.key).catch(() => null);
+        if (!rec) continue;
+        libStatusText(`Backing up to Google Drive: lecture file ${i + 1} of ${todo.length}…`);
+        const parts = recFiles(rec), fids = [], label = x.slot === 'practice' ? 'CYK quiz' : x.slot === 'bootcamp' ? 'Bootcamp' : 'slides';
+        for (const [j, p] of parts.entries()) fids.push(await driveUpload({ name: `${x.l.name} - ${label} - ${p.name || 'file'}`.replace(/[\\/]+/g, ' '), parents: [sub], appProperties: { lecFile: x.key, part: String(j) } }, p.blob));
+        for (const fid of (ld.files[x.key] || {}).fids || []) await driveFetch(`${DRIVE_API}/${fid}`, { method: 'DELETE' }).catch(() => {});   // the version it replaces
+        ld.files[x.key] = { name: x.f.name, size: x.f.size, added: rec.added || '', lec: x.l.name, fids, parts: parts.map(p => ({ name: p.name || 'file', type: p.type || '' })) };
+        await libSave(false);
+    }
+    const index = new Blob([JSON.stringify({ v: 1, saved: new Date().toISOString(), files: ld.files })], { type: 'application/json' });
+    ld.index = (ld.index && await driveUpload({}, index, ld.index)) || await driveUpload({ name: 'lecture-files.json', parents: [sub] }, index);
+    await libSave(false);
+}
+// Brings back the lecture files this browser doesn't have, for lectures you still have
+async function driveRestoreLectureFiles(files) {
+    const subF = files.find(f => (f.appProperties || {}).studyTrackerLecFiles === '1');
+    if (!subF) return 0;
+    const ld = lecDrive();
+    ld.folder = subF.id;
+    const idx = (await driveList(subF.id)).find(f => f.name === 'lecture-files.json');
+    if (!idx) return 0;
+    ld.index = idx.id;
+    const index = await (await driveFetch(`${DRIVE_API}/${idx.id}?alt=media`)).json();
+    const lecs = lectureList(loadDb());
+    let got = 0;
+    for (const [key, e] of Object.entries(index.files || {})) {
+        const [id, slot] = key.split('|'), l = lecs.find(x => x.id === id);
+        if (!l || !LEC_FILE_SLOTS.includes(slot) || !lecFileMeta(l, slot)) continue;
+        if (!localQuizFiles.has(key)) {
+            libStatusText(`Restoring from Google Drive: ${l.name} (${slot === 'practice' ? 'CYK quiz' : slot === 'bootcamp' ? 'Bootcamp notes' : 'slides'})…`);
+            const parts = [];
+            for (const [j, fid] of (e.fids || []).entries()) {
+                const r = await driveFetch(`${DRIVE_API}/${fid}?alt=media`);
+                if (!r.ok) { parts.length = 0; break; }
+                const meta = (e.parts || [])[j] || {};
+                parts.push({ name: meta.name || 'file', type: meta.type || '', blob: new Blob([await r.blob()], { type: meta.type || '' }) });
+            }
+            if (!parts.length) continue;
+            await idbPut(key, parts.length === 1 ? { ...parts[0], added: e.added || new Date().toISOString() } : { name: parts.map(p => p.name).join(' + '), files: parts, added: e.added || new Date().toISOString() });
+            localQuizFiles.add(key);
+            got++;
+        }
+        ld.files[key] = e;
+    }
+    await libSave(false);
+    if (got) { renderUpcoming(); setTimeout(() => { ensureQuizzes(); scanLectureFiles(); }, 0); }
+    return got;
+}
 // Upload what's new, remove what you deleted, and rewrite library.json
 async function driveBackup() {
     await libLoad();
@@ -9279,13 +9425,15 @@ async function driveBackup() {
         d.files[it.id] = await driveUpload({ name: `${it.id}.jpg`, parents: [folder], appProperties: { libId: it.id } }, rec.blob);
         if (i % 10 === 9) await libSave(false);
     }
+    await driveBackupLectureFiles(folder);
     libStatusText('Backing up to Google Drive: the list of pictures…');
     const index = new Blob([JSON.stringify({ v: 1, saved: new Date().toISOString(), items: libMeta.items, scans: libMeta.scans })], { type: 'application/json' });
     d.index = (d.index && await driveUpload({}, index, d.index)) || await driveUpload({ name: 'library.json', parents: [folder] }, index);
     d.rev = libMeta.rev || 0;
     d.last = new Date().toISOString();
     await libSave(false);
-    driveNote = { text: `Backed up ${libMeta.items.length} picture${libMeta.items.length === 1 ? '' : 's'} to Google Drive.`, err: false };
+    const nLec = Object.keys(lecDrive().files).length;
+    driveNote = { text: `Backed up ${libMeta.items.length} picture${libMeta.items.length === 1 ? '' : 's'}${nLec ? ` and ${nLec} lecture file${nLec === 1 ? '' : 's'}` : ''} to Google Drive.`, err: false };
 }
 // Bring back every picture in the Drive backup that isn't in this browser
 async function driveRestore() {
@@ -9296,8 +9444,10 @@ async function driveRestore() {
     if (!folder) { driveNote = { text: 'No picture-library backup was found in this Google Drive.', err: true }; return; }
     d.folder = folder;
     const files = await driveList(folder);
+    const lecGot = await driveRestoreLectureFiles(files);
+    const lecText = lecGot ? `${lecGot} lecture file${lecGot === 1 ? '' : 's'}` : '';
     const indexFile = files.find(f => f.name === 'library.json');
-    if (!indexFile) { driveNote = { text: 'The backup folder has no list of pictures (library.json).', err: true }; return; }
+    if (!indexFile) { driveNote = lecGot ? { text: `Restored ${lecText} from Google Drive.`, err: false } : { text: 'The backup folder has no list of pictures (library.json).', err: true }; return; }
     const index = await (await driveFetch(`${DRIVE_API}/${indexFile.id}?alt=media`)).json();
     const byId = new Map(files.filter(f => f.name !== 'library.json').map(f => [(f.appProperties || {}).libId || f.name.replace(/\.jpg$/, ''), f.id]));
     const have = new Set(libMeta.items.map(it => it.id));
@@ -9317,7 +9467,7 @@ async function driveRestore() {
     await libSave(false);
     d.rev = libMeta.rev || 0;
     await libSave(false);
-    driveNote = { text: got ? `Restored ${got} picture${got === 1 ? '' : 's'} from Google Drive.` : 'Everything in the Drive backup is already here.', err: false };
+    driveNote = { text: got || lecGot ? `Restored ${[got ? `${got} picture${got === 1 ? '' : 's'}` : '', lecText].filter(Boolean).join(' and ')} from Google Drive.` : 'Everything in the Drive backup is already here.', err: false };
 }
 // Drive work goes through the scan queue, so it never runs at the same time as a scan
 function driveJob(kind) {
@@ -9337,8 +9487,8 @@ function renderDrive() {
     if (id) loadGis().catch(() => {});
     const last = d.last ? new Date(d.last).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
     const busy = libIsQueued('drive-backup') || libIsRunning('drive-backup') || libIsQueued('drive-restore') || libIsRunning('drive-restore');
-    const state = !id ? 'Not set up. Back up the library to a private folder in your Google Drive, so it survives a cleared browser and works on your other computers.'
-        : `${driveOn() ? '<b class="lib-now">Connected</b>' : '<span class="muted">Not connected in this browser session</span>'}${last ? ` · last backup ${escHtml(last)}` : ''}${libMeta.items.length ? ` · ${pend ? `<span class="${driveOn() ? '' : 'nc-warn'}">${pend} picture${pend === 1 ? '' : 's'} not backed up yet</span>` : 'all pictures backed up'}` : ''}`;
+    const state = !id ? 'Not set up. Back up the library and your lecture files (slides, CYK quizzes, Bootcamp notes) to a private folder in your Google Drive, so it survives a cleared browser and works on your other computers.'
+        : `${driveOn() ? '<b class="lib-now">Connected</b>' : '<span class="muted">Not connected in this browser session</span>'}${last ? ` · last backup ${escHtml(last)}` : ''}${libMeta.items.length ? ` · ${pend ? `<span class="${driveOn() ? '' : 'nc-warn'}">${pend} picture${pend === 1 ? '' : 's'} not backed up yet</span>` : 'all pictures backed up'}` : ''}${lecPending() ? ` · <span class="${driveOn() ? '' : 'nc-warn'}">${lecPending()} lecture file${lecPending() === 1 ? '' : 's'} not backed up yet</span>` : ''}`;
     const btns = !id ? '' : driveOn()
         ? `<button class="btn-small" data-act="drive-backup" ${busy ? 'disabled' : ''}>Back up now</button> <button class="btn-small" data-act="drive-restore" ${busy ? 'disabled' : ''}>Restore</button> <button class="btn-small" data-act="drive-off">Disconnect</button>`
         : `<button class="btn-small btn-go" data-act="drive-connect">Connect</button> <button class="btn-small" data-act="drive-restore" title="Connects first">Restore</button>`;
@@ -10381,6 +10531,260 @@ function markLeechesSeen() {
     saveDb(db);
 }
 
+// ============================================================
+// MISSES — quiz questions you got wrong. One built on an Anki card tags that card (and can make it due today);
+// any other can become a card. Practice quizzes are written from your misses and leeches.
+// ============================================================
+const MISS_TAG = 'StudyTracker::Missed';
+const MISSES_MAX = 400;
+const missList = (db = loadDb()) => Array.isArray(db.misses) ? db.misses : [];
+const reviewList = (db = loadDb()) => Array.isArray(db.reviews) ? db.reviews : [];
+const missKey = v => String(v || '').replace(/\s+/g, ' ').slice(0, 160).toLowerCase();
+let missNote = '', missErr = false, missFilter = 'open', reviewBuilding = false;
+const missSay = (t, err = false) => { missNote = t; missErr = err; renderMisses(); };
+function recordMiss(l, q, pick) {
+    const db = loadDb(), list = missList(db).slice();
+    const old = (l.review && q.mid && list.find(m => m.id === q.mid)) || list.find(m => missKey(m.v) === missKey(q.v));   // the same miss again
+    const now = { at: todayKey(), pick, fixed: null };
+    if (old) { Object.assign(old, now, { n: (old.n || 1) + 1 }); if (!old.nid && q.nid) old.nid = q.nid; }
+    else list.unshift({ id: 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), from: l.review ? 'practice' : 'quiz',
+        lec: l.review ? (q.lecId || '') : l.id, ln: l.review ? (q.ln || '') : l.name, v: String(q.v).slice(0, 1500), o: q.o, a: q.a,
+        p: String(q.p || '').slice(0, 600), ...(q.nid ? { nid: q.nid } : {}), ...(q.cz ? { cz: q.cz } : {}), n: 1, ...now });
+    db.misses = list.slice(0, MISSES_MAX);
+    saveDb(db);
+    syncMisses();
+}
+// Right in a practice quiz: the miss (or the card's misses) is cleared
+function clearMissFor(q) {
+    if (!q.mid && !q.nid) return;
+    const db = loadDb();
+    let n = 0;
+    missList(db).forEach(m => { if (!m.fixed && ((q.mid && m.id === q.mid) || (q.nid && m.nid === q.nid))) { m.fixed = todayKey(); n++; } });
+    if (n) saveDb(db);
+}
+// Tags the cards of new misses in Anki, and makes them due today (when that's on)
+let missSyncing = false;
+async function syncMisses() {
+    if (!ankiTags || missSyncing) return;
+    const todo = missList().filter(m => m.nid && !m.fixed && m.sent !== m.at);
+    if (!todo.length) return;
+    missSyncing = true;
+    try {
+        const nids = [...new Set(todo.map(m => m.nid))];
+        await anki('addTags', { notes: nids, tags: MISS_TAG });
+        let due = 0;
+        if (loadDb().missDue !== false) {
+            const cards = await anki('findCards', { query: `nid:${nids.join(',')} is:review -is:suspended` });
+            if (cards.length) { try { await anki('setDueDate', { cards, days: '0' }); due = cards.length; } catch (err) { console.warn('setDueDate', err); } }
+        }
+        const db = loadDb(), ids = new Set(todo.map(m => m.id));
+        missList(db).forEach(m => { if (ids.has(m.id)) m.sent = m.at; });
+        saveDb(db);
+        missNote = `Tagged ${nids.length} missed card${nids.length === 1 ? '' : 's'} ${MISS_TAG} in Anki${due ? `, and made ${due === 1 ? 'it' : `${due} of them`} due today` : ''}.`; missErr = false;
+    } catch (err) { console.error(err); missNote = ankiErrorText(err); missErr = true; }
+    finally { missSyncing = false; renderMisses(); }
+}
+// A new cloze note in your "new cards" deck (or the lecture's), with the AnKing note type when you have it
+async function addClozeNote(text, extra, l) {
+    const deck = ((l && l.deck) || '').trim() || getSettings().newDeck || DEFAULT_SETTINGS.newDeck;
+    const models = await anki('modelNames');
+    let model = '', fields = null;
+    for (const m of [...models.filter(m => /^AnKingOverhaul/i.test(m)), ...models.filter(m => /anking/i.test(m) && !/^AnKingOverhaul/i.test(m))]) {
+        const f = await anki('modelFieldNames', { modelName: m });
+        if (f.includes('Text') && f.includes('Extra')) { model = m; fields = { Text: ankiField(text), Extra: ankiField(extra) }; break; }
+    }
+    if (!model) {
+        model = models.includes('Cloze') ? 'Cloze' : models.find(m => /cloze/i.test(m));
+        if (!model) throw new Error('Your Anki has no Cloze note type, so the card can’t be added.');
+        const f = await anki('modelFieldNames', { modelName: model });
+        fields = { [f[0]]: ankiField(text), ...(f[1] ? { [f[1]]: ankiField(extra) } : {}) };
+    }
+    await anki('createDeck', { deck });
+    const tags = ['StudyTracker', MISS_TAG, ...(l ? ['StudyTracker::' + l.name.replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '')] : [])];
+    return anki('addNote', { note: { deckName: deck, modelName: model, fields, tags, options: { allowDuplicate: false, duplicateScope: 'deck' } } });
+}
+const MISS_CARD_PROMPT = 'Write one Anki cloze card, in the style of the AnKing deck, for the fact this missed exam question tests: one short sentence with the key answer inside {{c1::...}}. Return JSON only: {"cloze": "...", "extra": "one sentence of context"}.';
+async function addMissCard(id, btn) {
+    const m = missList().find(x => x.id === id);
+    if (!m || m.nid) return;
+    if (!ankiTags) return missSay('Open Anki on this computer to add cards.', true);
+    if (btn) { btn.disabled = true; btn.textContent = 'Adding…'; }
+    try {
+        const right = m.o['ABCDE'.indexOf(m.a)];
+        let cz = m.cz, extra = '';
+        if (!cz) {   // a question written before quizzes came with a card: Gemini writes one
+            if (!gemKey()) throw new Error('This question has no card text yet, and Gemini needs your API key to write one.');
+            const res = await askGeminiJson([{ text: `${MISS_CARD_PROMPT}\n\n=== THE QUESTION ===\n${m.v}\nOptions: ${m.o.map((o, j) => `${'ABCDE'[j]}. ${o}`).join(' · ')}\nCorrect answer: ${right}\nExplanation: ${m.p}` }]);
+            cz = String((res && res.cloze) || '').trim(); extra = String((res && res.extra) || '').trim();
+            if (!/\{\{c\d+::/.test(cz)) throw new Error('Gemini didn’t return a usable card. Try again.');
+        }
+        const l = lectureList(loadDb()).find(x => x.id === m.lec);
+        const nid = await addClozeNote(cz, extra || `From a missed quiz question${m.ln ? ` (${m.ln})` : ''}. ${m.p}`, l);
+        const db = loadDb(), x = missList(db).find(y => y.id === id);
+        if (x) { x.nid = nid; x.made = todayKey(); x.sent = x.at; }
+        saveDb(db);
+        missSay(`Added the card to Anki, tagged ${MISS_TAG}.`);
+    } catch (err) { console.error(err); missSay(/duplicate/i.test(String(err.message)) ? 'That card is already in your deck.' : ankiErrorText(err), true); }
+}
+
+// ---------- practice quizzes from your misses and leeches ----------
+const REVIEW_NOTE = `=== PRACTICE QUIZ FROM MISSES AND LEECHES ===
+This quiz is not about one lecture. It reviews facts the student keeps getting wrong: the ANKI CARDS they keep forgetting (leeches) and the quiz questions they MISSED, listed below. Wherever the instructions above say that the lecture, the CYK quiz, or the Bootcamp notes decide the topics or are the source, use these lines instead: each question tests the fact of one line. Board-standard facts that are closely tied to that fact may supply the clues and distractors. For a missed question, test the same fact with a new patient and from a different angle, and never reuse its stem or options. Ignore the parts about SLOs, slides, CYK quizzes, opposition questions, and lecture types. There are no pictures.`;
+async function buildReview(from, n) {
+    if (reviewBuilding) return;
+    if (!gemKey()) return missSay('Add your Gemini API key in Gemini settings on the Quizzes tab first.', true);
+    const db = loadDb(), used = db.reviewUsed || {};
+    const items = [];
+    if (from !== 'leeches') missList(db).filter(m => !m.fixed).forEach(m => items.push({ kind: 'miss', key: 'm:' + m.id, m }));
+    if (from !== 'misses') ((db.leeches || {}).cards || []).forEach(c => items.push({ kind: 'leech', key: 'n:' + c.note, c }));
+    if (!items.length) return missSay(from === 'leeches' ? 'No leeches loaded yet: open this tab with Anki running, or click Refresh under Leeches.' : from === 'misses' ? 'No open misses to practice yet.' : 'No open misses or leeches to practice yet.', true);
+    for (let i = items.length - 1; i > 0; i--) { const j = randInt(i + 1); [items[i], items[j]] = [items[j], items[i]]; }
+    items.sort((a, b) => String(used[a.key] || '').localeCompare(String(used[b.key] || '')) || (b.kind === 'miss') - (a.kind === 'miss'));   // never or longest ago used first
+    const pick = items.slice(0, Math.min(items.length, n * 3));
+    reviewBuilding = true;
+    missSay(`Gemini is writing a ${n}-question practice quiz from ${pick.length} of your ${from === 'misses' ? 'misses' : from === 'leeches' ? 'leeches' : 'misses and leeches'}…`);
+    try {
+        const cardText = {}, nids = pick.filter(x => x.kind === 'miss' && x.m.nid).map(x => x.m.nid);
+        if (nids.length && ankiTags) { try { (await anki('notesInfo', { notes: nids })).forEach(note => { const c = note && cardFromNote(note, new Set()); if (c) cardText[note.noteId] = c.t + (c.x ? ` | Extra: ${c.x}` : ''); }); } catch {} }
+        const lines = pick.map((x, j) => {
+            const id = `K${j + 1}`;
+            if (x.kind === 'leech') return `${id}. [Anki card, forgotten ${x.c.lapses} times] ${String(x.c.text).replace(/\u0001/g, '{{c1::').replace(/\u0002/g, '}}')}`;
+            const m = x.m;
+            return `${id}. [Missed question${m.ln ? `, ${m.ln}` : ''}] ${m.v.replace(/\s+/g, ' ').slice(0, 700)} || Correct answer: ${m.o['ABCDE'.indexOf(m.a)]}${m.p ? ` || Why: ${m.p.replace(/\s+/g, ' ').slice(0, 300)}` : ''}${m.nid && cardText[m.nid] ? ` || Its Anki card: ${cardText[m.nid]}` : ''}`;
+        });
+        const parts = [{ text: quizSettings().prompt }, { text: `\n\n${REVIEW_NOTE}\n\n=== ANKI CARDS AND MISSED QUESTIONS ===\n${lines.join('\n')}` },
+            { text: `\n\n=== THIS QUIZ ===\nWrite exactly ${n} questions, each built on a different line above, and set "card" to that line's id (such as "K3"). Prefer missed questions and cards forgotten many times. No pictures: "figure" is null for every question.` },
+            { text: '\n\n' + QUIZ_FORMAT }];
+        const qs = (await askGemini(parts)).slice(0, n).map(q => {
+            const { ck, ...rest } = q, x = ck ? pick[+ck.slice(1) - 1] : null;
+            if (!x) return rest;
+            return x.kind === 'leech' ? { ...rest, card: true, nid: x.c.note }
+                : { ...rest, mid: x.m.id, ...(x.m.nid ? { card: true, nid: x.m.nid } : {}), ...(x.m.lec ? { lecId: x.m.lec, ln: x.m.ln } : {}) };
+        });
+        if (!qs.length) throw new Error('Gemini’s quiz had no usable questions. Try again.');
+        const db2 = loadDb(), no = (db2.reviewCount || 0) + 1, today = todayKey();
+        db2.reviewCount = no;
+        db2.reviews = [{ id: 'rv' + Date.now().toString(36), name: `Practice ${no}`, from, at: new Date().toISOString(), q: qs, ans: [] }, ...reviewList(db2)].slice(0, 30);
+        db2.reviewUsed = { ...(db2.reviewUsed || {}) };
+        qs.forEach(q => { if (q.mid) db2.reviewUsed['m:' + q.mid] = today; else if (q.nid) db2.reviewUsed['n:' + q.nid] = today; });
+        saveDb(db2);
+        missSay(`Practice ${no} is ready: ${qs.length} questions.`);
+    } catch (err) { console.error(err); missSay(String(err.message || err), true); }
+    finally { reviewBuilding = false; renderMisses(); }
+}
+function renderMisses() {
+    if (!$('missList')) return;
+    const db = loadDb(), all = missList(db), open = all.filter(m => !m.fixed), connected = !!ankiTags;
+    $('missSummary').textContent = all.length ? `${open.length} open · ${all.length - open.length} cleared` : '';
+    $('missDueInput').checked = db.missDue !== false;
+    $('missFilter').value = missFilter;
+    $('missStatus').textContent = missNote;
+    $('missStatus').classList.toggle('status-err', missErr);
+    const shown = all.filter(m => missFilter === 'all' || (missFilter === 'fixed' ? !!m.fixed : !m.fixed));
+    const dis = connected ? '' : 'disabled title="Open Anki on this computer"';
+    $('missList').innerHTML = shown.length ? shown.slice(0, 150).map(m => {
+        const right = m.o['ABCDE'.indexOf(m.a)], mine = m.o['ABCDE'.indexOf(m.pick)];
+        const start = m.v.replace(/\s+/g, ' ');
+        const card = m.nid ? (m.sent === m.at ? 'card tagged in Anki' : connected ? 'tagging its card…' : 'its card gets tagged when Anki is open') : 'no card yet';
+        return `<div class="leech-row miss-row${m.fixed ? ' fixed' : ''}"><div class="leech-main">
+            <div class="leech-text">${escHtml(start.slice(0, 170))}${start.length > 170 ? '…' : ''}</div>
+            <div class="up-meta"><span>You chose <b class="miss-bad">${escHtml(mine || m.pick)}</b> · answer <b class="miss-ok">${escHtml(right)}</b></span><span class="muted">· ${escHtml(m.ln || 'practice quiz')} · ${escHtml(relDate(m.at))}${m.n > 1 ? ` · missed ${m.n} times` : ''} · ${card}${m.fixed ? ` · cleared ${escHtml(relDate(m.fixed))}` : ''}</span></div>
+            <details class="lec-guide miss-more"><summary>Question and explanation</summary><div class="qz-stem miss-stem">${quizStemHtml({ v: m.v })}</div><ol type="A" class="miss-ol">${m.o.map((o, j) => `<li class="${'ABCDE'[j] === m.a ? 'ok' : 'ABCDE'[j] === m.pick ? 'bad' : ''}">${escHtml(o)}</li>`).join('')}</ol>${m.p ? `<p>${escHtml(m.p)}</p>` : ''}</details>
+        </div><div class="actions">
+            ${m.nid ? `<button class="btn-small" data-act="quiz-card" data-nid="${escHtml(m.nid)}" ${dis}>Card</button>` : `<button class="btn-small" data-act="miss-card" data-id="${escHtml(m.id)}" ${connected ? 'title="Make this question’s fact an Anki card"' : dis}>Add card</button>`}
+            <button class="btn-small" data-act="miss-clear" data-id="${escHtml(m.id)}" title="${m.fixed ? 'Put it back on the open list' : 'I know this now: clear it'}">${m.fixed ? 'Reopen' : '✓'}</button>
+            <button class="btn-small" data-act="miss-del" data-id="${escHtml(m.id)}" title="Remove it">✕</button>
+        </div></div>`;
+    }).join('') : `<p class="muted">${all.length ? 'Nothing here.' : 'No misses yet. Questions you get wrong in your lecture quizzes and practice quizzes show up here.'}</p>`;
+    const rv = reviewList(db), fmt = d => new Date(d).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+    $('reviewList').innerHTML = rv.length ? rv.map(r => {
+        const a = (r.ans || []).filter(Boolean).length;
+        return `<div class="qf-quiz"><span><b>${escHtml(r.name)}</b> <span class="muted">· ${escHtml(fmt(r.at))} · ${r.q.length} questions from ${r.from === 'misses' ? 'misses' : r.from === 'leeches' ? 'leeches' : 'misses and leeches'}</span> · ${r.doneAt ? `${r.score} / ${r.n} correct` : a ? `${a} answered` : 'not started'}</span>
+            <span><button class="btn-small" data-act="quiz-open" data-id="${escHtml(r.id)}" data-k="0">${r.doneAt ? 'Review' : a ? 'Resume' : 'Open'}</button> <button class="btn-small" data-act="review-del" data-id="${escHtml(r.id)}" title="Delete this practice quiz">✕</button></span></div>`;
+    }).join('') : '<p class="muted" style="margin:6px 0 0;">No practice quizzes yet.</p>';
+    const b = $('reviewWriteBtn');
+    b.disabled = reviewBuilding || !gemKey();
+    b.textContent = reviewBuilding ? 'Writing…' : 'Write practice quiz';
+    b.title = gemKey() ? '' : 'Add your Gemini API key in Gemini settings first';
+}
+function missClick(act, el) {
+    switch (act) {
+        case 'miss-card': addMissCard(el.dataset.id, el); return true;
+        case 'miss-clear': { const db = loadDb(), m = missList(db).find(x => x.id === el.dataset.id); if (m) { m.fixed = m.fixed ? null : todayKey(); saveDb(db); } renderMisses(); return true; }
+        case 'miss-del': {
+            if (!el.dataset.sure) { el.dataset.sure = '1'; el.textContent = 'Remove?'; return true; }
+            const db = loadDb(); db.misses = missList(db).filter(x => x.id !== el.dataset.id); saveDb(db); renderMisses(); return true;
+        }
+        case 'review-write': buildReview($('reviewFrom').value, Math.max(5, Math.min(20, parseInt($('reviewN').value, 10) || 10))); return true;
+        case 'review-del': {
+            if (!el.dataset.sure) { el.dataset.sure = '1'; el.textContent = 'Delete?'; return true; }
+            const db = loadDb(); db.reviews = reviewList(db).filter(x => x.id !== el.dataset.id); saveDb(db); renderMisses(); return true;
+        }
+    }
+    return false;
+}
+document.addEventListener('change', e => {
+    const t = e.target;
+    if (t.id === 'missDueInput') { const db = loadDb(); db.missDue = t.checked; saveDb(db); if (t.checked) syncMisses(); }
+    else if (t.id === 'missFilter') { missFilter = t.value; renderMisses(); }
+});
+
+// ---------- Lab values: the official NBME / USMLE reference ranges, in a panel beside the question ----------
+const LAB_VALUES = [["Serum", [["General chemistry", [["Sodium (Na⁺)", "136–146 mEq/L", "136–146 mmol/L"], ["Potassium (K⁺)", "3.5–5.0 mEq/L", "3.5–5.0 mmol/L"], ["Chloride (Cl⁻)", "95–105 mEq/L", "95–105 mmol/L"], ["Bicarbonate (HCO₃⁻)", "22–28 mEq/L", "22–28 mmol/L"], ["Urea nitrogen", "7–18 mg/dL", "2.5–6.4 mmol/L"], ["Creatinine", "0.6–1.2 mg/dL", "53–106 μmol/L"], ["Glucose", "Fasting: 70–100 mg/dL\nRandom, non-fasting: <140 mg/dL", "3.8–5.6 mmol/L\n<7.77 mmol/L"], ["Calcium", "8.4–10.2 mg/dL", "2.1–2.6 mmol/L"], ["Magnesium (Mg²⁺)", "1.5–2.0 mg/dL", "0.75–1.0 mmol/L"], ["Phosphorus (inorganic)", "3.0–4.5 mg/dL", "1.0–1.5 mmol/L"]]], ["Hepatic", [["Alanine aminotransferase (ALT)", "10–40 U/L", "10–40 U/L"], ["Aspartate aminotransferase (AST)", "12–38 U/L", "12–38 U/L"], ["Alkaline phosphatase", "25–100 U/L", "25–100 U/L"], ["Bilirubin, total", "0.1–1.0 mg/dL", "2–17 μmol/L"], ["Bilirubin, direct", "0.0–0.3 mg/dL", "0–5 μmol/L"], ["Proteins, total", "6.0–7.8 g/dL", "60–78 g/L"], ["Albumin", "3.5–5.5 g/dL", "35–55 g/L"], ["Globulin", "2.3–3.5 g/dL", "23–35 g/L"]]], ["Other", [["Amylase", "25–125 U/L", "25–125 U/L"], ["Lipase", "13–60 U/L", "13–60 U/L"], ["Creatinine clearance", "Male: 97–137 mL/min\nFemale: 88–128 mL/min", "97–137 mL/min\n88–128 mL/min"], ["Creatine kinase", "Male: 25–90 U/L\nFemale: 10–70 U/L", "25–90 U/L\n10–70 U/L"], ["Lactate dehydrogenase", "45–200 U/L", "45–200 U/L"], ["Osmolality", "275–295 mOsmol/kg H₂O", "275–295 mOsmol/kg H₂O"], ["Troponin I", "≤0.04 ng/mL", "≤0.04 µg/L"], ["Uric acid", "3.0–8.2 mg/dL", "0.18–0.48 mmol/L"]]], ["Lipids", [["Cholesterol, total", "Normal: <200 mg/dL\nHigh: >240 mg/dL", "<5.2 mmol/L\n>6.2 mmol/L"], ["Cholesterol, HDL", "40–60 mg/dL", "1.0–1.6 mmol/L"], ["Cholesterol, LDL", "<160 mg/dL", "<4.2 mmol/L"], ["Triglycerides", "Normal: <150 mg/dL\nBorderline: 151–199 mg/dL", "<1.70 mmol/L\n1.71–2.25 mmol/L"]]], ["Iron studies", [["Ferritin", "Male: 20–250 ng/mL\nFemale: 10–120 ng/mL", "20–250 μg/L\n10–120 μg/L"], ["Iron", "Male: 65–175 µg/dL\nFemale: 50–170 μg/dL", "11.6–31.3 μmol/L\n9.0–30.4 μmol/L"], ["Total iron-binding capacity", "250–400 µg/dL", "44.8–71.6 μmol/L"], ["Transferrin", "200–360 mg/dL", "2.0–3.6 g/L"]]], ["Endocrine", [["Follicle-stimulating hormone", "Male: 4–25 mIU/mL\nFemale: premenopause 4–30 mIU/mL\nmidcycle peak 10–90 mIU/mL\npostmenopause 40–250 mIU/mL", "4–25 IU/L\n4–30 IU/L\n10–90 IU/L\n40–250 IU/L"], ["Luteinizing hormone", "Male: 6–23 mIU/mL\nFemale: follicular phase 5–30 mIU/mL\nmidcycle 75–150 mIU/mL\npostmenopause 30–200 mIU/mL", "6–23 IU/L\n5–30 IU/L\n75–150 IU/L\n30–200 IU/L"], ["Growth hormone, arginine stimulation", "Fasting: <5 ng/mL\nProvocative stimuli: >7 ng/mL", "<5 μg/L\n>7 μg/L"], ["Prolactin (hPRL)", "Male: <17 ng/mL\nFemale: <25 ng/mL", "<17 μg/L\n<25 μg/L"], ["Cortisol", "0800 h: 5–23 μg/dL\n1600 h: 3–15 μg/dL\n2000 h: <50% of 0800 h", "138–635 nmol/L\n82–413 nmol/L\nFraction of 0800 h: <0.50"], ["TSH", "0.4–4.0 μU/mL", "0.4–4.0 mIU/L"], ["Triiodothyronine (T₃) (RIA)", "100–200 ng/dL", "1.5–3.1 nmol/L"], ["Triiodothyronine (T₃) resin uptake", "25%–35%", "0.25–0.35"], ["Thyroxine (T₄)", "5–12 μg/dL", "64–155 nmol/L"], ["Free T₄", "0.9–1.7 ng/dL", "12.0–21.9 pmol/L"], ["Thyroidal iodine (¹²³I) uptake", "8%–30% of administered dose/24 h", "0.08–0.30/24 h"], ["Intact PTH", "10–60 pg/mL", "10–60 ng/L"], ["17-Hydroxycorticosteroids", "Male: 3.0–10.0 mg/24 h\nFemale: 2.0–8.0 mg/24 h", "8.2–27.6 μmol/24 h\n5.5–22.0 μmol/24 h"], ["17-Ketosteroids, total", "Male: 8–20 mg/24 h\nFemale: 6–15 mg/24 h", "28–70 μmol/24 h\n21–52 μmol/24 h"]]], ["Immunoglobulins", [["IgA", "76–390 mg/dL", "0.76–3.90 g/L"], ["IgE", "0–380 IU/mL", "0–380 kIU/L"], ["IgG", "650–1500 mg/dL", "6.5–15.0 g/L"], ["IgM", "50–300 mg/dL", "0.5–3.0 g/L"]]]]], ["Blood gases", [["Arterial blood, room air", [["Po₂", "75–105 mm Hg", "10.0–14.0 kPa"], ["Pco₂", "33–45 mm Hg", "4.4–5.9 kPa"], ["pH", "7.35–7.45", "[H⁺] 36–44 nmol/L"]]]]], ["CSF", [["Cerebrospinal fluid", [["Cell count", "0–5/mm³", "0–5 × 10⁶/L"], ["Chloride", "118–132 mEq/L", "118–132 mmol/L"], ["Gamma globulin", "3%–12% total proteins", "0.03–0.12"], ["Glucose", "40–70 mg/dL", "2.2–3.9 mmol/L"], ["Pressure", "70–180 mm H₂O", "70–180 mm H₂O"], ["Proteins, total", "<40 mg/dL", "<0.40 g/L"]]]]], ["Hematologic", [["Complete blood count", [["Hematocrit", "Male: 41%–53%\nFemale: 36%–46%", "0.41–0.53\n0.36–0.46"], ["Hemoglobin, blood", "Male: 13.5–17.5 g/dL\nFemale: 12.0–16.0 g/dL", "135–175 g/L\n120–160 g/L"], ["Mean corpuscular hemoglobin (MCH)", "25–35 pg/cell", "0.39–0.54 fmol/cell"], ["Mean corpuscular hemoglobin conc. (MCHC)", "31%–36% Hb/cell", "4.8–5.6 mmol Hb/L"], ["Mean corpuscular volume (MCV)", "80–100 μm³", "80–100 fL"], ["Plasma volume", "Male: 25–43 mL/kg\nFemale: 28–45 mL/kg", "0.025–0.043 L/kg\n0.028–0.045 L/kg"], ["Red cell volume", "Male: 20–36 mL/kg\nFemale: 19–31 mL/kg", "0.020–0.036 L/kg\n0.019–0.031 L/kg"], ["Leukocyte count (WBC)", "4500–11,000/mm³", "4.5–11.0 × 10⁹/L"], ["Neutrophils, segmented", "54%–62%", "0.54–0.62"], ["Neutrophils, bands", "3%–5%", "0.03–0.05"], ["Lymphocytes", "25%–33%", "0.25–0.33"], ["Monocytes", "3%–7%", "0.03–0.07"], ["Eosinophils", "1%–3%", "0.01–0.03"], ["Basophils", "0%–0.75%", "0.00–0.0075"], ["Platelet count", "150,000–400,000/mm³", "150–400 × 10⁹/L"]]], ["Coagulation", [["Partial thromboplastin time (PTT/aPTT), activated", "25–40 seconds", "25–40 seconds"], ["Prothrombin time (PT)", "11–15 seconds", "11–15 seconds"], ["D-dimer", "≤250 ng/mL", "≤1.4 nmol/L"]]], ["Other", [["Reticulocyte count", "0.5%–1.5%", "0.005–0.015"], ["Erythrocyte count (RBC)", "Male: 4.3–5.9 million/mm³\nFemale: 3.5–5.5 million/mm³", "4.3–5.9 × 10¹²/L\n3.5–5.5 × 10¹²/L"], ["Erythrocyte sedimentation rate (Westergren)", "Male: 0–15 mm/h\nFemale: 0–20 mm/h", "0–15 mm/h\n0–20 mm/h"], ["CD4⁺ T-lymphocyte count", "≥500/mm³", "≥0.5 × 10⁹/L"], ["Hemoglobin A1c", "≤6%", "≤42 mmol/mol"]]]]], ["Urine", [["Urine", [["Calcium", "100–300 mg/24 h", "2.5–7.5 mmol/24 h"], ["Osmolality", "50–1200 mOsmol/kg H₂O", "50–1200 mOsmol/kg H₂O"], ["Oxalate", "8–40 μg/mL", "90–445 μmol/L"], ["Proteins, total", "<150 mg/24 h", "<0.15 g/24 h"]]]]], ["BMI", [["Body mass index", [["Adult", "19–25 kg/m²", ""]]]]]];
+const LAB_SRC = 'https://www.nbme.org/laboratory-values/';
+const labEsc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let labTab = 0, labQuery = '', labSi = false;
+// SI values keep the labels of the reference range they stand beside ("Male:", "Fasting:", "midcycle peak")
+function labSiText(r) {
+    const conv = String(r[1]).split('\n');
+    return String(r[2]).split('\n').map((x, i) => {
+        if (/:/.test(x) || !conv[i]) return x;
+        const p = (/^(.*?)\s*[\d<>≤≥]/.exec(conv[i]) || [])[1] || (/^(.*?:)\s/.exec(conv[i]) || [])[1] || '';
+        return p ? `${p} ${x}` : x;
+    }).join('\n');
+}
+function labsHtml() {
+    const q = labQuery.trim().toLowerCase();
+    const tabs = LAB_VALUES.map(([name], k) => `<button type="button" class="lab-tab${!q && k === labTab ? ' on' : ''}" data-labtab="${k}">${labEsc(name)}</button>`).join('');
+    const groups = (q ? LAB_VALUES : [LAB_VALUES[labTab]]).flatMap(([tab, gs]) => gs.map(([g, rows]) => [tab, g, rows.filter(r => !q || `${r[0]} ${g} ${tab}`.toLowerCase().includes(q))])).filter(x => x[2].length);
+    const body = groups.length ? groups.map(([tab, g, rows]) => `<div class="lab-group">${labEsc(q && tab.toLowerCase() !== g.toLowerCase() ? `${tab} · ${g}` : g)}</div><table class="lab-table">${rows.map(r => `<tr><td>${labEsc(r[0])}</td><td>${labEsc(labSi && r[2] ? labSiText(r) : r[1]).replace(/\n/g, '<br>')}</td></tr>`).join('')}</table>`).join('') : '<p class="lab-none">No lab matches that.</p>';
+    return `<div class="lab-head"><b>Lab values</b><button type="button" class="lab-x" data-labclose="1" aria-label="Close lab values">✕</button></div>
+        <div class="lab-tools"><input type="search" class="lab-find" placeholder="Find a lab" value="${labEsc(labQuery)}" aria-label="Find a lab"><label class="lab-si"><input type="checkbox" data-labsi="1" ${labSi ? 'checked' : ''}> SI units</label></div>
+        <div class="lab-tabs">${tabs}</div><div class="lab-body">${body}</div>
+        <div class="lab-src">Reference ranges from the <a href="${LAB_SRC}" target="_blank" rel="noopener noreferrer">NBME laboratory values</a> used on USMLE exams.</div>`;
+}
+function labsOpen(on = true) {
+    let p = document.getElementById('labPanel');
+    if (!on) { if (p) p.remove(); return; }
+    if (!p) { p = document.createElement('aside'); p.id = 'labPanel'; p.className = 'lab-panel'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-label', 'Lab values'); document.body.appendChild(p); }
+    const body = p.querySelector('.lab-body'), top = body ? body.scrollTop : 0;
+    p.innerHTML = labsHtml();
+    if (on === 'keep') p.querySelector('.lab-body').scrollTop = top;
+}
+document.addEventListener('click', e => {
+    const t = e.target.closest && e.target.closest('[data-labtab],[data-labclose],[data-labs]');
+    if (!t) return;
+    if (t.dataset.labs) labsOpen(!document.getElementById('labPanel'));
+    else if (t.dataset.labclose) labsOpen(false);
+    else { labTab = +t.dataset.labtab; labQuery = ''; labsOpen(); }
+});
+document.addEventListener('input', e => {
+    if (!(e.target.classList && e.target.classList.contains('lab-find'))) return;
+    labQuery = e.target.value;
+    const pos = e.target.selectionStart;
+    labsOpen();
+    const f = document.querySelector('#labPanel .lab-find');
+    f.focus(); f.setSelectionRange(pos, pos);
+});
+document.addEventListener('change', e => { if (e.target.dataset && e.target.dataset.labsi) { labSi = e.target.checked; labsOpen('keep'); } });
+// Esc closes the panel only; typing in it never answers the question
+document.addEventListener('keydown', e => {
+    const p = document.getElementById('labPanel');
+    if (!p) return;
+    if (e.key === 'Escape') { labsOpen(false); e.stopImmediatePropagation(); e.preventDefault(); }
+    else if (p.contains(e.target)) e.stopImmediatePropagation();
+}, true);
+
 // ---------- tabs ----------
 function showView(name) {
     const views = { dashboard: 'viewDashboard', quizzes: 'viewQuizzes', history: 'viewHistory', leeches: 'viewLeeches' };
@@ -10392,6 +10796,8 @@ function showView(name) {
     document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.view === name));
     try { localStorage.setItem('view', name); } catch {}
     if (leeches) {
+        renderMisses();
+        syncMisses();
         renderLeeches();
         markLeechesSeen();
         renderToday();
