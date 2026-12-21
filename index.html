@@ -361,6 +361,7 @@
         .qz-chart .qz-fig { margin: 4px 0; }
         @media (max-width: 600px) { .qz-chart td:first-child { white-space: normal; width: 38%; } }
         .qz-labs { flex: 0 0 auto; font-size: 0.95em; }
+        .qz-frame { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: white; }
         .qz-stem { font-size: 1.12em; line-height: 1.6; color: #1a202c; margin-bottom: 18px; white-space: pre-wrap; }
         .qz-opt { display: block; width: 100%; text-align: left; border: 1px solid #cbd5e0; background: white; border-radius: 6px; padding: 13px 16px; margin: 8px 0; cursor: pointer; font: inherit; font-size: 1em; color: #1a202c; line-height: 1.45; }
         .qz-opt:hover:not([disabled]) { border-color: #4299e1; background: #f7fbff; }
@@ -439,7 +440,7 @@
     <header>
         <div>
             <h1 style="margin:0; font-size: 1.8em;">Study Tracker</h1>
-            <div style="font-size: 0.75em; color: #a0aec0; margin-top: 2px;">Version: Dec 20 · Misses, practice quizzes, lab values, lecture file backup</div>
+            <div style="font-size: 0.75em; color: #a0aec0; margin-top: 2px;">Version: Dec 20 · Quizzes open in the share page’s player</div>
             <div id="syncStatus" style="font-size: 0.85em; font-weight: bold; color: #e53e3e; margin-top: 4px;">Sync: Offline</div>
             <div id="ankiStatus" style="font-size: 0.85em; font-weight: bold; color: #a0aec0; margin-top: 2px;">Anki: not connected</div>
         </div>
@@ -7595,7 +7596,72 @@ function setQuizRound(id, k, fn) {
     const db = loadDb(), r = reviewList(db).find(x => x.id === id);
     if (r) { fn(r); saveDb(db); }
 }
-function openQuiz(id, k) {
+// ---------- your quizzes open in the share page's player (quiz.html), inside this page ----------
+// It gets the quiz and your answers so far; each answer comes back here (scores, Today, misses). Without a quiz.html that can do this,
+// the quiz opens in the simple window below instead.
+let playerPage = null, playerUrls = [];
+async function loadPlayerPage() {
+    if (playerPage) return playerPage;
+    let res = null;
+    try { const r = await fetch('quiz.html', { cache: 'no-store' }); if (r.ok) res = r; } catch {}
+    if (!res) res = await ghRawFile('quiz.html').catch(() => null);
+    const page = res ? await res.text() : '';
+    return page.includes('window.HOST') ? (playerPage = page) : '';
+}
+// What only this page knows about a question: its Anki card, and what to rewatch when you miss it
+function quizExtras(q, l) {
+    const vl = l.review ? lectureList(loadDb()).find(x => x.id === q.lecId) : l;
+    const hxCard = q.card ? `<div class="hx">Built on one of your Anki cards.${q.nid && ankiTags ? ` <button class="host-card" data-host-card="${escHtml(q.nid)}">Open the card in Anki</button>` : ''}</div>` : '';
+    const list = !vl ? [] : [...videoForQuestion(q, vl).map(c => c.kind === 'bnb'
+            ? `B&amp;B <a href="${escHtml(bnbUrl(c.v))}" target="_blank" rel="noopener noreferrer">${escHtml(c.v.title)}</a> <span class="muted">(${c.v.q} quiz questions on its page)</span>`
+            : `Bootcamp <a href="${escHtml(bcUrl(c.v))}" target="_blank" rel="noopener noreferrer">${escHtml(c.v.title)}</a>${(t => t ? ` · ${t}` : '')(bcTestHint([c.v]))}`),
+        ...(s => s ? [`Sketchy <a href="${escHtml(s.url)}" target="_blank" rel="noopener noreferrer">${escHtml(s.title)}</a> <span class="muted">(${s.min} min)</span>`] : [])(sketchyForQuestion(q, vl))];
+    return { hxCard, hxReview: list.length ? `<div class="hx"><b>Review:</b> ${list.join(' · ')}</div>` : '' };
+}
+let quizOpening = false;
+async function openQuiz(id, k) {
+    const h = quizHost(id, k);
+    if (!h || !h.r.q.length || quizOpening) return;
+    quizOpening = true;
+    try {
+        const page = await loadPlayerPage().catch(() => '');
+        if (!page) return openQuizClassic(id, k);
+        const qs = [];
+        for (const q of h.r.q) {
+            const x = { ...q, ...quizExtras(q, h.l) };
+            if (q.fig && q.fig.ref) {   // on this computer, the picture comes straight from the Picture library
+                const rec = await idbGet(`limg|${q.fig.ref}`).catch(() => null);
+                if (rec && rec.blob) { const u = URL.createObjectURL(rec.blob); playerUrls.push(u); x.fig = { ...q.fig, src: u }; }
+            }
+            qs.push(x);
+        }
+        const round = { ...h.r, q: qs };
+        const quiz = h.l.review ? { rounds: [round] } : {
+            rounds: ((h.l.quiz || {}).rounds || []).map((r, j) => !isBankK(k) && j === k ? round : r),
+            bank: ((h.l.quiz || {}).bank || []).map((r, j) => isBankK(k) && 'b' + j === String(k) ? round : r)
+        };
+        const data = JSON.stringify({ myLectures: [{ id, name: h.l.name, type: h.l.type || '', date: h.l.date || '', quiz }], exams: [] }).replace(/</g, '\\u003c');
+        const host = JSON.stringify({ id, k: h.l.review ? 0 : k, ans: (h.r.ans || []).slice(), label: h.l.review ? 'Practice quiz' : '' }).replace(/</g, '\\u003c');
+        const at = page.indexOf('<script>');
+        const html = page.slice(0, at) + `<script>window.EMBEDDED = ${data}; window.HOST = ${host};<\/script>\n` + page.slice(at);
+        const box = $('quizOverlay');
+        box.innerHTML = '<iframe class="qz-frame" title="Quiz"></iframe>';
+        const frame = box.querySelector('iframe');
+        frame.addEventListener('load', () => { try { frame.contentWindow.focus(); } catch {} });
+        frame.srcdoc = html;
+        quizView = { id, k, frame: true };
+        box.classList.remove('hidden');
+        document.body.classList.add('quiz-open');
+    } finally { quizOpening = false; }
+}
+window.addEventListener('message', e => {
+    const f = document.querySelector('#quizOverlay iframe.qz-frame'), d = e.data;
+    if (!f || e.source !== f.contentWindow || !quizView || !d || typeof d !== 'object') return;
+    if (d.type === 'answer' && /^[A-E]$/.test(d.L) && Number.isInteger(d.i)) answerAt(quizView.id, quizView.k, d.i, d.L);
+    else if (d.type === 'close') closeQuiz();
+    else if (d.type === 'card' && d.nid) ankiDo(() => anki('guiBrowse', { query: `nid:${+d.nid}` }));
+});
+function openQuizClassic(id, k) {
     const h = quizHost(id, k);
     if (!h || !h.r.q.length) return;
     const ans = h.r.ans || [];
@@ -7603,9 +7669,9 @@ function openQuiz(id, k) {
     quizView = { id, k, i: first < 0 ? 0 : first, summary: first < 0 };
     renderQuiz();
 }
-function closeQuiz() { quizView = null; labsOpen(false); $('quizOverlay').classList.add('hidden'); document.body.classList.remove('quiz-open'); renderUpcoming(); renderMisses(); }
-function answerQuiz(letter) {
-    const { id, k, i } = quizView;
+function closeQuiz() { quizView = null; labsOpen(false); $('quizOverlay').classList.add('hidden'); $('quizOverlay').innerHTML = ''; playerUrls.forEach(u => URL.revokeObjectURL(u)); playerUrls = []; document.body.classList.remove('quiz-open'); renderUpcoming(); renderMisses(); }
+function answerQuiz(letter) { answerAt(quizView.id, quizView.k, quizView.i, letter); renderQuiz(); }
+function answerAt(id, k, i, letter) {
     const today = todayKey();
     const before = quizHost(id, k);
     if (!before || (before.r.ans || [])[i]) return;
@@ -7621,7 +7687,6 @@ function answerQuiz(letter) {
     });
     const q = before.r.q[i];
     if (letter !== q.a) recordMiss(before.l, q, letter); else clearMissFor(q);
-    renderQuiz();
 }
 // The stem with its picture where the question puts it (else after the stem). The caption shows only if the picture can't load.
 // Chart-format stems (Patient information, History, …) are drawn as a chart, and a list of labs as a table, the way the exam shows them.
@@ -7721,6 +7786,7 @@ function renderQuiz() {
 }
 document.addEventListener('keydown', e => {
     if (!quizView) return;
+    if (quizView.frame) { if (e.key === 'Escape') closeQuiz(); return; }   // the player has its own keys
     if (e.key === 'Escape') { closeQuiz(); return; }
     if (quizView.summary) return;
     const k = e.key.toUpperCase();
