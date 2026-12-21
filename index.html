@@ -240,6 +240,7 @@
         .qf-row input[type=file] { grid-column: 2; width: 100%; font-size: 0.95em; }
         .qf-label { font-weight: 600; color: #2d3748; grid-row: span 2; }
         .qf-file { overflow-wrap: anywhere; }
+        .qf-hint { grid-column: 2; font-size: 0.95em; }
         .tab-badge { display: inline-block; min-width: 18px; padding: 0 5px; margin-left: 5px; border-radius: 9px; background: #3182ce; color: white; font-size: 0.72em; line-height: 18px; text-align: center; }
         .qt-lec { border: 1px solid #e2e8f0; border-radius: 6px; padding: 8px 12px; margin-bottom: 8px; background: #f7fafc; }
         .qt-lec.off { background: white; border-style: dashed; }
@@ -317,7 +318,7 @@
         .qf-quiz .btn-small { flex-shrink: 0; }
         .qf-msg { padding-top: 6px; color: #276749; }
         .qf-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding-top: 8px; color: #4a5568; }
-        @media (max-width: 600px) { .qf-row { grid-template-columns: 1fr; } .qf-label { grid-row: auto; } .qf-row input[type=file] { grid-column: 1; } }
+        @media (max-width: 600px) { .qf-hint { grid-column: 1; } .qf-row { grid-template-columns: 1fr; } .qf-label { grid-row: auto; } .qf-row input[type=file] { grid-column: 1; } }
         /* Full-page quiz: sticky top bar (title, question map, progress), a wide reading column, sticky Back/Next bar */
         .quiz-overlay { position: fixed; inset: 0; background: #f4f6f9; z-index: 1000; overflow-y: auto; }
         body.quiz-open { overflow: hidden; }
@@ -399,7 +400,7 @@
     <header>
         <div>
             <h1 style="margin:0; font-size: 1.8em;">Study Tracker</h1>
-            <div style="font-size: 0.75em; color: #a0aec0; margin-top: 2px;">Version: Dec 19 · Step 1 style questions, built on your Anki cards too</div>
+            <div style="font-size: 0.75em; color: #a0aec0; margin-top: 2px;">Version: Dec 20 · Bootcamp notes for quizzes; B&amp;B videos on Today</div>
             <div id="syncStatus" style="font-size: 0.85em; font-weight: bold; color: #e53e3e; margin-top: 4px;">Sync: Offline</div>
             <div id="ankiStatus" style="font-size: 0.85em; font-weight: bold; color: #a0aec0; margin-top: 2px;">Anki: not connected</div>
         </div>
@@ -649,7 +650,7 @@
                 <span>Practice exams</span>
                 <span style="font-size:0.6em; color:#718096; font-weight:normal;"><span id="examSummary"></span> <a style="margin-left:8px;" href="quiz.html?tab=exams" target="_blank" rel="noopener" title="Take the exams here, on any device">Share page</a></span>
             </h2></summary>
-            <p class="muted" style="margin-top:-4px;">Pick lectures and Gemini writes a full exam from their slides, CYK quizzes and Anki cards, in USMLE Step 1 style or your course’s block exam style, with images on some questions. Take it on the share page, under Exams.</p>
+            <p class="muted" style="margin-top:-4px;">Pick lectures and Gemini writes a full exam from their slides, CYK quizzes, Bootcamp notes and Anki cards, in USMLE Step 1 style or your course’s block exam style, with images on some questions. Take it on the share page, under Exams.</p>
             <div id="examCreator"></div>
             <div id="examList"></div>
             <details class="help" style="margin-top:12px;">
@@ -670,7 +671,7 @@
                 </div>
                 <div id="examSetStatus" class="status-msg"></div>
                 <ol>
-                    <li>Questions are written 10 at a time from the slides, CYK quizzes and Anki cards of the lectures you pick, spread evenly across the lectures. Keep Anki open when you start an exam so its cards can be read. Past exams show which topics get weight; in Course block exam style they also set the wording and difficulty.</li>
+                    <li>Questions are written 10 at a time from the slides, CYK quizzes, Bootcamp notes and Anki cards of the lectures you pick, spread evenly across the lectures. Keep Anki open when you start an exam so its cards can be read. Past exams show which topics get weight; in Course block exam style they also set the wording and difficulty.</li>
                     <li>Every question's answer choices are shuffled, so the right answer is equally likely to be A to E.</li>
                     <li><b>Images, at most</b> is a ceiling, not a target. Gemini adds a picture only where a real exam would show one and it helps answer the question (each image question has to say what the picture adds, or it gets no picture). Most image questions can still be answered from the text alone; the picture is a second, confirming clue. Every image is a picture from your Picture library, shown as it is (pictures with giveaway labels are left out); nothing is drawn, so a question with no fitting library picture has no image. The pictures an exam uses are copied to your GitHub repo (exam-images folder) so the share page can show them.</li>
                     <li>Writing an exam takes a few minutes; keep this page open. If it stops (closed tab, quota), click <b>Continue</b>: it picks up where it left off.</li>
@@ -735,8 +736,9 @@
                 <details class="help">
                     <summary>How it works</summary>
                     <ol>
-                        <li>On a lecture's row in Lectures, click <b>Quiz</b> (or pick the lecture under <b>Lecture quizzes</b> on this tab) and add the lecture slides and the CYK / practice quiz (PDF, PowerPoint .pptx or Word .docx). PDF works best: Gemini sees the images and tables. From PowerPoint, only the text and speaker notes are sent.</li>
-                        <li>Once both are in, the page sends them with your prompt to Gemini and saves one quiz for each day in <b>Quiz days after the lecture</b>. Questions come from the slides, the CYK quiz and the Anki cards picked for the lecture.</li>
+                        <li>On a lecture's row in Lectures, click <b>Quiz</b> (or pick the lecture under <b>Lecture quizzes</b> on this tab) and add the lecture slides plus the CYK / practice quiz, Bootcamp notes, or both (PDF, PowerPoint .pptx or Word .docx). PDF works best: Gemini sees the images and tables. From PowerPoint, only the text and speaker notes are sent.</li>
+                        <li>Once the slides and a CYK quiz or Bootcamp notes are in, the page sends them with your prompt to Gemini and saves one quiz for each day in <b>Quiz days after the lecture</b>. Questions come from the slides, the CYK quiz, the Bootcamp notes and the Anki cards picked for the lecture.</li>
+                        <li><b>Bootcamp notes:</b> the PDFs from the Bootcamp lessons a lecture covers (its file panel links them). They give Gemini a short list of the high-yield facts. Use them when there’s no CYK quiz, or alongside one; pick several PDFs at once. They sharpen the lecture’s topics and never add new ones.</li>
                         <li><b>Anki cards:</b> when a quiz is written, the page reads the lecture’s picked cards from Anki (keep it open on this computer) and Gemini turns some into patient questions. Cards you keep missing go first, and a card already used in a quiz goes last. After you answer, a question built on a card links to it.</li>
                         <li><b>Question style:</b> USMLE Step 1 hides the diagnosis and asks for the mechanism behind a patient’s findings. Course weekly quiz uses your earlier prompt. Switching changes quizzes written from then on; <b>Rewrite unfinished quizzes</b> on a lecture redoes the ones you haven’t started.</li>
                         <li>The lecture's <b>Quiz</b> panel shows each quiz's status as it's written, with <b>Open</b> to check or take it early.</li>
@@ -824,7 +826,7 @@ let syncReady = false;   // true once the GitHub copy has been loaded (or there 
 // ============================================================
 // LOCAL DATABASE
 // ============================================================
-let skDoneCache = null;   // db.sketchyDone, read once per change (see skDoneMap)
+let skDoneCache = null, vdCache = null;   // db.sketchyDone, read once per change (see skDoneMap)
 // The database is held in memory (dbText) and saved to IndexedDB (key "__appdb"), which has no 5 MB limit.
 // The start-up code at the end of the page read it before this script ran. A copy left in localStorage by the
 // older page (or written there because IndexedDB failed) is used when it's newer, then moved over.
@@ -849,10 +851,10 @@ function saveDb(db, push = true) {
     dbText = JSON.stringify(db);
     persistDb();
     if (dbChannel) { try { dbChannel.postMessage(dbText); } catch {} }   // other tabs of this page see the change
-    skDoneCache = null;
+    skDoneCache = null; vdCache = null;
     if (push) queuePush();
 }
-if (dbChannel) dbChannel.onmessage = e => { if (typeof e.data === 'string') { dbText = e.data; skDoneCache = null; } };
+if (dbChannel) dbChannel.onmessage = e => { if (typeof e.data === 'string') { dbText = e.data; skDoneCache = null; vdCache = null; } };
 function dbOpenConn() {
     if (!dbConn) dbConn = new Promise((ok, no) => {
         const r = indexedDB.open('study_tracker_files', 1);
@@ -5384,8 +5386,17 @@ function toggleSketchyDone(keys, on) {
     saveDb(db);
     renderUpcoming();
 }
-const lecDone = l => LEC_PARTS.every(([k]) => l[k]) && lecSketchy(l).every(skDone);
-const lecDoneDay = l => lecDone(l) ? [...LEC_PARTS.map(([k]) => l[k]), ...lecSketchy(l).map(skDone)].sort().pop() : null;
+// The B&B videos a lecture names (its file's "bnb" list, or set with ✕ / +): on Today they're a to-do like its Sketchy lessons
+const vidDoneMap = () => vdCache || (vdCache = loadDb().vidDone || {});
+const lecBnbList = l => Array.isArray(l.bnbPicks) ? l.bnbPicks.map(id => bnbById(id)).filter(Boolean) : [];
+const bnbDone = v => vidDoneMap()[`bnb:${v.id}`] || null;
+const BNB_TODO_SINCE = '2026-12-20';   // lectures finished before B&B videos became a to-do stay finished
+const lecBaseDone = l => LEC_PARTS.every(([k]) => l[k]) && lecSketchy(l).every(skDone);
+const lecBaseDay = l => [...LEC_PARTS.map(([k]) => l[k]), ...lecSketchy(l).map(skDone)].sort().pop();
+const bnbCounts = l => !(lecBaseDone(l) && lecBaseDay(l) < BNB_TODO_SINCE);
+const lecBnbTodo = l => bnbCounts(l) ? lecBnbList(l) : [];
+const lecDone = l => lecBaseDone(l) && lecBnbTodo(l).every(bnbDone);
+const lecDoneDay = l => lecDone(l) ? [lecBaseDay(l), ...lecBnbTodo(l).map(bnbDone)].sort().pop() : null;
 const lectureList = db => Array.isArray(db.myLectures) ? db.myLectures : [];
 
 const slugTitle = slug => slug.split('-').filter(Boolean).map(w => w[0].toUpperCase() + w.slice(1)).join(' ');
@@ -5702,7 +5713,7 @@ function lectureVids(l, kind) {
 function lectureBnb(l) { return lectureVids(l, 'bnb').main; }
 function lectureBc(l) { return lectureVids(l, 'bootcamp').main; }
 // Fix a lecture's B&B or Bootcamp list by hand: ✕ drops one, + adds one, "none" empties it, "automatic" goes back to matching
-function editLectureVids(id, act, kind, key) {
+function editLectureVids(id, act, kind, key, fromToday = false) {
     const db = loadDb(), l = lectureList(db).find(x => x.id === id), K = VID_KINDS[kind];
     if (!l || !K) return;
     const one = x => x.v && !x.v.unitOnly && !x.v.subjectOnly;
@@ -5712,15 +5723,15 @@ function editLectureVids(id, act, kind, key) {
     else if (act === 'vp-none') l[K.field] = [];
     else if (act === 'vp-auto') delete l[K.field];
     saveDb(db);
-    skOpen.add(`${id}|${kind}`);
+    if (!fromToday) skOpen.add(`${id}|${kind}`);
     renderUpcoming();
 }
 // B&B and Bootcamp videos you've watched: { "bnb:<id>" or "bootcamp:<key>": "YYYY-MM-DD" }. One mark per video, shared by every lecture that lists it.
-// Just for you to keep track: unlike Sketchy lessons, they don't hold a lecture open (you'd rarely watch both).
+// A lecture's own B&B videos (its named list) are part of it, like its Sketchy lessons: Today has a row for them.
 function toggleVidDone(key, on) {
     const db = loadDb();
     db.vidDone = db.vidDone || {};
-    if (on) db.vidDone[key] = db.vidDone[key] || todayKey(); else delete db.vidDone[key];
+    String(key).split(',').filter(Boolean).forEach(k => { if (on) db.vidDone[k] = db.vidDone[k] || todayKey(); else delete db.vidDone[k]; });
     saveDb(db);
     renderUpcoming();
 }
@@ -5824,11 +5835,11 @@ function customQuizHint(vs) {
 // A lecture's videos and its lecture-file note, folded away under one line ("Videos and notes")
 const openMore = new Set();   // "<where>:<lecture id>" of the ones you opened
 function lecMoreHtml(l, where, db = loadDb()) {
-    const vids = lecVideosHtml(l, where === 'today' ? 3 : 4, db, where === 'today'), note = l.note ? `<div class="lec-note">${escHtml(l.note)}</div>` : '';
-    if (!vids && !note) return '';
+    const vids = lecVideosHtml(l, where === 'today' ? 3 : 4, db, where === 'today');
+    if (!vids && !l.note) return '';
     const key = `${where}:${l.id}`;
-    const label = [vids && 'Videos', note && 'notes'].filter(Boolean).join(' and ');
-    return `<details class="lec-guide lec-more" data-more-id="${escHtml(key)}" ${openMore.has(key) ? 'open' : ''}><summary>${label[0].toUpperCase() + label.slice(1)}</summary>${vids}${note}</details>`;
+    const fold = (k, label, body) => `<details class="lec-guide lec-more" data-more-id="${escHtml(k)}" ${openMore.has(k) ? 'open' : ''}><summary>${label}</summary>${body}</details>`;
+    return (vids ? fold(key, 'Videos', vids) : '') + (l.note ? fold(`${key}:note`, 'Notes', `<div class="lec-note">${escHtml(l.note)}</div>`) : '');
 }
 document.addEventListener('toggle', e => {
     const d = e.target;
@@ -5836,7 +5847,7 @@ document.addEventListener('toggle', e => {
 }, true);
 function lecVideosHtml(l, max = 4, db = loadDb(), inToday = false) {
     const vm = l.vidmap || {};
-    const parts = ['bnb', 'bootcamp'].map(kind => vidLineHtml(l, kind, max, db)).filter(Boolean);
+    const parts = ['bnb', 'bootcamp'].filter(kind => !(inToday && kind === 'bnb' && lecBnbTodo(l).length)).map(kind => vidLineHtml(l, kind, max, db)).filter(Boolean);   // on Today, a lecture's own B&B videos get a row of their own
     const sk = lectureSketchy(l);
     if (!(inToday && lecSketchy(l).length) && (sk.main.length || sk.passing.length)) {   // on Today, a lecture's own lessons get rows of their own
         const id = escHtml(l.id), shown = sk.main.slice(0, max), extra = sk.main.length - shown.length;
@@ -5871,8 +5882,8 @@ function topVideoUrl(l, db = loadDb()) {
 }
 
 function lecRow(l, cls, connected) {
-    const skl = lecSketchy(l);
-    const n = LEC_PARTS.filter(([k]) => l[k]).length + skl.filter(skDone).length;
+    const skl = lecSketchy(l), bl = lecBnbTodo(l);
+    const n = LEC_PARTS.filter(([k]) => l[k]).length + skl.filter(skDone).length + bl.filter(bnbDone).length;
     const picks = pickedNotes(l);
     const hasCards = lecHasCards(l);
     const canUnsusp = hasPending(l);
@@ -5885,7 +5896,7 @@ function lecRow(l, cls, connected) {
             <div class="up-meta">
                 <span class="up-when ${cls}">${when}</span>
                 <input type="date" class="up-date" data-lec-date="${escHtml(l.id)}" value="${escHtml(l.date)}" aria-label="Due date">
-                <span class="muted">· ${n} of ${LEC_PARTS.length + skl.length} done</span>
+                <span class="muted">· ${n} of ${LEC_PARTS.length + skl.length + bl.length} done</span>
             </div>
             ${picks.length || l.unsusp ? `<div class="lec-vids">${picks.length ? `${picks.length.toLocaleString()} notes picked` : ''}${pendingAdds(l).length ? ` · ${pendingAdds(l).length} new card${pendingAdds(l).length === 1 ? '' : 's'} to add` : l.unsusp && l.unsusp.made ? ` · ${l.unsusp.made} new card${l.unsusp.made === 1 ? '' : 's'} added` : ''}${l.unsusp ? `${picks.length ? ' · ' : ''}<b>${l.unsusp.n.toLocaleString()} cards unsuspended ${escHtml(new Date(l.unsusp.date + 'T00:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' }))}</b>` : ''}${startedText(l)}${quizLine(l)}</div>` : `<div class="lec-vids muted">No cards picked yet${quizLine(l)}</div>`}
             ${lecMoreHtml(l, 'lectures')}
@@ -5895,7 +5906,7 @@ function lecRow(l, cls, connected) {
             ${u ? `<a class="btn-small" href="${escHtml(u)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none; border-radius:4px;">Watch</a>` : ''}
             ${canUnsusp ? `<button class="btn-small" data-act="lec-unsuspend" data-id="${escHtml(l.id)}" ${connected ? 'title="Unsuspend this lecture’s picked cards now"' : 'disabled title="Open Anki on this computer"'}>Unsuspend now</button>` : ''}
             ${hasCards ? `<button class="btn-small" data-act="lec-cards" data-id="${escHtml(l.id)}" ${connected ? '' : 'disabled title="Open Anki on this computer"'}>Cards</button>` : ''}
-            <button class="btn-small" data-act="quiz-files" data-id="${escHtml(l.id)}" title="Add the slides and CYK / practice quiz for Gemini practice questions">Quiz</button>
+            <button class="btn-small" data-act="quiz-files" data-id="${escHtml(l.id)}" title="Add the slides, CYK quiz and Bootcamp notes for Gemini practice questions">Quiz</button>
             <button class="btn-small" data-act="lec-remove" data-id="${escHtml(l.id)}" title="Remove this lecture">✕</button>
         </div>
     </div>${quizPanelId === l.id ? quizPanel(l) : ''}`;
@@ -5912,7 +5923,7 @@ function renderUpcoming() {
     if (pruneQuizzes(db)) saveDb(db);
     // lectures that were only waiting for a readiness quiz (no longer used) have everything now: write their quizzes
     let nowReady = false;
-    lectureList(db).forEach(l => { const q = l.quiz; if (q && q.files && !q.auto && !q.autoChecked && QUIZ_SLOTS.every(([k]) => q.files[k])) { q.auto = true; nowReady = true; } if (q && q.files) q.autoChecked = true; });
+    lectureList(db).forEach(l => { const q = l.quiz; if (q && q.files && !q.auto && !q.autoChecked && quizFilesReady(q.files)) { q.auto = true; nowReady = true; } if (q && q.files) q.autoChecked = true; });
     if (nowReady) { saveDb(db); setTimeout(ensureQuizzes, 0); }
     $('autoUnsuspendInput').checked = db.autoUnsuspend === true;
     const list = lectureList(db);
@@ -6267,7 +6278,7 @@ Ways that are not allowed:
 - A disease, mutation, or drug that none of the sources mention.
 
 Every question must pass three tests:
-- Source test: the correct answer can be confirmed on one slide with its notes, in one CYK answer, or on one card.
+- Source test: the correct answer can be confirmed on one slide with its notes, in one CYK answer, on one page of the Bootcamp notes, or on one card.
 - Cover-the-options test: a prepared student can answer from the stem and lead-in before seeing the options.
 - Stem test: the question cannot be answered from the lead-in and options alone. If it can, the patient is decoration, so rewrite it.`,
 HOUSE: `PATIENT STEMS
@@ -6387,7 +6398,7 @@ The "figure" field:
 - "caption": one plain sentence describing what the image shows, including the key finding. It is shown only if the picture cannot be loaded, so a student must be able to answer from the caption in place of the image.`;
 const STEP_QUIZ_PROMPT = `You are writing a 10-question practice quiz in the style of the USMLE Step 1 exam for a second-year medical student in a pre-clinical course. Each quiz covers one lecture. It teaches that lecture's content the way Step 1 would test it: a patient first, then a question that makes the student use what they learned.
 
-The content comes from three places: the lecture, the faculty's CYK quiz on it, and the student's own Anki cards for it. The style comes from Step 1.
+The content comes from four places: the lecture, the faculty's CYK quiz on it, Bootcamp's notes on its topics, and the student's own Anki cards for it. The style comes from Step 1.
 
 A generated quiz usually fails in one of two ways. Either it asks for bare recall with a patient pasted on top, or it gets hard by being obscure and wordy. Read "WHAT A STEP 1 QUESTION IS LIKE" and Step 4 with that in mind.
 
@@ -6396,9 +6407,10 @@ INPUTS
 ======================================================
 1. LECTURE (slide deck, with speaker notes when included): decides which topics the quiz covers. Speaker notes count as lecture content. They often hold the answers to the study questions and the explanations for the cases.
 2. CYK QUIZ ("Check Your Knowledge", practice or readiness quiz), when provided: written by the course faculty on this lecture. It shows which points the faculty think deserve a question. Its concepts are fair game; its questions are never copied.
-3. ANKI CARDS, when provided: the flashcards the student studies for this lecture, mostly board-level facts from the AnKing deck. They are a content source too.
-4. OFFICIAL STEP 1 SAMPLE, when provided: real sample questions from the USMLE. Use it only for style: stem order and length, lead-ins, lab format, options, and difficulty. Never reuse its patients, questions, or option sets.
-5. ALREADY USED, when provided: questions from earlier quizzes on this lecture. Step 2 says how to avoid repeating them.
+3. BOOTCAMP NOTES, when provided: Bootcamp's lesson notes (PDF) on this lecture's topics, a compact list of board-level facts. Use them to see which of the lecture's facts are high-yield, and as a source of clues, answers, and distractors. They add no topics of their own: skip anything in them that the lecture does not teach.
+4. ANKI CARDS, when provided: the flashcards the student studies for this lecture, mostly board-level facts from the AnKing deck. They are a content source too.
+5. OFFICIAL STEP 1 SAMPLE, when provided: real sample questions from the USMLE. Use it only for style: stem order and length, lead-ins, lab format, options, and difficulty. Never reuse its patients, questions, or option sets.
+6. ALREADY USED, when provided: questions from earlier quizzes on this lecture. Step 2 says how to avoid repeating them.
 
 ${STEP_TXT.LOOK}
 
@@ -6415,7 +6427,8 @@ STEP 2: BUILD A TEST BLUEPRINT (internal; do not output)
 ======================================================
 Each question is built on one source. Split the 10 questions this way:
 - 4 on ANKI CARDS, unless the request gives another number.
-- 2 or 3 on the CYK QUIZ.
+- 2 or 3 on the CYK QUIZ. With no CYK quiz, they come from the BOOTCAMP NOTES instead.
+- 1 or 2 on the BOOTCAMP NOTES when both are given.
 - The rest on the LECTURE.
 If a source is missing or too thin, the lecture takes its share. Every question, whatever its source, is on a topic the lecture teaches.
 
@@ -6462,7 +6475,7 @@ ${STEP_TXT.HOUSE}
 ======================================================
 SOURCE RULES
 ======================================================
-- The correct answer, the clues that lead to it, and the reason each distractor is wrong must come from the lecture, the CYK quiz, or an Anki card. A board fact that is in none of them is not used.
+- The correct answer, the clues that lead to it, and the reason each distractor is wrong must come from the lecture, the CYK quiz, the Bootcamp notes, or an Anki card. A board fact that is in none of them is not used.
 - The lecture decides the topics. When sources disagree, the lecture wins and that point is not tested.
 - If a slide or card appears to conflict with standard references, do not build a question on that point.
 - Do not test ATP-yield arithmetic or exact prevalence numbers.
@@ -6471,7 +6484,7 @@ SOURCE RULES
 FINAL CHECK (internal; do not output)
 ======================================================
 Answer each question yourself from the stem alone, then confirm:
-- Which slide, CYK answer, or card supports the correct answer, and why each distractor is wrong for this patient.
+- Which slide, CYK answer, Bootcamp note, or card supports the correct answer, and why each distractor is wrong for this patient.
 - The number of links is within the Step 4 limits, and the question passes the three tests in Step 4.
 - The patient is medically consistent: age, sex, time course, vital signs, and labs all fit.
 - Exactly one option is correct. For a calculation, recompute it from scratch.
@@ -6497,7 +6510,7 @@ E. ...
 **Explanation:** 2-4 sentences: which findings point to the condition, and then why the answer follows from it.
 **Why the others are wrong:**
 - [Letter]: one sentence saying when that option would be right, or why it does not fit this patient (repeat for all 4)
-**Source:** [SLO number and slide title, CYK question number, or Anki card id]`;
+**Source:** [SLO number and slide title, CYK question number, Bootcamp notes page, or Anki card id]`;
 const COURSE_QUIZ_PROMPT = `You are writing a 10-question practice quiz for a second-year medical student. The student is preparing for the weekly graded quizzes and the block exam in a pre-clinical course (Metabolism and Defense) that covers biochemistry, metabolism, genetics, molecular biology, pharmacology, nutrition, pathology, and immunology. Each practice quiz is built from one lecture.
 
 The practice quiz is only useful if it matches the real quiz in look, wording, and above all difficulty. The usual way a generated quiz fails is by being harder, wordier, and more obscure than the real one. Read "WHAT THE REAL QUIZ IS LIKE" and Step 4 with that in mind.
@@ -6753,7 +6766,12 @@ const QUIZ_PROMPTS = { step: STEP_QUIZ_PROMPT, course: COURSE_QUIZ_PROMPT };
 // Files stay on the device they were uploaded on (IndexedDB); the generated questions sync like everything else.
 // ============================================================
 const GEM_KEY = 'gemini_key';
-const QUIZ_SLOTS = [['slides', 'Lecture slides'], ['practice', 'CYK / practice quiz']];
+const QUIZ_SLOTS = [['slides', 'Lecture slides'], ['practice', 'CYK / practice quiz'], ['bootcamp', 'Bootcamp notes']];
+const SCAN_SLOTS = ['slides', 'practice'];   // read for B&B, Bootcamp and Sketchy matches (Bootcamp's notes would only echo the lessons they came from)
+// Quizzes write themselves once there are slides and something to sharpen them: a CYK quiz, Bootcamp notes, or both
+const quizFilesReady = files => !!(files && files.slides && (files.practice || files.bootcamp));
+// Bootcamp notes can be several PDFs (one per lesson), kept as one record
+const recFiles = rec => !rec ? [] : Array.isArray(rec.files) ? rec.files : [rec];
 const QUIZ_DEFAULTS = { model: 'gemini-3.8-flash', picModel: 'gemini-4-hydrogen', days: [1, 7], max: 2, cardQs: 4 };   // cardQs: of every 10 questions, how many are built on the lecture's Anki cards
 const QUIZ_KEEP_DAYS = 60;              // finished quizzes keep their questions this long, then only the score
 const INLINE_BUDGET = 14 * 1024 * 1024; // PDF bytes sent as-is per request (Gemini's ~20 MB request limit, after base64)
@@ -7028,7 +7046,7 @@ async function fileText(f) {
     if (/\.(txt|md)$/i.test(name) || /^text\//.test(f.type)) return f.blob.text();
     return '';
 }
-const filesSig = l => 'v4|' +QUIZ_SLOTS.map(([slot]) => (((l.quiz || {}).files || {})[slot] || {}).name || '').join('|');
+const filesSig = l => 'v4|' +SCAN_SLOTS.map(slot => (((l.quiz || {}).files || {})[slot] || {}).name || '').join('|');
 let slideScanBusy = false;
 async function scanLectureFiles(force = false) {
     if (slideScanBusy) return;
@@ -7041,7 +7059,7 @@ async function scanLectureFiles(force = false) {
             try {
                 const files = await quizFiles(l);
                 let text = l.name + '\n';
-                for (const [slot] of QUIZ_SLOTS) if (files[slot]) text += '\n' + await fileText(files[slot]);
+                for (const slot of SCAN_SLOTS) if (files[slot]) text += '\n' + await fileText(files[slot]);
                 found[l.id] = { sig: filesSig(l), at: todayKey(), list: bnbVideosInText(text), bc: videosInText(BC_CATALOG, text), sk: sketchyInText(text) };
             } catch (err) { console.error('Slide scan skipped for', l.name, err); }
         }
@@ -7125,6 +7143,8 @@ function cardLines(cards, used, start, map) {
 }
 // The course prompts say the slides are the only source, so the cards bring their own rule with them
 const COURSE_CARD_RULE = 'These are the flashcards the student studies for this lecture. Treat them as lecture content. A question may be built on a card whose fact belongs to a topic the lecture teaches, written in the same format and at the same difficulty as the others. The text inside {{c1::...}} is what the card tests. Do not copy the card\'s sentence. Skip cards on anything the lecture does not cover; if a card and the lecture disagree, the lecture wins. Set "card" to the card\'s id.';
+// Bootcamp notes in the course style, whose prompts call the slides the only source
+const COURSE_BC_RULE = 'Use them to see which facts in the lecture are high-yield and to find clues and distractors. They add no topics of their own: a question may use a fact from them only when the lecture teaches that topic, and where they and the lecture disagree, the lecture wins.';
 // Questions come back naming their card as K12; keep the Anki note id instead
 function takeCardIds(qs, map) {
     return qs.map(q => { const { ck, ...rest } = q; return ck && map[ck] !== undefined ? { ...rest, card: true, ...(map[ck] ? { nid: map[ck] } : {}) } : rest; });
@@ -7167,6 +7187,11 @@ async function buildQuizRoundWith(l, k, files, inlineBytes) {
         parts.push({ text: `\n\n=== CYK QUIZ ("Check Your Knowledge" / practice quiz the course faculty wrote for this lecture; its concepts are fair game, its questions are never copied) ===` });
         parts.push(...await fileParts(files.practice, budget));
     }
+    const notes = recFiles(files.bootcamp);
+    if (notes.length) {
+        parts.push({ text: `\n\n=== BOOTCAMP NOTES (Bootcamp's lesson notes on this lecture's topics: a compact list of board-level facts${s.style === 'course' ? '. ' + COURSE_BC_RULE : ''}) ===` });
+        for (const f of notes) parts.push(...await fileParts(f, budget));
+    }
     const earlier = allRounds(l.quiz).filter(([i, r]) => String(i) !== String(k) && Array.isArray(r.q)).flatMap(([, r]) => r.q);
     const map = {}, usedCards = cardsIn(earlier);
     const { cards, from } = s.cardQs ? await lectureCards(l) : { cards: [], from: '' };
@@ -7175,7 +7200,7 @@ async function buildQuizRoundWith(l, k, files, inlineBytes) {
     if (s.style === 'step') parts.push(...await stepGuideParts(budget));
     const answerOf = q => q.o && q.a ? q.o['ABCDE'.indexOf(q.a)] : '';
     if (earlier.length) parts.push({ text: `\n\n=== ALREADY USED ===\nThese questions were already used for this lecture in an earlier quiz. Test different facts and write new vignettes:\n${earlier.map((q, i) => `${i + 1}. [Answer: ${answerOf(q)}] ${q.v.replace(/\s+/g, ' ').slice(0, 260)}`).join('\n')}` });
-    parts.push({ text: `\n\n=== THIS QUIZ ===\n${deck.length ? `Build ${Math.min(s.cardQs, deck.length)} of every 10 questions on an ANKI CARD and set "card" to its id. Use fewer only if too few cards fit the lecture.` : 'No Anki cards are given, so "card" is null for every question.'}${files.practice ? '' : ' No CYK quiz is given.'}` });
+    parts.push({ text: `\n\n=== THIS QUIZ ===\n${deck.length ? `Build ${Math.min(s.cardQs, deck.length)} of every 10 questions on an ANKI CARD and set "card" to its id. Use fewer only if too few cards fit the lecture.` : 'No Anki cards are given, so "card" is null for every question.'}${s.style !== 'step' || files.practice ? '' : notes.length ? ' No CYK quiz is given, so the BOOTCAMP NOTES take its share.' : ' No CYK quiz or Bootcamp notes are given.'}` });
     parts.push({ text: '\n\n' + QUIZ_FORMAT });
     let qs;
     try { qs = await askGemini(parts); }
@@ -7187,7 +7212,7 @@ async function buildQuizRoundWith(l, k, files, inlineBytes) {
 function cardsNote(l, qs, from, k) {
     const n = qs.filter(q => q.card).length;
     if (from === 'off') return '';
-    if (!from) return lecHasCards(l) ? ' Anki wasn’t open, so no cards were used. Open Anki, then ' + (isBankK(k) ? 'delete this extra quiz and write another' : 'click Rewrite unfinished quizzes') + ' to include them.' : ' This lecture has no picked Anki cards, so it uses the slides and CYK quiz only.';
+    if (!from) return lecHasCards(l) ? ' Anki wasn’t open, so no cards were used. Open Anki, then ' + (isBankK(k) ? 'delete this extra quiz and write another' : 'click Rewrite unfinished quizzes') + ' to include them.' : ' This lecture has no picked Anki cards, so its questions come from its uploaded files only.';
     return ` ${n} built on your Anki cards${from === 'saved' ? ' (saved copy; Anki wasn’t open)' : from === 'file' && lecHasCards(l) ? ' (only the new cards in its lecture file; Anki wasn’t open)' : ''}.`;
 }
 function setQuiz(id, fn) {
@@ -7250,29 +7275,42 @@ function gemMsg(html, err = false) { const st = $('gemStatus'); if (st) { st.inn
 
 // ---------- uploads (on a lecture's row) ----------
 let quizPanelId = null;
-async function saveQuizFile(id, slot, file) {
-    if (!file) return;
-    if (/\.(ppt|doc)$/i.test(file.name)) { upMsg('Old .ppt and .doc files can’t be read. Save them as .pptx/.docx or PDF.'); return; }
+async function saveQuizFile(id, slot, picked) {
+    const files = (Array.isArray(picked) ? picked : [picked]).filter(Boolean);
+    if (!files.length) return;
+    if (files.some(f => /\.(ppt|doc)$/i.test(f.name))) { upMsg('Old .ppt and .doc files can’t be read. Save them as .pptx/.docx or PDF.'); return; }
+    const added = new Date().toISOString(), name = files.map(f => f.name).join(' + '), size = files.reduce((s, f) => s + f.size, 0);
     try {
-        await idbPut(`${id}|${slot}`, { name: file.name, type: file.type, blob: file, added: new Date().toISOString() });
+        await idbPut(`${id}|${slot}`, files.length === 1 ? { name, type: files[0].type, blob: files[0], added } : { name, files: files.map(f => ({ name: f.name, type: f.type, blob: f })), added });
         localQuizFiles.add(`${id}|${slot}`);
     } catch (err) { console.error(err); upMsg('This browser couldn’t save the file (private window or storage full).'); return; }
     const l = setQuiz(id, quiz => {
         quiz.files = quiz.files || {};
-        quiz.files[slot] = { name: file.name, size: file.size };
-        if (QUIZ_SLOTS.every(([s]) => quiz.files[s])) quiz.auto = true;   // slides and practice quiz in: write the quizzes
+        quiz.files[slot] = { name, size };
+        if (quizFilesReady(quiz.files)) quiz.auto = true;   // slides plus a CYK quiz or Bootcamp notes: write the quizzes
     });
     renderUpcoming();
     if (l && l.quiz.auto) ensureQuizzes();
-    scanLectureFiles();   // match the new file to B&B videos
+    if (slot !== 'bootcamp') scanLectureFiles();   // match the new file to B&B videos
+}
+async function removeQuizFile(id, slot) {
+    if (slot === 'slides') return;
+    try { await idbDel(`${id}|${slot}`); } catch {}
+    localQuizFiles.delete(`${id}|${slot}`);
+    setQuiz(id, quiz => { if (quiz.files) delete quiz.files[slot]; });
+    renderUpcoming();
+    if (slot !== 'bootcamp') scanLectureFiles();
 }
 function quizPanel(l, withRounds = true) {
     const f = (l.quiz && l.quiz.files) || {};
     const here = slot => localQuizFiles.has(`${l.id}|${slot}`);
+    const bcLessons = lectureBc(l).filter(x => x.v && !x.v.unitOnly && !x.v.subjectOnly).slice(0, 4);
+    const bcHint = `<span class="muted qf-hint">${bcLessons.length ? `Its Bootcamp lesson${bcLessons.length === 1 ? '' : 's'}: ${bcLessons.map(x => `<a href="${escHtml(bcLinkOf(x.v))}" target="_blank" rel="noopener noreferrer">${escHtml(x.v.title)}</a>`).join(', ')}. Download each one’s PDF and pick them all here at once.` : 'Download the PDF from each Bootcamp lesson this lecture covers; you can pick several at once.'}</span>`;
     const rows = QUIZ_SLOTS.map(([slot, label]) => `
         <label class="qf-row"><span class="qf-label">${label}</span>
-            <span class="qf-file">${f[slot] ? `${escHtml(f[slot].name)}${here(slot) ? '' : ' <span class="muted">(on another device)</span>'}` : '<span class="muted">none</span>'}</span>
-            <input type="file" data-qslot="${slot}" data-id="${escHtml(l.id)}" accept=".pdf,.pptx,.docx,.txt,application/pdf">
+            <span class="qf-file">${f[slot] ? `${escHtml(f[slot].name)}${here(slot) ? '' : ' <span class="muted">(on another device)</span>'}${slot !== 'slides' ? ` <button type="button" class="link-btn" data-act="quiz-file-del" data-id="${escHtml(l.id)}" data-slot="${slot}">remove</button>` : ''}` : '<span class="muted">none</span>'}</span>
+            <input type="file" data-qslot="${slot}" data-id="${escHtml(l.id)}" ${slot === 'bootcamp' ? 'multiple ' : ''}accept=".pdf,.pptx,.docx,.txt,application/pdf">
+            ${slot === 'bootcamp' ? bcHint : ''}
         </label>`).join('');
     const ready = quizOn(l) && hasLocalSlides(l);
     const list = withRounds ? quizRoundsHtml(l) : '';
@@ -7280,7 +7318,7 @@ function quizPanel(l, withRounds = true) {
     const nCards = pickedNotes(l).length, cq = quizSettings().cardQs;
     const cardRow = `<div class="qf-row"><span class="qf-label" style="grid-row:auto;">Anki cards</span><span class="qf-file">${!cq ? '<span class="muted">not used (turned off in Gemini settings)</span>' : lecHasCards(l) ? `${nCards ? `${nCards.toLocaleString()} notes picked` : 'its unsuspended cards'} <span class="muted">· about ${cq} of 10 questions are built on them; keep Anki open while a quiz is written</span>` : (l.add || []).length ? `${l.add.length} new card${l.add.length === 1 ? '' : 's'} from its lecture file` : '<span class="muted">none picked; import a lecture file with card picks to use them</span>'}</span></div>`;
     return `<div class="qf-panel">${rows}${cardRow}${list}${msg ? `<div class="qf-msg${msg.err ? ' status-err' : ''}">${msg.html}</div>` : ''}
-        <div class="qf-foot">${!gemKey() ? 'Add your Gemini API key in <b>Gemini settings</b> on the Quizzes tab to write quizzes.' : quizPaused(l) ? 'Scheduled quizzes are off for this lecture.' : ready ? (l.quiz.auto ? 'Quizzes are written automatically.' : 'Add the CYK / practice quiz and the questions are written automatically, or write them now without it.') : 'Add the lecture slides (PDF or .pptx; PDF keeps images).'}
+        <div class="qf-foot">${!gemKey() ? 'Add your Gemini API key in <b>Gemini settings</b> on the Quizzes tab to write quizzes.' : quizPaused(l) ? 'Scheduled quizzes are off for this lecture.' : ready ? (l.quiz.auto ? 'Quizzes are written automatically.' : 'Add a CYK quiz or Bootcamp notes (or both) and the questions are written automatically, or write them now from the slides alone.') : 'Add the lecture slides (PDF or .pptx; PDF keeps images).'}
             ${ready && gemKey() && !quizPaused(l) ? `<button class="btn-small" data-act="quiz-gen" data-id="${escHtml(l.id)}">${(l.quiz.rounds || []).some(r => r && r.q) ? 'Rewrite unfinished quizzes' : 'Write quizzes now'}</button>` : ''}</div></div>`;
 }
 // Each of a lecture's quizzes: when it shows on Today, its status, and Open / Review
@@ -7327,7 +7365,7 @@ async function copyShareLink(el) {
 }
 document.addEventListener('change', e => {
     const t = e.target;
-    if (t.dataset && t.dataset.qslot && t.files && t.files[0]) saveQuizFile(t.dataset.id, t.dataset.qslot, t.files[0]);
+    if (t.dataset && t.dataset.qslot && t.files && t.files[0]) saveQuizFile(t.dataset.id, t.dataset.qslot, [...t.files]);
 });
 
 // ---------- schedule: which quizzes show on Today ----------
@@ -7512,6 +7550,7 @@ function quizClick(act, el) {
             return true;
         }
         case 'quiz-share': copyShareLink(el); return true;
+        case 'quiz-file-del': removeQuizFile(el.dataset.id, el.dataset.slot); return true;
         case 'quiz-card': ankiDo(() => anki('guiBrowse', { query: `nid:${+el.dataset.nid}` })); return true;
         case 'qz-close': closeQuiz(); return true;
         case 'qz-pick': answerQuiz(el.dataset.l); return true;
@@ -7796,7 +7835,7 @@ Return each batch in the JSON format given at the end of the request ("HOW TO RE
 
 const STEP_EXAM_PROMPT = `You are writing questions for a practice exam in the style of the USMLE Step 1 exam for a second-year medical student in a pre-clinical course. The exam covers several lectures. You receive all the lecture materials with every request, and the questions are written in batches of 10. Each request says which lectures the batch covers, how many questions come from each, and how many use an image.
 
-The content comes from three places: the lectures, the faculty's quiz on each lecture, and the student's own Anki cards for them. The style comes from Step 1.
+The content comes from four places: the lectures, the faculty's quiz on each lecture, Bootcamp's notes on their topics, and the student's own Anki cards for them. The style comes from Step 1.
 
 A generated exam usually fails in one of two ways. Either it asks for bare recall with a patient pasted on top, or it gets hard by being obscure and wordy. Read "WHAT A STEP 1 QUESTION IS LIKE" and Step 4 with that in mind.
 
@@ -7805,13 +7844,14 @@ INPUTS
 ======================================================
 1. LECTURES (headed "LECTURE n: name"): slide decks, with speaker notes when included. They decide which topics the exam covers. Speaker notes count as lecture content. They often hold the answers to the study questions and the explanations for the cases.
 2. CYK QUIZZES (headed "CYK QUIZ FOR LECTURE n"), when provided: the "Check Your Knowledge" or practice quiz the course faculty wrote for that lecture. It shows which points the faculty think deserve a question. Its concepts are fair game; its questions are never copied.
-3. ANKI CARDS (headed "ANKI CARDS FOR LECTURE n"), when provided: the flashcards the student studies for that lecture, mostly board-level facts from the AnKing deck. They are a content source too.
-4. PAST EXAMS (headed "PAST EXAM"), when provided: past graded quizzes or block exams. Use them only to see which topics the faculty weight. The style is Step 1's, not theirs.
-5. OFFICIAL STEP 1 SAMPLE, when provided: real sample questions from the USMLE. Use it only for style: stem order and length, lead-ins, lab format, options, and difficulty. Never reuse its patients, questions, or option sets.
-6. ALREADY IN THIS EXAM, when present: the questions written in earlier batches of this exam, each with its correct answer.
+3. BOOTCAMP NOTES (headed "BOOTCAMP NOTES FOR LECTURE n"), when provided: Bootcamp's lesson notes (PDF) on that lecture's topics, a compact list of board-level facts. Use them to see which of the lecture's facts are high-yield, and as a source of clues, answers, and distractors. They add no topics of their own: skip anything in them that the lecture does not teach.
+4. ANKI CARDS (headed "ANKI CARDS FOR LECTURE n"), when provided: the flashcards the student studies for that lecture, mostly board-level facts from the AnKing deck. They are a content source too.
+5. PAST EXAMS (headed "PAST EXAM"), when provided: past graded quizzes or block exams. Use them only to see which topics the faculty weight. The style is Step 1's, not theirs.
+6. OFFICIAL STEP 1 SAMPLE, when provided: real sample questions from the USMLE. Use it only for style: stem order and length, lead-ins, lab format, options, and difficulty. Never reuse its patients, questions, or option sets.
+7. ALREADY IN THIS EXAM, when present: the questions written in earlier batches of this exam, each with its correct answer.
    EARLIER EXAMS, when present: questions (with their correct answers) from other practice exams the student has taken on these lectures.
-7. PICTURE LIBRARY, when present (only when this batch may use images): pictures gathered for these lectures, each with an id, where it comes from, and a note on what it shows. Step 5 says how to use it.
-8. THIS BATCH: how many questions to write and from which lectures (follow these counts exactly), about how many to build on Anki cards, and the most questions that may use an image (a ceiling, not a target).
+8. PICTURE LIBRARY, when present (only when this batch may use images): pictures gathered for these lectures, each with an id, where it comes from, and a note on what it shows. Step 5 says how to use it.
+9. THIS BATCH: how many questions to write and from which lectures (follow these counts exactly), about how many to build on Anki cards, and the most questions that may use an image (a ceiling, not a target).
 
 ${STEP_TXT.LOOK}
 - Questions from different lectures are mixed together, so each stem must make clear on its own what it is about. Nothing in it may depend on knowing which lecture it came from.
@@ -7830,7 +7870,8 @@ STEP 2: BUILD A TEST BLUEPRINT (internal; do not output)
 ======================================================
 Write exactly the number THIS BATCH gives for each lecture, and set each question's "lecture" to the lecture whose topic it tests. Each question is built on one source:
 - ANKI CARDS: the number THIS BATCH gives, spread over the lectures that have cards.
-- CYK QUIZZES: about 2 of every 10.
+- CYK QUIZZES: about 2 of every 10. For a lecture with no CYK quiz, take its share from its BOOTCAMP NOTES instead.
+- BOOTCAMP NOTES: about 1 of every 10 when a lecture has both.
 - The LECTURES: the rest.
 If a source is missing or too thin, the lecture takes its share. Every question, whatever its source, is on a topic one of these lectures teaches.
 
@@ -7851,7 +7892,7 @@ Reusing a lecture case or a CYK question:
 - Never copy or lightly reword a stem.
 
 Using more than one lecture:
-- A distractor may come from another lecture in this exam when it is the same kind of thing as the answer and that lecture teaches it. The correct answer comes from the lecture the question is assigned to, or from that lecture's cards.
+- A distractor may come from another lecture in this exam when it is the same kind of thing as the answer and that lecture teaches it. The correct answer comes from the lecture the question is assigned to, or from that lecture's cards or Bootcamp notes.
 
 OPPOSITION QUESTIONS (about 1 per batch of 10; they count toward the CYK share)
 Faculty often reuse one option set and change the stem so that a different option is correct. This teaches the differences between look-alike items.
@@ -7883,7 +7924,7 @@ ${STEP_TXT.HOUSE}
 ======================================================
 SOURCE RULES
 ======================================================
-- The correct answer, the clues that lead to it, and the reason each distractor is wrong must come from the lectures, their CYK quizzes, or their Anki cards. A board fact that is in none of them is not used.
+- The correct answer, the clues that lead to it, and the reason each distractor is wrong must come from the lectures, their CYK quizzes, their Bootcamp notes, or their Anki cards. A board fact that is in none of them is not used.
 - The lectures decide the topics. When sources disagree, the lecture wins and that point is not tested.
 - Do not write a question on content that appears only in the past exams.
 - If a slide or card appears to conflict with standard references, do not build a question on that point.
@@ -7893,7 +7934,7 @@ SOURCE RULES
 FINAL CHECK (internal; do not output)
 ======================================================
 Answer each question yourself from the stem alone, then confirm:
-- Which slide, CYK answer, or card supports the correct answer, and why each distractor is wrong for this patient.
+- Which slide, CYK answer, Bootcamp note, or card supports the correct answer, and why each distractor is wrong for this patient.
 - The number of links is within the Step 4 limits, and the question passes the three tests in Step 4.
 - The patient is medically consistent: age, sex, time course, vital signs, and labs all fit.
 - Exactly one option is correct. For a calculation, recompute it from scratch.
@@ -7920,7 +7961,7 @@ Return each batch in the JSON format given at the end of the request ("HOW TO RE
 - "answer": the letter of the correct option.
 - "pathway": the explanation, 2-4 sentences: which findings point to the condition, and then why the answer follows from it. For a calculation, every line of the arithmetic.
 - "rationale": one sentence per incorrect option, keyed by its letter, naming the option and saying when it would be right or why it does not fit this patient.
-- "source": "[Lecture name] - [SLO number and slide title]", "[Lecture name] - CYK Q[number]", or "[Lecture name] - Anki card".
+- "source": "[Lecture name] - [SLO number and slide title]", "[Lecture name] - CYK Q[number]", "[Lecture name] - Bootcamp notes", or "[Lecture name] - Anki card".
 - "card": the id of the Anki card the question is built on, or null.
 - "figure": null (most questions), or {"ref": ..., "helps": ..., "caption": ...} for an image question built on a PICTURE LIBRARY picture, as Step 5 describes.`;
 const EXAM_PROMPTS = { step: STEP_EXAM_PROMPT, course: DEFAULT_EXAM_PROMPT };
@@ -8016,6 +8057,12 @@ async function examSourceParts(e, lecs, pastIds, inlineBytes) {
         if (!f) continue;
         parts.push({ text: `\n\n=== ${style === 'step' ? 'CYK QUIZ' : 'TOPIC QUIZ'} FOR LECTURE ${i + 1}: ${l.name} ===` });
         parts.push(...await fileParts(f, budget));
+    }
+    for (const [i, l] of lecs.entries()) {   // each lecture's Bootcamp notes, when it has them
+        const notes = recFiles(await idbGet(`${l.id}|bootcamp`).catch(() => null));
+        if (!notes.length) continue;
+        parts.push({ text: `\n\n=== BOOTCAMP NOTES FOR LECTURE ${i + 1}: ${l.name}${style === 'course' ? ` (${COURSE_BC_RULE})` : ''} ===` });
+        for (const f of notes) parts.push(...await fileParts(f, budget));
     }
     const map = {}, noCards = [];
     if (quizSettings().cardQs) {   // each lecture's Anki cards, numbered straight through
@@ -9367,7 +9414,7 @@ function renderQuizTab({ rows, due, done, qq, lectures, today }) {
             ${quizRoundsHtml(l)}
             ${quizPanelId === l.id ? quizPanel(l, false) : ''}
         </div>`;
-    }).join('') : '<p class="muted" style="margin:4px 0;">No lecture quizzes yet. Pick a lecture above (or click <b>Quiz</b> on its row in Lectures) and add its slides and CYK / practice quiz.</p>');
+    }).join('') : '<p class="muted" style="margin:4px 0;">No lecture quizzes yet. Pick a lecture above (or click <b>Quiz</b> on its row in Lectures) and add its slides with its CYK quiz, Bootcamp notes, or both.</p>');
     renderExamTab();
 }
 document.addEventListener('change', e => {
@@ -9731,9 +9778,9 @@ function renderToday() {
     }
 
     // 2. Lectures due today (and unfinished overdue ones): the video and a practice quiz
-    const lecs = lectures.filter(l => l.date <= today && (!lecDone(l) || LEC_PARTS.some(([k]) => l[k] === today) || lecSketchy(l).some(s => skDone(s) === today)))
+    const lecs = lectures.filter(l => l.date <= today && (!lecDone(l) || LEC_PARTS.some(([k]) => l[k] === today) || lecSketchy(l).some(s => skDone(s) === today) || lecBnbList(l).some(v => bnbDone(v) === today)))
         .sort((a, b) => ((b.date === today) - (a.date === today)) || a.date.localeCompare(b.date) || a.name.localeCompare(b.name, undefined, { numeric: true }));
-    const LEC_MAX = 8, skToday = new Set();
+    const LEC_MAX = 8, skToday = new Set(), bnbToday = new Set();
     lecs.slice(0, LEC_MAX).forEach(l => {
         const late = l.date < today ? `<span class="${lecDone(l) ? '' : 'stuck'}">${daysBetween(l.date, today)}d overdue</span> · ` : '';
         const u = safeUrl(l.url) || topVideoUrl(l, db), picks = pickedNotes(l);
@@ -9783,6 +9830,27 @@ function renderToday() {
                 done: d,
                 check: `<input type="checkbox" data-sk-done="${escHtml(keys.join(','))}" ${d ? 'checked' : ''} aria-label="Mark ${one ? escHtml(one.title) : 'all these lessons'} watched">`,
                 actions: one ? `<a class="btn-small" href="${escHtml(one.url)}" target="_blank" rel="noopener noreferrer">Watch</a><button class="btn-small" data-act="sk-del" data-where="today" data-id="${escHtml(l.id)}" data-sk="${one.id}" title="Remove this Sketchy lesson from the lecture">✕</button>` : ''
+            }));
+        }
+        // its own B&B videos: one row, like Sketchy's; tick each one, or ✕ the ones you won't watch
+        const bl = lecBnbTodo(l).filter(v => !bnbToday.has(v.id));
+        bl.forEach(v => bnbToday.add(v.id));
+        if (bl.length) {
+            const nDone = bl.filter(bnbDone).length, d = nDone === bl.length, keys = bl.map(v => `bnb:${v.id}`);
+            const fmtDay = w => new Date(w + 'T00:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+            count(d);
+            log.push({ k: 'bnb', t: `${bl.length === 1 ? bl[0].title : `${bl.length} videos`} · ${l.name}`, d, vids: keys });
+            const one = bl.length === 1 ? bl[0] : null, moreKey = `today-bnb:${l.id}`;
+            const del = v => `data-act="vp-del" data-where="today" data-id="${escHtml(l.id)}" data-kind="bnb" data-key="${v.id}"`;
+            const list = bl.map(v => { const w = bnbDone(v); return `<div class="sk-it"><input type="checkbox" class="sk-chk" data-vid-done="bnb:${v.id}" ${w ? 'checked' : ''} aria-label="Mark ${escHtml(v.title)} watched"><span><a href="${escHtml(bnbUrl(v))}" target="_blank" rel="noopener noreferrer">${escHtml(v.title)}</a> <span class="muted">· ${escHtml(v.sub)}${w && w < today ? ` · watched ${fmtDay(w)}` : ''}</span></span><button class="link-btn" ${del(v)} title="Remove from this lecture">✕</button></div>`; }).join('');
+            rows.push(todayRow({
+                kicker: 'B&B',
+                title: one ? escHtml(one.title) : escHtml(l.name),
+                detail: one ? `${late}${escHtml(one.cat)} › ${escHtml(one.sub)}${one.q ? ` · ${one.q} quiz questions` : ''} · for ${escHtml(l.name)}${bnbDone(one) && bnbDone(one) < today ? ` · watched ${fmtDay(bnbDone(one))}` : ''}`
+                    : `${late}${nDone} of ${bl.length} videos watched<details class="lec-guide lec-more" data-more-id="${escHtml(moreKey)}" ${openMore.has(moreKey) ? 'open' : ''}><summary>Videos</summary>${list}</details>`,
+                done: d,
+                check: `<input type="checkbox" data-vid-done="${escHtml(keys.join(','))}" ${d ? 'checked' : ''} aria-label="Mark ${one ? escHtml(one.title) : 'all these videos'} watched">`,
+                actions: one ? `<a class="btn-small" href="${escHtml(bnbUrl(one))}" target="_blank" rel="noopener noreferrer">Watch</a><button class="btn-small" ${del(one)} title="Remove this B&amp;B video from the lecture">✕</button>` : ''
             }));
         }
     });
@@ -10180,7 +10248,7 @@ $('leechFilter').addEventListener('change', e => {
 // HISTORY — each day's Today list, plus Anki's own review counts
 // ============================================================
 const DAY_LOG_DAYS = 180;
-const KICKERS = { sketchy: 'Sketchy', reviews: 'Reviews', watch: 'Watch', cards: 'B&B cards', quiz: 'Quiz', scholarrx: 'Lecture', lecture: 'Questions · lecture', 'amboss-new': 'AMBOSS · new', 'amboss-weak': 'Qbank · weak area', newcards: 'New cards', lecquiz: 'Lecture quiz', task: 'Task' };
+const KICKERS = { sketchy: 'Sketchy', bnb: 'B&B', reviews: 'Reviews', watch: 'Watch', cards: 'B&B cards', quiz: 'Quiz', scholarrx: 'Lecture', lecture: 'Questions · lecture', 'amboss-new': 'AMBOSS · new', 'amboss-weak': 'Qbank · weak area', newcards: 'New cards', lecquiz: 'Lecture quiz', task: 'Task' };
 
 async function loadReviewHistory() {
     if (!ankiTags) return;
@@ -10200,6 +10268,7 @@ async function loadReviewHistory() {
 function dayRowDone(r, day, lectures) {
     const sks = r.sks || (r.sk ? [r.sk] : null);
     if (sks && sks.length && sks.every(k => { const w = skDoneMap()[k]; return w && w <= day; })) return true;
+    if (r.vids && r.vids.length && r.vids.every(k => { const w = vidDoneMap()[k]; return w && w <= day; })) return true;
     if (r.lec && r.p) {
         const l = lectures.find(x => x.id === r.lec);
         if (l && l[r.p] && l[r.p] <= day) return true;
@@ -10339,7 +10408,7 @@ document.addEventListener('click', e => {
             editLectureSketchy(el.dataset.id, el.dataset.act, el.dataset.sk != null ? +el.dataset.sk : null, el.dataset.where === 'today');
             break;
         case 'vp-del': case 'vp-add': case 'vp-none': case 'vp-auto':
-            editLectureVids(el.dataset.id, el.dataset.act, el.dataset.kind, el.dataset.key);
+            editLectureVids(el.dataset.id, el.dataset.act, el.dataset.kind, el.dataset.key, el.dataset.where === 'today');
             break;
         case 'sk-more':
             if (skOpen.has(el.dataset.id)) skOpen.delete(el.dataset.id); else skOpen.add(el.dataset.id);
