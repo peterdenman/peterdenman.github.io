@@ -31,6 +31,8 @@
     .icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 6px; color: inherit; }
     .top .icon-btn:hover { background: rgba(255,255,255,.12); }
     .top .menu { display: none; }
+    .top-back { display: inline-flex; align-items: center; gap: 4px; padding: 6px 10px 6px 6px; border-radius: 6px; color: #fff; font-weight: 700; font-size: .9rem; white-space: nowrap; flex: none; }
+    .top-back:hover { background: rgba(255,255,255,.12); }
 
     /* home */
     .home { max-width: 980px; margin: 0 auto; padding: 26px 20px 60px; }
@@ -194,6 +196,7 @@
         .stem { padding: 20px 18px 6px; } .fig, .keyinfo { margin-left: 18px; margin-right: 18px; }
         .opt-main { padding-left: 18px; gap: 14px; } .oexp { padding: 0 18px 16px 62px; } .sum { padding: 22px 18px; }
         .modes { grid-template-columns: 1fr; }
+        .top-back span { display: none; }
         .qchart td:first-child { white-space: normal; width: 38%; }
         .hint { display: none; }
     }
@@ -261,18 +264,24 @@ async function fetchDb() {
     }
     throw new Error('Couldn’t load the quizzes. Try again in a minute.');
 }
+// A lecture's quizzes: scheduled ones (k = 0, 1, …, "Quiz 1") then extra ones written on demand (k = 'b0', 'b1', …, "Extra 1")
 function quizzesOf(l) {
-    const rounds = (l.quiz && Array.isArray(l.quiz.rounds)) ? l.quiz.rounds : [];
-    return rounds.map((r, k) => ({ r, k })).filter(x => x.r && Array.isArray(x.r.q) && x.r.q.length);
+    const q = l.quiz || {};
+    const rounds = (Array.isArray(q.rounds) ? q.rounds : []).map((r, k) => ({ r, k, label: `Quiz ${k + 1}` }));
+    let n = 0;
+    const bank = (Array.isArray(q.bank) ? q.bank : []).map((r, j) => r ? { r, k: 'b' + j, label: `Extra ${++n}` } : null).filter(Boolean);
+    return [...rounds, ...bank].filter(x => x.r && Array.isArray(x.r.q) && x.r.q.length);
 }
+const parseK = v => /^b\d+$/.test(String(v)) ? String(v) : +v;
+const quizOf = (l, k) => l && quizzesOf(l).find(x => x.k === k);
 
 // The session the view points at: its questions, where its answers are saved, and its mode
 function sess() {
     if (!view || !view.type) return null;
     if (view.type === 'quiz') {
-        const l = lectures.find(x => x.id === view.id), r = l && l.quiz.rounds[view.k];
-        if (!r || !Array.isArray(r.q) || !r.q.length) return null;
-        return { title: l.name, sub: `Quiz ${view.k + 1}`, qs: r.q, key: quizKey(l, view.k, r), exam: false, mode: 'study' };
+        const l = lectures.find(x => x.id === view.id), x = quizOf(l, view.k), r = x && x.r;
+        if (!r) return null;
+        return { title: l.name, sub: x.label, qs: r.q, key: quizKey(l, view.k, r), exam: false, mode: 'study' };
     }
     const e = exams.find(x => x.id === view.id);
     if (!e) return null;
@@ -289,7 +298,9 @@ const totalTime = st => Object.values(st.t || {}).reduce((a, b) => a + b, 0);
 
 // ---------- home ----------
 function topBar(title, sub, withMenu) {
-    return `<header class="top">${withMenu ? `<button class="icon-btn menu" data-act="side" aria-label="Questions">${ICON.menu}</button>` : ''}
+    const solo = window.EMBEDDED && exams.length === 1 && !lectures.length;   // a downloaded exam file has nothing to go back to
+    const back = withMenu && !solo ? `<button class="top-back" data-act="home" title="Back to all ${view && view.type === 'exam' ? 'exams' : 'quizzes'}" aria-label="Back to all ${view && view.type === 'exam' ? 'exams' : 'quizzes'}">${ICON.back}<span>All ${view && view.type === 'exam' ? 'exams' : 'quizzes'}</span></button>` : '';
+    return `<header class="top">${back}${withMenu ? `<button class="icon-btn menu" data-act="side" aria-label="Questions">${ICON.menu}</button>` : ''}
         <span class="brand">${esc(title)}${sub ? `<small>${esc(sub)}</small>` : ''}</span><span class="sp"></span>
         ${withMenu ? `<button class="icon-btn" data-act="font" title="Text size" aria-label="Text size">${ICON.text}</button>` : ''}</header>`;
 }
@@ -303,9 +314,9 @@ function renderHome() {
         body = shown.map(l => `
             <div class="row">
                 <div class="row-main"><div class="row-title">${esc(l.name)}</div><div class="row-meta">${esc([l.type, l.date ? fmt(l.date) : ''].filter(Boolean).join(' · '))}</div></div>
-                <div class="chips">${quizzesOf(l).map(({ r, k }) => {
+                <div class="chips">${quizzesOf(l).map(({ r, k, label }) => {
                     const a = ans[quizKey(l, k, r)] || [], done = r.q.every((_, i) => a[i]);
-                    return `<button class="chip ${done ? 'done' : ''}" data-open="${esc(l.id)}" data-k="${k}">Quiz ${k + 1}<span class="s">${done ? `${scoreOf(r.q, a)}/${r.q.length}` : a.some(Boolean) ? `${a.filter(Boolean).length}/${r.q.length}` : `${r.q.length} Qs`}</span></button>`;
+                    return `<button class="chip ${done ? 'done' : ''}" data-open="${esc(l.id)}" data-k="${k}">${esc(label)}<span class="s">${done ? `${scoreOf(r.q, a)}/${r.q.length}` : a.some(Boolean) ? `${a.filter(Boolean).length}/${r.q.length}` : `${r.q.length} Qs`}</span></button>`;
                 }).join('')}</div>
             </div>`).join('') || `<div class="empty">${lectures.length ? 'No quizzes match.' : 'No lecture quizzes yet.'}</div>`;
     } else {
@@ -663,7 +674,7 @@ function go(v) {
     sideOpen = false; showAll = false; openExp = new Set();
     const u = new URL(location.href);
     ['l', 'q', 'e', 'tab'].forEach(k => u.searchParams.delete(k));
-    if (v && v.type === 'quiz') { u.searchParams.set('l', v.id); u.searchParams.set('q', v.k + 1); }
+    if (v && v.type === 'quiz') { u.searchParams.set('l', v.id); u.searchParams.set('q', typeof v.k === 'string' ? v.k : v.k + 1); }
     else if (v && v.id) u.searchParams.set('e', v.id);
     else if (tab === 'exams') u.searchParams.set('tab', 'exams');
     try { history.replaceState(null, '', u); } catch {}
@@ -681,8 +692,8 @@ function moveTo(i) {
     const stage = document.getElementById('stage'); if (stage) stage.scrollTop = 0;
 }
 function openQuiz(id, k) {
-    const l = lectures.find(x => x.id === id), r = l && l.quiz.rounds[k];
-    if (!r || !r.q) return go(null);
+    const l = lectures.find(x => x.id === id), x = quizOf(l, k), r = x && x.r;
+    if (!r) return go(null);
     const a = getAns(quizKey(l, k, r));
     const first = r.q.findIndex((_, i) => !a[i]);
     go({ type: 'quiz', id, k, i: first < 0 ? 0 : first, summary: first < 0 });
@@ -746,7 +757,7 @@ document.addEventListener('click', e => {
     if (t.classList.contains('lightbox')) { t.remove(); return; }
     if (t.dataset.zoom) { const lb = document.createElement('div'); lb.className = 'lightbox'; lb.innerHTML = `<img src="${esc(t.currentSrc || t.src)}" alt="${esc(t.alt)}">`; document.body.appendChild(lb); return; }
     if (t.dataset.tab) { tab = t.dataset.tab; filter = ''; return go(null); }
-    if (t.dataset.open) return openQuiz(t.dataset.open, +t.dataset.k);
+    if (t.dataset.open) return openQuiz(t.dataset.open, parseK(t.dataset.k));
     if (t.dataset.exam) { const e = exams.find(x => x.id === t.dataset.exam), st = e && allStates()[examKey(e)]; return st && st.mode ? beginExam(e.id) : go({ start: true, id: t.dataset.exam }); }
     if (t.dataset.mode) { startMode = t.dataset.mode; return renderStart(); }
     if (t.dataset.goto != null) return moveTo(+t.dataset.goto);
@@ -811,7 +822,7 @@ document.addEventListener('keydown', e => {
         const eid = p.get('e'), ex = eid && exams.find(x => x.id === eid);
         if (ex) { tab = 'exams'; const st = allStates()[examKey(ex)]; return st && st.mode ? beginExam(ex.id) : go({ start: true, id: ex.id }); }
         if (window.EMBEDDED && exams.length === 1 && !lectures.length) { tab = 'exams'; const st = allStates()[examKey(exams[0])]; return st && st.mode ? beginExam(exams[0].id) : go({ start: true, id: exams[0].id }); }
-        const id = p.get('l'), k = Math.max(0, (parseInt(p.get('q'), 10) || 1) - 1);
+        const id = p.get('l'), qp = p.get('q') || '', k = /^b\d+$/.test(qp) ? qp : Math.max(0, (parseInt(qp, 10) || 1) - 1);
         const l = id && lectures.find(x => x.id === id);
         if (l) {
             if (!p.get('q') && quizzesOf(l).length > 1) { filter = l.name; renderHome(); }   // a lecture link with several quizzes: show its row
