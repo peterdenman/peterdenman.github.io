@@ -341,6 +341,18 @@
         .qz-foot-in button { flex: 0 0 auto; width: auto; min-width: 110px; }
         .qz-keys { font-size: 0.8em; color: #a0aec0; text-align: center; }
         .qz-count { font-size: 0.8em; color: #718096; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 6px; }
+        .qz-fig { margin: 12px 0; white-space: normal; }
+        .qz-fig img { display: block; max-width: 100%; max-height: 440px; border: 1px solid #e2e8f0; border-radius: 6px; background: white; }
+        .qz-figcap { font-style: italic; color: #4a5568; }
+        .qz-credit { font-size: 0.75em; margin-top: 4px; }
+        .qz-chart { width: 100%; border-collapse: collapse; margin: 8px 0 14px; font-size: 0.92em; white-space: normal; background: white; border: 1px solid #e2e8f0; }
+        .qz-chart.qz-labs { width: auto; min-width: 60%; max-width: 100%; }
+        .qz-chart td, .qz-chart th { padding: 6px 12px; border-bottom: 1px solid #edf2f7; vertical-align: top; text-align: left; font-size: 1em; }
+        .qz-chart td:first-child { color: #4a5568; width: 1%; white-space: nowrap; padding-right: 18px; }
+        .qz-chart td[colspan] { white-space: normal; width: auto; }
+        .qz-chart .qz-sec th { background: #edf2f7; color: #1a202c; font-weight: 600; }
+        .qz-chart .qz-fig { margin: 4px 0; }
+        @media (max-width: 600px) { .qz-chart td:first-child { white-space: normal; width: 38%; } }
         .qz-stem { font-size: 1.12em; line-height: 1.6; color: #1a202c; margin-bottom: 18px; white-space: pre-wrap; }
         .qz-opt { display: block; width: 100%; text-align: left; border: 1px solid #cbd5e0; background: white; border-radius: 6px; padding: 13px 16px; margin: 8px 0; cursor: pointer; font: inherit; font-size: 1em; color: #1a202c; line-height: 1.45; }
         .qz-opt:hover:not([disabled]) { border-color: #4299e1; background: #f7fbff; }
@@ -400,7 +412,7 @@
     <header>
         <div>
             <h1 style="margin:0; font-size: 1.8em;">Study Tracker</h1>
-            <div style="font-size: 0.75em; color: #a0aec0; margin-top: 2px;">Version: Dec 20 · Bootcamp notes for quizzes; B&amp;B videos on Today</div>
+            <div style="font-size: 0.75em; color: #a0aec0; margin-top: 2px;">Version: Dec 20 · Pictures in lecture quizzes</div>
             <div id="syncStatus" style="font-size: 0.85em; font-weight: bold; color: #e53e3e; margin-top: 4px;">Sync: Offline</div>
             <div id="ankiStatus" style="font-size: 0.85em; font-weight: bold; color: #a0aec0; margin-top: 2px;">Anki: not connected</div>
         </div>
@@ -720,6 +732,10 @@
                     <label class="field">Questions per 10 built on Anki cards <span class="qhint">quizzes and exams; 0 turns cards off</span>
                         <input type="number" id="gemCardsInput" min="0" max="10">
                     </label>
+                    <label class="field">Pictures per quiz, at most <span class="qhint">from the lecture’s Picture library; only where they help; 0 turns them off</span>
+                        <input type="number" id="gemImgsInput" min="0" max="5">
+                    </label>
+                    <label class="check full"><input type="checkbox" id="gemAutoPicsInput"> Find a lecture’s pictures as soon as you add its files: its slides and CYK quiz, its AnKing cards (when Anki is open) and an online search. Its quizzes wait until that’s done.</label>
                     <div class="field full" style="font-weight:bold; font-size:0.8em; color:#4a5568;">Official Step 1 sample questions <span class="qhint">optional style reference, kept on this computer. <a href="https://www.usmle.org/exam-resources/step-1-materials/step-1-sample-test-questions" target="_blank" rel="noopener noreferrer">Get the PDF from usmle.org</a></span>
                         <div style="font-weight:normal; margin:4px 0;" id="stepGuideNow"></div>
                         <input type="file" id="stepGuideInput" aria-label="Add the official Step 1 sample questions" accept=".pdf,.pptx,.docx,.txt,.md,application/pdf">
@@ -740,6 +756,7 @@
                         <li>Once the slides and a CYK quiz or Bootcamp notes are in, the page sends them with your prompt to Gemini and saves one quiz for each day in <b>Quiz days after the lecture</b>. Questions come from the slides, the CYK quiz, the Bootcamp notes and the Anki cards picked for the lecture.</li>
                         <li><b>Bootcamp notes:</b> the PDFs from the Bootcamp lessons a lecture covers (its file panel links them). They give Gemini a short list of the high-yield facts. Use them when there’s no CYK quiz, or alongside one; pick several PDFs at once. They sharpen the lecture’s topics and never add new ones.</li>
                         <li><b>Anki cards:</b> when a quiz is written, the page reads the lecture’s picked cards from Anki (keep it open on this computer) and Gemini turns some into patient questions. Cards you keep missing go first, and a card already used in a quiz goes last. After you answer, a question built on a card links to it.</li>
+                        <li><b>Pictures:</b> a quiz can use the lecture’s pictures from the <b>Picture library</b>, which scans a lecture as soon as you add its files (you can turn that off below), up to <b>Pictures per quiz</b>. Gemini adds one only where a real exam would show it, and the picture appears inside the question where it belongs (with the exam, the studies, or a chart’s Diagnostic studies). With GitHub sync set up, the pictures are also copied to your repo (quiz-images folder) so the quiz shows them on your phone.</li>
                         <li><b>Question style:</b> USMLE Step 1 hides the diagnosis and asks for the mechanism behind a patient’s findings. Course weekly quiz uses your earlier prompt. Switching changes quizzes written from then on; <b>Rewrite unfinished quizzes</b> on a lecture redoes the ones you haven’t started.</li>
                         <li>The lecture's <b>Quiz</b> panel shows each quiz's status as it's written, with <b>Open</b> to check or take it early.</li>
                         <li>On those days, Today shows a <b>Lecture quiz</b> row. At most <b>Most quizzes per day</b> show at once; the rest wait for the next day. A lecture's second quiz is written to test different facts than its first.</li>
@@ -6289,14 +6306,14 @@ Real Step 1 stems are not all alike. When every stem has the same shape, the stu
 - Where the key clue sits. Put the deciding clue in different places: the history, the family history, the drug list, the exam, or the results. Do not always end on the decisive lab.
 - What is included. Give vital signs only when they help or when a real chart would list them, and leave out sections that add nothing. A short stem can be just the patient, one or two findings, and the lead-in.
 - Labs. Usually one per line, but a single result can sit in a sentence ("Her serum calcium concentration is 12.1 mg/dL (N=8.4-10.2).").
-- Chart format. Write about 1 stem in 10 as a chart: short labeled sections, each on its own line (Patient information, History, Physical examination, Diagnostic studies), then the lead-in. Example 7 shows it.
+- Chart format. Write about 1 stem in 10 as a chart. Put each section name alone on its own line (Patient information, History, Physical examination, Diagnostic studies), and under it one "Label: value" line per item, indented two spaces. Then a blank line and the lead-in. Example 7 shows it.
 - Before writing each stem, look at the ones already written and at the earlier questions provided. If it would open the same way as either of the last two, or match them in length and order, change it.
 Whatever the shape:
 - Name the patient by age and sex ("A 34-year-old woman", "A 6-week-old boy", "A 72-year-old man with type 2 diabetes mellitus"), in the first sentence or, in a chart, the first section.
 - Within the stem, history comes before the exam, and the exam before studies, unless the time course says otherwise.
 - Describe findings the way they are seen ("Examination shows scleral icterus and a palpable spleen tip"), in medical terms, without interpreting them. Do not write "classic for" or "suggestive of".
 - Add routine details the sources do not give (vital signs, a normal lab value, an occupation) when they make the patient realistic. They must be medically correct, must fit the diagnosis, and must never be the clue the answer depends on.
-- List labs one per line with units, and the reference range as (N=...) for every number:
+- List labs one per line, indented two spaces, as "Name: value" with units and the reference range as (N=...) for every number:
     Hemoglobin: 8.2 g/dL (N=13.5-17.5)
     Serum sodium: 138 mEq/L (N=136-146)
     Urine ketones: absent
@@ -6393,6 +6410,10 @@ Physical examination
   Mental status: confused and inattentive
   Eyes: horizontal nystagmus
   Gait: wide-based and unsteady
+Diagnostic studies
+  Serum glucose: 84 mg/dL (N=70-110)
+  Blood alcohol: 0.04%
+
 Before he is given glucose, he receives an intravenous vitamin. That vitamin is a cofactor for which of the following enzymes?
 A. Glutamate decarboxylase  B. Methylmalonyl-CoA mutase  C. Pyruvate carboxylase  D. Pyruvate dehydrogenase  E. Succinate dehydrogenase
 Answer: D`
@@ -6421,12 +6442,17 @@ How the question uses it:
 - Most of the time the image should NOT be necessary. In about 3 of every 4 image questions, the stem alone is enough to answer: the history, exam, and labs point to the answer as usual, and the image shows the same finding the stem describes ("A photomicrograph of the peripheral smear is shown."), so a student who reads the image well gets a second, confirming clue.
 - At most 1 in 4 image questions may need the image, and only when recognizing that appearance is something the lecture explicitly teaches (a classic smear, histology pattern, or graph shape it shows and names). Then the stem names what is shown but does not state the image's key finding in words.
 - Every Step 4 rule still applies. Recognizing the image never adds an extra inference beyond the Step 4 limit.
+- Mention the image where a chart would put it: a photograph of a skin or eye finding with the examination; a smear, micrograph, radiograph, or ECG with the studies (in a chart-format stem, under Diagnostic studies); a pedigree with the family history. Use the exam's plain wording ("A photograph of the lesion is shown." "A photomicrograph of a peripheral blood smear is shown.").
 - Data tables, lab panels, and sequences are never images. Write them in the stem as text.
 
 The "figure" field:
 - "ref": the library picture's id. Required: a figure without a library id is dropped.
 - "helps": one sentence on what the image lets the student see that helps answer this question (e.g. "Shows the spherocytes that confirm hereditary spherocytosis."). An image whose "helps" you cannot fill in honestly is not added.
 - "caption": one plain sentence describing what the image shows, including the key finding. It is shown only if the picture cannot be loaded, so a student must be able to answer from the caption in place of the image.`;
+// The image rules, worded for one lecture's quiz. Quizzes are taken on this page, which can put the picture inside the stem.
+const QUIZ_IMAGE_RULES = IMAGE_RULES.replace(/=+\nSTEP 5: IMAGE QUESTIONS\n=+\n/, '').replace(/THIS BATCH/g, 'THIS QUIZ').replace(/\b(a|the) batch\b/g, '$1 quiz')
+    .replace(/ALREADY IN THIS EXAM used/g, 'an earlier question in this quiz used').replace(/used in an earlier exam/g, 'used in an earlier quiz').replace(/the lecture the question is assigned to/g, 'this lecture')
+    + '\n\nWhere the picture goes: put [IMAGE] on its own line in the vignette, right after the sentence that says the picture is shown. The page shows the picture there, so place it where it belongs in the stem: with the examination for a photograph of a finding, with the studies for a smear, micrograph, radiograph, or ECG (under Diagnostic studies in a chart-format stem), and with the family history for a pedigree.';
 const STEP_QUIZ_PROMPT = `You are writing a 10-question practice quiz in the style of the USMLE Step 1 exam for a second-year medical student in a pre-clinical course. Each quiz covers one lecture. It teaches that lecture's content the way Step 1 would test it: a patient first, then a question that makes the student use what they learned.
 
 The content comes from four places: the lecture, the faculty's CYK quiz on it, Bootcamp's notes on its topics, and the student's own Anki cards for it. The style comes from Step 1.
@@ -6803,7 +6829,7 @@ const SCAN_SLOTS = ['slides', 'practice'];   // read for B&B, Bootcamp and Sketc
 const quizFilesReady = files => !!(files && files.slides && (files.practice || files.bootcamp));
 // Bootcamp notes can be several PDFs (one per lesson), kept as one record
 const recFiles = rec => !rec ? [] : Array.isArray(rec.files) ? rec.files : [rec];
-const QUIZ_DEFAULTS = { model: 'gemini-3.8-flash', picModel: 'gemini-4-hydrogen', days: [1, 7], max: 2, cardQs: 4 };   // cardQs: of every 10 questions, how many are built on the lecture's Anki cards
+const QUIZ_DEFAULTS = { model: 'gemini-3.8-flash', picModel: 'gemini-4-hydrogen', days: [1, 7], max: 2, cardQs: 4, imgs: 2 };   // cardQs: of every 10 questions, how many are built on the lecture's Anki cards
 const QUIZ_KEEP_DAYS = 60;              // finished quizzes keep their questions this long, then only the score
 const INLINE_BUDGET = 14 * 1024 * 1024; // PDF bytes sent as-is per request (Gemini's ~20 MB request limit, after base64)
 const PDFJS_URL = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf.min.js';
@@ -6820,6 +6846,8 @@ function quizSettings(db = loadDb()) {
     return {
         style, prompts,
         cardQs: Number.isFinite(q.cardQs) ? Math.max(0, Math.min(10, q.cardQs)) : QUIZ_DEFAULTS.cardQs,
+        autoPics: q.autoPics !== false,   // scan a lecture's files for pictures as soon as they're added
+        imgs: Number.isFinite(q.imgs) ? Math.max(0, Math.min(5, q.imgs)) : QUIZ_DEFAULTS.imgs,   // most questions per quiz with a Picture library picture
         model: (q.model || QUIZ_DEFAULTS.model).trim(),
         picModel: (q.picModel || QUIZ_DEFAULTS.picModel).trim(),   // Picture library: finding, describing and choosing pictures
         days: days.length ? days : QUIZ_DEFAULTS.days,
@@ -6979,14 +7007,15 @@ async function fileParts(f, budget) {
 // ---------- asking Gemini ----------
 const QUIZ_FORMAT = `=== HOW TO RETURN THE QUIZ ===
 Follow every instruction above, including the number of questions, but return the quiz as JSON only (no Markdown, no other text), in exactly this shape:
-{"questions":[{"vignette":"the clinical vignette and lead-in question","options":["option A text","option B text","option C text","option D text","option E text"],"answer":"C","pathway":"why the answer is correct","rationale":{"A":"why A is incorrect","B":"why B is incorrect","D":"why D is incorrect","E":"why E is incorrect"},"source":"slide number, title or objective","card":null}]}
+{"questions":[{"vignette":"the clinical vignette and lead-in question","options":["option A text","option B text","option C text","option D text","option E text"],"answer":"C","pathway":"why the answer is correct","rationale":{"A":"why A is incorrect","B":"why B is incorrect","D":"why D is incorrect","E":"why E is incorrect"},"source":"slide number, title or objective","card":null,"figure":null}]}
 - "options": exactly 5 strings in order A to E, without the letters.
 - "answer": the single letter of the correct option.
 - "vignette": the whole stem, ending with the lead-in. Put each lab value, and each line of a chart-format stem, on its own line (\\n).
 - "pathway": the explanation.
 - "rationale": why each other option is wrong, one sentence per incorrect option, keyed by letter. The page shuffles the options, so name the option in the text and never call it by its letter.
 - "source": the slide, SLO or CYK question it comes from.
-- "card": the id (such as "K12") of the Anki card the question is built on, or null.`;
+- "card": the id (such as "K12") of the Anki card the question is built on, or null.
+- "figure": null, unless the request gives a PICTURE LIBRARY and the question uses one of its pictures: then {"ref":"the picture's id","helps":"one sentence on what the picture lets the student see","caption":"one plain sentence on what it shows, including the key finding"}.`;
 
 function cleanQuestions(raw) {
     const list = Array.isArray(raw) ? raw : raw && Array.isArray(raw.questions) ? raw.questions : [];
@@ -7231,13 +7260,43 @@ async function buildQuizRoundWith(l, k, files, inlineBytes) {
     if (s.style === 'step') parts.push(...await stepGuideParts(budget));
     const answerOf = q => q.o && q.a ? q.o['ABCDE'.indexOf(q.a)] : '';
     if (earlier.length) parts.push({ text: `\n\n=== ALREADY USED ===\nThese questions were already used for this lecture in an earlier quiz. Test different facts and write new vignettes:\n${earlier.map((q, i) => `${i + 1}. [Answer: ${answerOf(q)}] ${q.v.replace(/\s+/g, ' ').slice(0, 260)}`).join('\n')}` });
-    parts.push({ text: `\n\n=== THIS QUIZ ===\n${deck.length ? `Build ${Math.min(s.cardQs, deck.length)} of every 10 questions on an ANKI CARD and set "card" to its id. Use fewer only if too few cards fit the lecture.` : 'No Anki cards are given, so "card" is null for every question.'}${s.style !== 'step' || files.practice ? '' : notes.length ? ' No CYK quiz is given, so the BOOTCAMP NOTES take its share.' : ' No CYK quiz or Bootcamp notes are given.'}` });
+    let pics = [];
+    if (s.imgs) {
+        await libLoad();
+        const usedRefs = new Set(earlier.map(q => q.fig && q.fig.ref).filter(Boolean));
+        const rank = it => (usedRefs.has(it.id) ? 4 : 0) + (it.lec !== l.id ? 2 : 0) + (it.src === 'slides' || it.src === 'practice' ? 0 : 1);
+        pics = libForExam([l.id]).filter(it => it.shows && !it.labels && (it.lec === l.id || (it.src === 'mine' && !it.lec))).sort((a, b) => rank(a) - rank(b)).slice(0, 80);
+        if (pics.length) parts.push({ text: `\n\n=== PICTURE LIBRARY ===\n${QUIZ_IMAGE_RULES}\n\nThe pictures (set "ref" to the id):\n${pics.map(it => `${it.id} · ${it.type} · ${it.src === 'anking' ? 'AnKing card' : it.src === 'web' ? `online (${it.credit ? it.credit.site : 'web'})` : it.src === 'mine' ? 'student\'s own picture' : `${it.src === 'practice' ? 'CYK quiz' : 'slides'}${it.page ? `, page ${it.page}` : ''}`} · ${it.shows.replace(/\s+/g, ' ')}${usedRefs.has(it.id) ? ' · used in an earlier quiz' : ''}`).join('\n')}` });
+    }
+    parts.push({ text: `\n\n=== THIS QUIZ ===\n${deck.length ? `Build ${Math.min(s.cardQs, deck.length)} of every 10 questions on an ANKI CARD and set "card" to its id. Use fewer only if too few cards fit the lecture.` : 'No Anki cards are given, so "card" is null for every question.'}${s.style !== 'step' || files.practice ? '' : notes.length ? ' No CYK quiz is given, so the BOOTCAMP NOTES take its share.' : ' No CYK quiz or Bootcamp notes are given.'}${pics.length ? ` Up to ${s.imgs} of these questions may use a PICTURE LIBRARY picture. This is a ceiling, not a target.` : ' No pictures are given, so "figure" is null for every question.'}` });
     parts.push({ text: '\n\n' + QUIZ_FORMAT });
     let qs;
     try { qs = await askGemini(parts); }
     catch (e) { if (e && e.blocked) e.sentPdf = budget.left < inlineBytes; throw e; }
     if (!qs.length) throw new Error('Gemini’s quiz had no usable questions. The page tries again later.');
-    return { qs: takeCardIds(qs, map), style: s.style, cardsFrom: s.cardQs ? from : 'off' };
+    return { qs: placeFigures(takeCardIds(qs, map), pics, s.imgs), style: s.style, cardsFrom: s.cardQs ? from : 'off' };
+}
+// Keep only real library pictures (each once, up to the limit), and turn the [IMAGE] mark into the place the picture goes (fig.at)
+const stripMark = v => String(v).replace(/[ \t]*\[IMAGE\][ \t]*\n?/g, '');
+function placeFigures(qs, pics, max) {
+    const ok = new Set(pics.map(it => it.id)), seen = new Set();
+    return qs.map(q => {
+        if (!(q.fig && ok.has(q.fig.ref) && !seen.has(q.fig.ref) && seen.size < max)) { const { fig, ...rest } = q; return { ...rest, v: stripMark(q.v) }; }
+        seen.add(q.fig.ref);
+        const at = q.v.indexOf('[IMAGE]'), credit = creditText(libItem(q.fig.ref), 'library');
+        return { ...q, v: stripMark(q.v), fig: { ...q.fig, ...(at >= 0 ? { at: q.v.slice(0, at).replace(/[ \t]+$/, '').length } : {}), ...(credit ? { credit } : {}) } };
+    });
+}
+// A quiz's pictures also go to your GitHub repo, so the quiz shows them on your phone too (this computer reads them from the library)
+async function hostQuizImages(lecId, k, qs) {
+    if (!ghInfo()) return;
+    for (const [j, q] of qs.entries()) {
+        if (!q.fig || !q.fig.ref) continue;
+        try {
+            const rec = await idbGet(`limg|${q.fig.ref}`);
+            if (rec && rec.blob) q.fig.src = await uploadRepoImage(`quiz-images/${lecId}/${k}-${j + 1}.jpg`, rec.blob);
+        } catch (err) { console.warn('Quiz picture not uploaded', err); break; }
+    }
 }
 // "4 built on your Anki cards", or why none were
 function cardsNote(l, qs, from, k) {
@@ -7261,12 +7320,12 @@ function setQuiz(id, fn) {
 function roundsToBuild() {
     const n = quizSettings().days.length, out = [];
     lectureList(loadDb()).forEach(l => {
-        if (!quizOn(l) || !hasLocalSlides(l) || !l.quiz.auto || quizPaused(l)) return;
+        if (!quizOn(l) || !hasLocalSlides(l) || !l.quiz.auto || quizPaused(l) || (quizSettings().imgs && picsPending(l))) return;
         for (let k = 0; k < n; k++) { const r = l.quiz.rounds[k]; if (!r || !Array.isArray(r.q) || !r.q.length) { if (!(r && r.doneAt)) out.push({ id: l.id, k }); } }
     });
     // extra quizzes you asked for (they don't need the automatic setting)
     lectureList(loadDb()).forEach(l => {
-        if (!quizOn(l) || !hasLocalSlides(l)) return;
+        if (!quizOn(l) || !hasLocalSlides(l) || (quizSettings().imgs && picsPending(l))) return;
         ((l.quiz && l.quiz.bank) || []).forEach((r, j) => { if (r && r.want && !(Array.isArray(r.q) && r.q.length) && !r.doneAt) out.push({ id: l.id, k: 'b' + j }); });
     });
     return out;
@@ -7287,6 +7346,7 @@ async function ensureQuizzes(retryFailed = false) {
         renderUpcoming();
         try {
             const { qs, style, cardsFrom } = await buildQuizRound(l, k);
+            await hostQuizImages(id, k, qs);
             setQuiz(id, quiz => { setRoundAt(quiz, k, { q: qs, at: new Date().toISOString(), model: quizSettings().model, style, ans: [], ...(isBankK(k) ? { extra: true } : {}) }); });
             gemMsg(`Wrote ${qs.length} questions for ${escHtml(l.name)} (${quizLabel(k, l.quiz)}).${cardsNote(l, qs, cardsFrom, k)}`);
             quizMsgs.set(id, { html: `${quizLabel(k, l.quiz).replace(/^./, c => c.toUpperCase())} is ready: ${qs.length} questions.${cardsNote(l, qs, cardsFrom, k)}`, err: false });
@@ -7320,15 +7380,29 @@ async function saveQuizFile(id, slot, picked) {
         quiz.files[slot] = { name, size };
         if (quizFilesReady(quiz.files)) quiz.auto = true;   // slides plus a CYK quiz or Bootcamp notes: write the quizzes
     });
+    autoScanLecture(id, slot);   // before writing, so the quizzes wait for the pictures
     renderUpcoming();
     if (l && l.quiz.auto) ensureQuizzes();
     if (slot !== 'bootcamp') scanLectureFiles();   // match the new file to B&B videos
+}
+// The Picture library scans for one lecture, queued as soon as you add one of its files. Its quizzes wait for them (see roundsToBuild).
+// Uses the sources ticked under "Library pictures an exam may use" (Exam settings).
+const picsPending = l => !!libMeta && ['slides', 'practice', 'web', 'anking'].some(src => { const k = `${src}|${l.id}`; return libIsQueued(k) || libIsRunning(k); });
+function autoScanLecture(id, slot) {
+    const s = quizSettings();
+    if (!s.autoPics || !s.imgs || !gemKey() || !libMeta) return;
+    const on = examSettings().srcs;
+    const keys = libSources().filter(x => x.lec === id).filter(x => (x.key === `${slot}|${id}` && on.includes('slides'))
+        || (x.src === 'web' && on.includes('web') && !libScanned(x))
+        || (x.src === 'anking' && on.includes('anking') && ankiTags && !libScanned(x))).map(x => x.key);
+    if (keys.length) libScan(keys).catch(() => {});
 }
 async function removeQuizFile(id, slot) {
     if (slot === 'slides') return;
     try { await idbDel(`${id}|${slot}`); } catch {}
     localQuizFiles.delete(`${id}|${slot}`);
     setQuiz(id, quiz => { if (quiz.files) delete quiz.files[slot]; });
+    if (slot !== 'bootcamp' && libMeta) { await libRemoveWhere(it => it.from === `${slot}|${id}`); delete libMeta.scans[`${slot}|${id}`]; await libSave(); renderLibrary(); }   // its pictures go too
     renderUpcoming();
     if (slot !== 'bootcamp') scanLectureFiles();
 }
@@ -7348,7 +7422,9 @@ function quizPanel(l, withRounds = true) {
     const msg = quizMsgs.get(l.id);
     const nCards = pickedNotes(l).length, cq = quizSettings().cardQs;
     const cardRow = `<div class="qf-row"><span class="qf-label" style="grid-row:auto;">Anki cards</span><span class="qf-file">${!cq ? '<span class="muted">not used (turned off in Gemini settings)</span>' : lecHasCards(l) ? `${nCards ? `${nCards.toLocaleString()} notes picked` : 'its unsuspended cards'} <span class="muted">· about ${cq} of 10 questions are built on them; keep Anki open while a quiz is written</span>` : (l.add || []).length ? `${l.add.length} new card${l.add.length === 1 ? '' : 's'} from its lecture file` : '<span class="muted">none picked; import a lecture file with card picks to use them</span>'}</span></div>`;
-    return `<div class="qf-panel">${rows}${cardRow}${list}${msg ? `<div class="qf-msg${msg.err ? ' status-err' : ''}">${msg.html}</div>` : ''}
+    const nPics = libMeta ? libMeta.items.filter(it => it.lec === l.id && it.shows && !it.labels).length : null, mi = quizSettings().imgs;
+    const picRow = nPics == null ? '' : `<div class="qf-row"><span class="qf-label" style="grid-row:auto;">Pictures</span><span class="qf-file">${!mi ? '<span class="muted">not used (turned off in Gemini settings)</span>' : nPics ? `${nPics} in the Picture library <span class="muted">· up to ${mi} per quiz, only where they help</span>` : '<span class="muted">none yet; scan this lecture in the <b>Picture library</b> below to use its pictures</span>'}${picsPending(l) ? ' <b>· finding pictures now…</b>' : ''}</span></div>`;
+    return `<div class="qf-panel">${rows}${cardRow}${picRow}${list}${msg ? `<div class="qf-msg${msg.err ? ' status-err' : ''}">${msg.html}</div>` : ''}
         <div class="qf-foot">${!gemKey() ? 'Add your Gemini API key in <b>Gemini settings</b> on the Quizzes tab to write quizzes.' : quizPaused(l) ? 'Scheduled quizzes are off for this lecture.' : ready ? (l.quiz.auto ? 'Quizzes are written automatically.' : 'Add a CYK quiz or Bootcamp notes (or both) and the questions are written automatically, or write them now from the slides alone.') : 'Add the lecture slides (PDF or .pptx; PDF keeps images).'}
             ${ready && gemKey() && !quizPaused(l) ? `<button class="btn-small" data-act="quiz-gen" data-id="${escHtml(l.id)}">${(l.quiz.rounds || []).some(r => r && r.q) ? 'Rewrite unfinished quizzes' : 'Write quizzes now'}</button>` : ''}</div></div>`;
 }
@@ -7432,6 +7508,7 @@ function quizStatus(l, k) {
     if (quizBuilding && quizBuilding.id === l.id && String(quizBuilding.k) === String(k)) return 'Gemini is writing it…';
     if (r.q && r.q.length) return `${r.q.length} questions${(r.ans || []).filter(Boolean).length ? ` · ${(r.ans || []).filter(Boolean).length} answered` : ''}`;
     if (r.err) return `<span class="nc-warn">${escHtml(r.err)}</span>`;
+    if (quizSettings().imgs && picsPending(l)) return 'Waits for the Picture library to find this lecture’s pictures';
     if (!hasLocalSlides(l)) return 'Written on the device where you added the slides, next time it opens this page';
     if (!gemKey()) return 'Add your Gemini API key in Gemini settings (Quizzes tab)';
     return 'Waiting to be written';
@@ -7479,6 +7556,50 @@ function answerQuiz(letter) {
     });
     renderQuiz();
 }
+// The stem with its picture where the question puts it (else after the stem). The caption shows only if the picture can't load.
+// Chart-format stems (Patient information, History, …) are drawn as a chart, and a list of labs as a table, the way the exam shows them.
+// The stem stays plain text, so the share page and older quizzes still read it; the picture goes where the question puts it (fig.at).
+const CHART_HEADS = /^(patient information|history|history of present illness|past medical history|medications|allergies|family history|social history|review of systems|vital signs|physical examination|diagnostic studies|laboratory studies|imaging|test results)\s*:?\s*$/i;
+const ROW_RE = /^\s*([^:\n]{1,48}):\s+(\S.*)$/;
+function quizStemHtml(q) {
+    const f = q.fig, v = String(q.v || '');
+    const figHtml = f && (f.ref || f.src) ? `<figure class="qz-fig"><img alt="${escHtml(f.alt || 'Picture for this question')}" data-ref="${escHtml(f.ref || '')}"${f.src ? ` src="${escHtml(f.src)}"` : ''}><figcaption class="qz-figcap" hidden>${escHtml(f.alt || 'The picture couldn’t be loaded.')}</figcaption>${f.credit ? `<div class="muted qz-credit">${escHtml(f.credit)}</div>` : ''}</figure>` : '';
+    const at = !figHtml ? -1 : Number.isFinite(f.at) ? Math.max(0, Math.min(v.length, f.at)) : v.length;
+    const lines = (at < 0 ? v : `${v.slice(0, at)}\n\u0000\n${v.slice(at)}`).split('\n');
+    const chart = lines.filter(x => CHART_HEADS.test(x.trim())).length >= 2;
+    const cand = x => { const m = ROW_RE.exec(x); return !!m && m[1].trim().split(/\s+/).length <= 6 && !/[.?!]/.test(m[1]) && !/\?\s*$/.test(x); };
+    const isRow = lines.map((x, k) => cand(x) && (/^\s/.test(x) || cand(lines[k - 1] || '') || cand(lines[k + 1] || '')));
+    let out = '', table = null, text = [];
+    const flushText = () => { const t = text.join('\n').replace(/^\s*\n/, '').replace(/\s+$/, ''); if (t) out += escHtml(t) + '\n'; text = []; };
+    const flushTable = () => { if (table !== null) out += `<table class="qz-chart${chart ? '' : ' qz-labs'}">${table}</table>`; table = null; };
+    lines.forEach((line, k) => {
+        const t = line.trim();
+        if (line === '\u0000') { if (table !== null) table += `<tr><td colspan="2">${figHtml}</td></tr>`; else { flushText(); out += figHtml; } return; }
+        if (chart && CHART_HEADS.test(t)) { flushText(); table = (table || '') + `<tr class="qz-sec"><th colspan="2">${escHtml(t.replace(/:$/, ''))}</th></tr>`; return; }
+        if (isRow[k] && (!chart || table !== null)) {
+            if (table === null) { flushText(); table = ''; }
+            const m = ROW_RE.exec(line);
+            table += `<tr><td>${escHtml(m[1].trim())}</td><td>${escHtml(m[2].trim())}</td></tr>`;
+            return;
+        }
+        if (chart && table !== null && t && /^\s/.test(line)) { table += `<tr><td colspan="2">${escHtml(t)}</td></tr>`; return; }   // an indented line with no label
+        if (!t && table !== null) return;
+        flushTable();
+        text.push(line);
+    });
+    flushTable(); flushText();
+    return out.replace(/\n$/, '');
+}
+function loadQuizFigs(box) {
+    box.querySelectorAll('.qz-fig img').forEach(async img => {
+        const cap = img.parentElement.querySelector('.qz-figcap');
+        const fail = () => { img.remove(); if (cap) cap.hidden = false; };
+        img.onerror = fail;
+        const rec = img.dataset.ref ? await idbGet(`limg|${img.dataset.ref}`).catch(() => null) : null;   // on this computer: straight from the Picture library
+        if (rec && rec.blob) { const u = URL.createObjectURL(rec.blob); img.onload = () => URL.revokeObjectURL(u); img.src = u; }
+        else if (!img.getAttribute('src')) fail();
+    });
+}
 function renderQuiz() {
     const box = $('quizOverlay');
     if (!quizView) { box.classList.add('hidden'); return; }
@@ -7510,6 +7631,7 @@ function renderQuiz() {
         const why = picked ? `<div class="qz-exp">
             <div class="${picked === q.a ? 'qz-right' : 'qz-wrong'}">${picked === q.a ? 'Correct.' : `Incorrect. The answer is ${q.a}.`} ${escHtml(q.o['ABCDE'.indexOf(q.a)])}</div>
             ${q.p ? `<p><b>Explanation:</b> ${escHtml(q.p)}</p>` : ''}
+            ${q.fig && q.fig.helps ? `<p><b>The picture:</b> ${escHtml(q.fig.helps)}</p>` : ''}
             ${Object.keys(q.r || {}).length ? `<ul>${Object.entries(q.r).filter(([L, t]) => t).sort().map(([L, t]) => `<li>${L === '_' ? '' : `<b>${escHtml(L)}.</b> `}${escHtml(t)}</li>`).join('')}</ul>` : ''}
             ${q.s ? `<p class="muted"><b>Source:</b> ${escHtml(q.s)}</p>` : ''}
             ${q.card ? `<p class="muted">Built on one of this lecture’s Anki cards.${q.nid && ankiTags ? ` <button class="link-btn" data-act="quiz-card" data-nid="${escHtml(q.nid)}">Open the card in Anki</button>` : ''}</p>` : ''}
@@ -7518,12 +7640,13 @@ function renderQuiz() {
                 : `Bootcamp <a href="${escHtml(bcUrl(c.v))}" target="_blank" rel="noopener noreferrer">${escHtml(c.v.title)}</a>${(t => t ? ` · ${t}` : '')(bcTestHint([c.v]))}`),
                 ...(s => s ? [`Sketchy <a href="${escHtml(s.url)}" target="_blank" rel="noopener noreferrer">${escHtml(s.title)}</a> <span class="muted">(${s.min} min)</span>`] : [])(sketchyForQuestion(q, l))]) : ''}</div>` : '';
         html = `<div class="qz-count">Question ${i + 1} of ${n}</div>
-            <div class="qz-stem">${escHtml(q.v)}</div>${opts}${why}`;
+            <div class="qz-stem">${quizStemHtml(q)}</div>${opts}${why}`;
         foot = `<button class="btn-small" data-act="qz-prev" ${i === 0 ? 'disabled' : ''}>Back</button>
             <span class="qz-keys">Keys: A–E to answer · ← → to move · Esc to close</span>
             ${i < n - 1 ? `<button class="btn-primary" data-act="qz-next">Next</button>` : `<button class="btn-primary" data-act="qz-end">${r.doneAt ? 'See score' : 'Finish'}</button>`}`;
     }
     box.innerHTML = `<div class="qz-page" role="dialog" aria-modal="true" aria-label="Lecture quiz">${top}<main class="qz-main">${html}</main><footer class="qz-foot"><div class="qz-foot-in">${foot}</div></footer></div>`;
+    loadQuizFigs(box);
     box.classList.remove('hidden');
     document.body.classList.add('quiz-open');
     box.scrollTop = 0;
@@ -8171,9 +8294,11 @@ function examBatchParts(e, lecs, start, k, map = {}) {
 // ---------- drawing the images ----------
 const ghPathUrl = (gh, path) => gh.url.replace(/database\.json$/, path);
 async function uploadExamImage(id, j, blob) {
-    const gh = ghInfo();
-    if (!gh) throw new Error('Exam images are saved to your GitHub repo, and GitHub sync isn’t set up on this device. Add it in Settings and click Continue, or write exams with Images set to 0.');
-    const path = `exam-images/${id}/${j + 1}.jpg`, url = ghPathUrl(gh, path);
+    if (!ghInfo()) throw new Error('Exam images are saved to your GitHub repo, and GitHub sync isn’t set up on this device. Add it in Settings and click Continue, or write exams with Images set to 0.');
+    return uploadRepoImage(`exam-images/${id}/${j + 1}.jpg`, blob);
+}
+async function uploadRepoImage(path, blob) {
+    const gh = ghInfo(), url = ghPathUrl(gh, path);
     const content = await blobToBase64(blob);
     let sha;
     for (let tries = 0; tries < 4; tries++) {
@@ -8858,6 +8983,7 @@ async function libRun() {
         }
         libJob = null;
         renderExamTab(true);
+        renderUpcoming();
     }
     libBusy = null;
     const t = libRunTotals;
@@ -8868,6 +8994,7 @@ async function libRun() {
     libRunTotals = { pics: 0, jobs: 0, stopped: false };
     renderLibrary();
     setTimeout(driveAuto, 0);
+    setTimeout(ensureQuizzes, 0);   // quizzes that were waiting for their pictures
 }
 function libCancel(key) {
     const out = key ? libQueue.filter(j => j.key === key) : libQueue.slice();
@@ -9351,6 +9478,8 @@ function fillQuizSettings() {
     $('gemDaysInput').value = s.days.join(', ');
     $('gemMaxInput').value = s.max;
     $('gemCardsInput').value = s.cardQs;
+    $('gemImgsInput').value = s.imgs;
+    $('gemAutoPicsInput').checked = s.autoPics;
     $('gemStyleSelect').value = s.style;
     quizDrafts = { ...s.prompts };
     $('gemPromptInput').value = quizDrafts[s.style];
@@ -9388,6 +9517,8 @@ $('gemSaveBtn').addEventListener('click', () => {
         days: days.length ? days : QUIZ_DEFAULTS.days,
         max: Math.max(1, Math.min(10, parseInt($('gemMaxInput').value, 10) || QUIZ_DEFAULTS.max)),
         cardQs: Math.max(0, Math.min(10, Number.isFinite(parseInt($('gemCardsInput').value, 10)) ? parseInt($('gemCardsInput').value, 10) : QUIZ_DEFAULTS.cardQs)),
+        autoPics: $('gemAutoPicsInput').checked,
+        imgs: Math.max(0, Math.min(5, Number.isFinite(parseInt($('gemImgsInput').value, 10)) ? parseInt($('gemImgsInput').value, 10) : QUIZ_DEFAULTS.imgs)),
         style, prompts: ownPrompts(quizDrafts, QUIZ_PROMPTS)
     };
     saveDb(db);
