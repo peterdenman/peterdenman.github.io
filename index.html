@@ -9852,7 +9852,7 @@ function randomReviewLecture(lectures, dueIds, today) {
 
 // ---------- daily random practice: a coin flip each day between two kinds ----------
 // 'cards':   AMBOSS questions on a random set of cards from all your lectures
-// 'lecture': Bootcamp / B&B questions on one random lecture
+// 'lecture': Bootcamp, B&B or AMBOSS questions on one random lecture (AMBOSS from all of its cards)
 // Both use every lecture you've done, including ones with quizzes turned off.
 const MIX_QUESTIONS = 10;         // questions in the random session
 const MIX_CARDS = 100;            // notes opened for it (each has at least one card)
@@ -10431,7 +10431,7 @@ function renderToday() {
         weakNote = `No weak-area questions today: every ${what} with enough reviews is at or above ${pct(WEAK_BELOW)} retention.`;
     }
 
-    // 4b. Daily random practice: AMBOSS on random lecture cards, or Bootcamp / B&B on a random lecture (quizzes off or not)
+    // 4b. Daily random practice: AMBOSS on random lecture cards, or Bootcamp / B&B / AMBOSS on a random lecture (quizzes off or not)
     const onToday = new Set(fuList.map(x => x.l.id));
     if (area && area.lecId) onToday.add(area.lecId);
     const mix = pickMix(db, lectures, today, onToday);
@@ -10456,15 +10456,17 @@ function renderToday() {
             actions = `<button class="btn-small" data-act="mix-open" ${connected ? '' : 'disabled title="Open Anki on this computer"'}>Open cards</button>`;
         } else {
             const l = mix.lec, v = mixVideos(l, db), list = xs => xs.slice(0, 4).map(x => x.html).join(', ') + (xs.length > 4 ? ` <span class="muted">+${xs.length - 4} more</span>` : '');
-            const banks = [v.bc.length && 'Bootcamp', v.bnb.length && 'B&B'].filter(Boolean).join(' or ');
+            const hasCards = lecHasCards(l);   // AMBOSS works from the lecture's own cards
+            const banks = [v.bc.length && 'Bootcamp', v.bnb.length && 'B&B', hasCards && 'AMBOSS'].filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' or $1');
             const test = bcTestHint(v.bc.map(x => x.v)), custom = customQuizHint(v.bnb.map(x => x.v));
             kicker = 'Random lecture';
             plain = `${MIX_QUESTIONS} ${banks} questions on ${l.name}`;
             title = escHtml(plain);
             detail = [escHtml(l.type || ''), `lecture ${escHtml(new Date(l.date + 'T00:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' }))}`, 'picked at random from the lectures you’ve done', quizPaused(l) ? 'quizzes off' : ''].filter(Boolean).join(' · ')
                 + (v.bc.length ? `<div class="today-alt"><b>Bootcamp:</b> ${test ? `${test} · ` : ''}${list(v.bc)}</div>` : '')
-                + (v.bnb.length ? `<div class="today-alt"><b>B&amp;B:</b> open a video and click Take Video Quiz: ${list(v.bnb)}${custom ? `, or ${custom}` : ''}</div>` : '');
-            actions = lecHasCards(l) ? `<button class="btn-small" data-act="lec-cards" data-id="${escHtml(l.id)}" ${connected ? '' : 'disabled title="Open Anki on this computer"'}>Cards</button>` : '';
+                + (v.bnb.length ? `<div class="today-alt"><b>B&amp;B:</b> open a video and click Take Video Quiz: ${list(v.bnb)}${custom ? `, or ${custom}` : ''}</div>` : '')
+                + (hasCards ? `<div class="today-alt"><b>AMBOSS:</b> Open cards shows all of this lecture’s cards. Select all (Ctrl/Cmd+A), Start Qbank Session, and pick ${MIX_QUESTIONS} questions.</div>` : '');
+            actions = hasCards ? `<button class="btn-small" data-act="lec-cards" data-id="${escHtml(l.id)}" ${connected ? '' : 'disabled title="Open Anki on this computer"'}>Open cards</button>` : '';
         }
         count(d);
         note('mix', plain, d);
