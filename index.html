@@ -324,6 +324,14 @@
         .qf-quiz { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 5px 0; border-bottom: 1px solid #e2e8f0; color: #2d3748; }
         .qf-quiz .btn-small { flex-shrink: 0; }
         .qf-msg { padding-top: 6px; color: #276749; }
+        .bc-drop { display: block; border: 2px dashed #90cdf4; background: #f7fbff; border-radius: 6px; padding: 14px; margin: 10px 0; font-size: 0.9em; color: #2d3748; cursor: pointer; }
+        .bc-drop.over { background: #ebf8ff; border-color: #3182ce; }
+        .bc-drop input { display: block; margin-top: 8px; max-width: 100%; }
+        .bc-lec { padding: 6px 0; border-bottom: 1px solid #edf2f7; font-size: 0.9em; }
+        .bc-lec ul { margin: 4px 0 0; padding-left: 18px; } .bc-lec li { margin-bottom: 3px; overflow-wrap: anywhere; } .bc-lec a { color: #3182ce; }
+        .bc-old summary { font-size: 0.9em; }
+        .bc-ask { border: 1px solid #f6ad55; background: #fffaf0; border-radius: 6px; padding: 8px 10px; margin-bottom: 8px; font-size: 0.9em; overflow-wrap: anywhere; }
+        .bc-ask-row { display: flex; gap: 8px; align-items: center; margin-top: 6px; flex-wrap: wrap; } .bc-ask-row select { flex: 1 1 220px; width: auto; min-width: 0; }
         .qf-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding-top: 8px; color: #4a5568; }
         @media (max-width: 600px) { .qf-hint { grid-column: 1; } .qf-row { grid-template-columns: 1fr; } .qf-label { grid-row: auto; } .qf-row input[type=file] { grid-column: 1; } }
         /* Full-page quiz: sticky top bar (title, question map, progress), a wide reading column, sticky Back/Next bar */
@@ -685,6 +693,20 @@
             </h2></summary>
             <div id="quizLectures"></div>
         </details>
+        <details class="card fold" id="bcInbox" open>
+            <summary class="fold-head"><h2 style="display:flex; justify-content:space-between; align-items:baseline; gap:10px;">
+                <span>Bootcamp notes</span>
+                <span id="bcInboxSummary" style="font-size:0.6em; color:#718096; font-weight:normal;"></span>
+            </h2></summary>
+            <p class="muted" style="margin-top:-4px;">Add Bootcamp’s big slide PDF for a subject once. The page keeps it, and whenever a lecture file names Bootcamp lessons, it takes out just the slides that cover them and puts them in that lecture’s Bootcamp notes. PDFs of single lessons work too: each goes to every lecture that lists its lesson.</p>
+            <label class="bc-drop" id="bcDrop"><b>Drop Bootcamp PDFs here</b>, or choose them:
+                <input type="file" id="bcFiles" multiple accept=".pdf,.pptx,.docx,.txt,application/pdf">
+            </label>
+            <div id="bcDecks" style="font-size:0.9em; margin-bottom:6px;"></div>
+            <div id="bcStatus" class="status-msg"></div>
+            <div id="bcUnsure"></div>
+            <div id="bcTodo"></div>
+        </details>
         <details class="card fold" id="examCard" open>
             <summary class="fold-head"><h2 style="display:flex; justify-content:space-between; align-items:baseline; gap:10px;">
                 <span>Practice exams</span>
@@ -782,7 +804,7 @@
                     <ol>
                         <li>On a lecture's row in Lectures, click <b>Quiz</b> (or pick the lecture under <b>Lecture quizzes</b> on this tab) and add the lecture slides plus the CYK / practice quiz, Bootcamp notes, or both (PDF, PowerPoint .pptx or Word .docx). PDF works best: Gemini sees the images and tables. From PowerPoint, only the text and speaker notes are sent.</li>
                         <li>Once the slides and a CYK quiz or Bootcamp notes are in, the page sends them with your prompt to Gemini and saves one quiz for each day in <b>Quiz days after the lecture</b>. Questions come from the slides, the CYK quiz, the Bootcamp notes and the Anki cards picked for the lecture.</li>
-                        <li><b>Bootcamp notes:</b> the PDFs from the Bootcamp lessons a lecture covers (its file panel links them). They give Gemini a short list of the high-yield facts. Use them when there’s no CYK quiz, or alongside one; pick several PDFs at once. They sharpen the lecture’s topics and never add new ones.</li>
+                        <li><b>Bootcamp notes:</b> add a subject’s whole slide PDF once under <b>Bootcamp notes</b> on this tab. The page keeps it in this browser and gives each lecture the slides for the Bootcamp lessons its file names (<b>view</b> in the lecture’s file panel shows them). You can also add single PDFs there or in the panel. They give Gemini a short list of the high-yield facts. Use them when there’s no CYK quiz, or alongside one; pick several PDFs at once. They sharpen the lecture’s topics and never add new ones.</li>
                         <li><b>Anki cards:</b> when a quiz is written, the page reads the lecture’s picked cards from Anki (keep it open on this computer) and Gemini turns some into patient questions. Cards you keep missing go first, and a card already used in a quiz goes last. After you answer, a question built on a card links to it.</li>
                         <li><b>Pictures:</b> a quiz can use the lecture’s pictures from the <b>Picture library</b>, which scans a lecture as soon as you add its files (you can turn that off below), up to <b>Pictures per quiz</b>. Gemini adds one only where a real exam would show it, and the picture appears inside the question where it belongs (with the exam, the studies, or a chart’s Diagnostic studies). With GitHub sync set up, the pictures are also copied to your repo (quiz-images folder) so the quiz shows them on your phone.</li>
                         <li><b>Question style:</b> USMLE Step 1 hides the diagnosis and asks for the mechanism behind a patient’s findings. Course weekly quiz uses your earlier prompt. Switching changes quizzes written from then on; <b>Rewrite unfinished quizzes</b> on a lecture redoes the ones you haven’t started.</li>
@@ -5792,6 +5814,7 @@ function editLectureVids(id, act, kind, key, fromToday = false) {
     saveDb(db);
     if (!fromToday) skOpen.add(`${id}|${kind}`);
     renderUpcoming();
+    if (kind === 'bootcamp') bcAutoFill().catch(() => {});
 }
 // B&B and Bootcamp videos you've watched: { "bnb:<id>" or "bootcamp:<key>": "YYYY-MM-DD" }. One mark per video, shared by every lecture that lists it.
 // A lecture's own B&B videos (its named list) are part of it, like its Sketchy lessons: Today has a row for them.
@@ -6151,12 +6174,14 @@ async function importLectures() {
     upMsg(`Imported ${added + updated} lecture${added + updated === 1 ? '' : 's'}${updated ? ` (${updated} updated)` : ''}${nPicks ? ` with ${nPicks.toLocaleString()} picked note${nPicks === 1 ? '' : 's'}` : ''}.`
         + (skLess ? ` Matched ${skLess} Sketchy lesson${skLess === 1 ? '' : 's'} so far${skNamed ? ` (${skNamed} named in the file)` : ''}; more come in once the page reads the picked cards in Anki and any slides you add.` : '')
         + (vidNamed.bnb || vidNamed.bootcamp ? ` The file names ${[vidNamed.bnb && `${vidNamed.bnb} B&amp;B video${vidNamed.bnb === 1 ? '' : 's'}`, vidNamed.bootcamp && `${vidNamed.bootcamp} Bootcamp lesson${vidNamed.bootcamp === 1 ? '' : 's'}`].filter(Boolean).join(' and ')}.` : '')
+        + (n => n ? ` <button type="button" class="link-btn" data-act="bc-open">${n} Bootcamp lesson${n === 1 ? '' : 's'} still need${n === 1 ? 's' : ''} notes</button>.` : '')(new Set(incoming.flatMap(x => { const l = list.find(y => y.name.toLowerCase() === String(x.name).toLowerCase() && y.date === x.date); return l ? bcMissing(l).filter(v => !deckFor(v)) : []; })).size)
         + (vidMissed.length ? ` No video found for: ${escHtml(vidMissed.slice(0, 5).join(', '))}${vidMissed.length > 5 ? '…' : ''}.` : '')
         + (skMissed.length ? ` No Sketchy lesson found for: ${escHtml(skMissed.slice(0, 5).join(', '))}${skMissed.length > 5 ? '…' : ''}.` : '')
         + (ankiTags ? '' : ' Open this page with Anki running to unsuspend them on their due dates.'));
     renderUpcoming();
     unsuspendLectures();
     loadLectureVideos();
+    bcAutoFill().then(lines => { if (lines && lines.length) $('upStatus').innerHTML += ` Bootcamp slides added to ${lines.join('; ')}.`; }).catch(() => {});
 }
 // ---------- export every B&B card (one file for Claude to search by content) ----------
 const shortText = (html, max) => { const t = cleanCardText(html).replace(/\s+/g, ' ').trim(); return t.length > max ? t.slice(0, max - 1) + '…' : t; };
@@ -6935,7 +6960,7 @@ async function loadLocalQuizFiles() {
     try {
         const keys = await idbKeys();
         const ids = new Set(lectureList(loadDb()).map(l => l.id));
-        const examKey = k => /^(pexam|eimg|limg)\|/.test(String(k)) || k === 'libmeta' || k === '__appdb' || k === STEP_GUIDE_KEY;   // past exams, not-yet-uploaded exam images, picture library, the page's database
+        const examKey = k => /^(pexam|eimg|limg)\|/.test(String(k)) || k === 'libmeta' || k === '__appdb' || k === STEP_GUIDE_KEY || k === 'bcdecks' || /^bcdeck\|/.test(String(k));   // past exams, not-yet-uploaded exam images, picture library, the page's database
         for (const k of keys) if (!examKey(k) && !ids.has(String(k).split('|')[0])) await idbDel(k);   // lecture removed
         localQuizFiles = new Set(keys.filter(k => ids.has(String(k).split('|')[0])));
         localExamFiles = new Set(keys.filter(k => String(k).startsWith('pexam|')).map(k => String(k).slice(6)));
@@ -7454,7 +7479,7 @@ async function removeQuizFile(id, slot) {
     if (slot === 'slides') return;
     try { await idbDel(`${id}|${slot}`); } catch {}
     localQuizFiles.delete(`${id}|${slot}`);
-    setQuiz(id, quiz => { if (quiz.files) delete quiz.files[slot]; });
+    setQuiz(id, (quiz, l) => { if (quiz.files) delete quiz.files[slot]; if (slot === 'bootcamp') l.bcNoAuto = true; });   // you removed them, so the slide sets don't put them back
     if (slot !== 'bootcamp' && libMeta) { await libRemoveWhere(it => it.from === `${slot}|${id}`); delete libMeta.scans[`${slot}|${id}`]; await libSave(); renderLibrary(); }   // its pictures go too
     renderUpcoming();
     if (slot !== 'bootcamp') scanLectureFiles();
@@ -7467,7 +7492,7 @@ function quizPanel(l, withRounds = true) {
     const bcHint = `<span class="muted qf-hint">${bcLessons.length ? `Its Bootcamp lesson${bcLessons.length === 1 ? '' : 's'}: ${bcLessons.map(x => `<a href="${escHtml(bcLinkOf(x.v))}" target="_blank" rel="noopener noreferrer">${escHtml(x.v.title)}</a>`).join(', ')}. Download each one’s PDF and pick them all here at once.` : 'Download the PDF from each Bootcamp lesson this lecture covers; you can pick several at once.'}</span>`;
     const rows = QUIZ_SLOTS.map(([slot, label]) => `
         <label class="qf-row"><span class="qf-label">${label}</span>
-            <span class="qf-file">${f[slot] ? `${escHtml(f[slot].name)}${here(slot) ? '' : ' <span class="muted">(on another device)</span>'}${slot !== 'slides' ? ` <button type="button" class="link-btn" data-act="quiz-file-del" data-id="${escHtml(l.id)}" data-slot="${slot}">remove</button>` : ''}` : '<span class="muted">none</span>'}</span>
+            <span class="qf-file">${f[slot] ? `${escHtml(f[slot].name)}${here(slot) ? '' : ' <span class="muted">(on another device)</span>'}${slot !== 'slides' ? ` <button type="button" class="link-btn" data-act="quiz-file-del" data-id="${escHtml(l.id)}" data-slot="${slot}">remove</button>` : ''}${slot === 'bootcamp' && here(slot) ? ` <button type="button" class="link-btn" data-act="bc-view" data-id="${escHtml(l.id)}">view</button>` : ''}` : '<span class="muted">none</span>'}</span>
             <input type="file" data-qslot="${slot}" data-id="${escHtml(l.id)}" ${slot === 'bootcamp' ? 'multiple ' : ''}accept=".pdf,.pptx,.docx,.txt,application/pdf">
             ${slot === 'bootcamp' ? bcHint : ''}
         </label>`).join('');
@@ -7528,6 +7553,378 @@ document.addEventListener('change', e => {
     const t = e.target;
     if (t.dataset && t.dataset.qslot && t.files && t.files[0]) saveQuizFile(t.dataset.id, t.dataset.qslot, [...t.files]);
 });
+
+// ---------- Bootcamp notes box: which lesson PDFs the lecture files call for, and filing the ones you download ----------
+// Bootcamp's terms don't allow automated downloading (and its site doesn't let another page read its files), so you save the PDFs yourself.
+// Drop them in: a subject's whole slide set is kept and cut up for each lecture (see "slide sets"). A single lesson's PDF is matched to its lesson by file name, else by the title at the top of its first page, and
+// goes to every lecture whose list names that lesson. A PDF the page isn't sure about is never filed on a guess: it asks.
+// quiz.files.bootcamp.bc holds the lesson key of each PDF, in the same order as the saved files (several joined by commas; '' = other notes).
+let bcUnsure = [], bcSay = '', bcBusy = false, bcUnsureNo = 0, bcQueue = Promise.resolve();
+const bcRun = fn => { const p = bcQueue.then(async () => { bcBusy = true; try { return await fn(); } finally { bcBusy = false; } }); bcQueue = p.catch(err => console.error(err)); return p; };   // one job at a time
+const bcProgress = t => { bcSay = escHtml(t); if ($('bcStatus')) $('bcStatus').innerHTML = bcSay; };
+const BC_NOISE = new Set('bootcamp com med medical school step preclinical note notes pdf lesson video outline handout slides summary copy final download'.split(' '));
+const bcNorm = s => normTitle(bcPlain(s)).replace(/\band\b/g, ' ').replace(/\s+/g, ' ').trim();   // "&" and "and" are often dropped from file names
+const bcWanted = l => [...new Set((Array.isArray(l.bcPicks) ? l.bcPicks : []).map(bcByKey).filter(Boolean))];   // only lists the lecture names
+let bcNoteIdx = null;
+const bcNoteIndex = () => bcNoteIdx || (bcNoteIdx = [...bcIndex().key.values()].map(v => { const u = bcNorm(v.u.name), s = bcNorm(v.u.s.name); return { v, t: bcNorm(v.title), u, s, own: new Set(`${u} ${s}`.split(' ')) }; }));
+// Which of the titles found in s is the lesson? Null when it could be more than one, so the page asks.
+function bcPickOne(hits, s, wanted) {
+    if (!hits.length) return null;
+    const S = ` ${s} `, has = (a, b) => ` ${a} `.includes(` ${b} `);
+    const placed = hits.filter(x => S.includes(` ${x.u} ${x.t} `));   // "Module Title" is the clearest sign
+    if (placed.some(x => hits.some(h => h !== x && h.t === `${x.u} ${x.t}`))) return null;   // "Lymphatic System Overview": a title, or module + title?
+    const pool = placed.length ? placed : hits, long = Math.max(...pool.map(x => x.t.length));
+    let best = pool.filter(x => x.t.length === long);
+    if (new Set(best.map(x => x.t)).size > 1) return null;
+    const t = best[0].t;
+    if (!placed.length && hits.some(h => !has(t, h.t) && has(`${h.u} | ${h.s}`, t))) return null;   // the longest title may only be the module's name
+    if (best.length > 1) {
+        const rest = new Set(S.replace(` ${t} `, ' ').trim().split(' ')), named = x => [...x.own].filter(w => rest.has(w)).length, top = Math.max(...best.map(named));
+        best = best.filter(x => named(x) === top);
+    }
+    if (best.length > 1) best = best.filter(x => wanted.has(x.v));   // several lessons share it: the only one your lectures list
+    return best.length === 1 ? best[0] : null;
+}
+// -> { v, sure }. Sure only when the file name holds nothing but the title, its module or subject, numbers and words like "notes"
+function bcFromName(name, wanted = new Set()) {
+    let s = String(name || '').replace(/\.[a-z0-9]{2,4}$/i, '').replace(/\s*\(\d+\)\s*$/, '');
+    try { s = decodeURIComponent(s); } catch {}
+    s = bcNorm(s);
+    const x = bcPickOne(bcNoteIndex().filter(x => ` ${s} `.includes(` ${x.t} `)), s, wanted);
+    if (!x) return null;
+    const left = ` ${s} `.replace(` ${x.t} `, ' ').trim().split(' ').filter(w => w && !BC_NOISE.has(w) && !/^\d+$/.test(w) && !x.own.has(w));
+    return { v: x.v, sure: !left.length };
+}
+// The title has to open the page (after a header such as "Med School Bootcamp · Biochemistry · Vitamins")
+function bcFromLead(lead, wanted = new Set()) {
+    const words = bcNorm(String(lead || '').slice(0, 600)).split(' ').filter(Boolean).slice(0, 40);
+    const hits = bcNoteIndex().filter(x => {
+        const t = x.t.split(' ');
+        for (let i = 0; i + t.length <= words.length; i++) {
+            if (t.every((w, j) => words[i + j] === w)) return t.length > 1 || words.slice(0, i).some(w => x.own.has(w));   // "Iron" alone proves little
+            if (!BC_NOISE.has(words[i]) && !/^\d+$/.test(words[i]) && !x.own.has(words[i])) return false;
+        }
+        return false;
+    });
+    const x = bcPickOne(hits, words.join(' '), wanted);
+    return x ? x.v : null;
+}
+async function pdfLead(pdf) {
+    const info = await pdf.getMetadata().catch(() => null), page = (await (await pdf.getPage(1)).getTextContent()).items.map(it => it.str).join(' ');
+    return { title: String((info && info.info && info.info.Title) || ''), page };
+}
+// The lessons (keys) a lecture already has notes for
+function bcHave(l) {
+    const f = ((l.quiz || {}).files || {}).bootcamp, want = bcWanted(l);
+    if (!f) return new Set();
+    if (Array.isArray(f.bc)) return new Set(f.bc.flatMap(k => String(k).split(',')).filter(Boolean));
+    const names = String(f.name || '').split(' + ');   // added in the lecture's own panel, which doesn't record lessons
+    return new Set(names.length >= want.length ? want.map(bcKey) : names.map(n => bcFromName(n, new Set(want))).filter(Boolean).map(x => bcKey(x.v)));
+}
+const bcMissing = l => { const have = bcHave(l), skip = new Set(l.bcSkip || []); return bcWanted(l).filter(v => !have.has(bcKey(v)) && !skip.has(bcKey(v))); };
+// Adds PDFs to a lecture's Bootcamp notes and keeps the ones it has -> 'ok' | 'away' (its notes are on another device) | 'full'
+async function addBcNotes(id, items) {
+    const l = lectureList(loadDb()).find(x => x.id === id);
+    if (!l) return 'gone';
+    const key = `${id}|bootcamp`, meta = ((l.quiz || {}).files || {}).bootcamp;
+    try {
+        const rec = await idbGet(key);
+        if (meta && !rec) return 'away';
+        const old = meta ? recFiles(rec) : [], want = new Set(bcWanted(l));
+        const oldKeys = meta && Array.isArray(meta.bc) && meta.bc.length === old.length ? meta.bc : old.map(p => { const x = bcFromName(p.name, want); return x ? bcKey(x.v) : ''; });
+        const parts = [...old.map(p => ({ name: p.name, type: p.type, blob: p.blob })), ...items.map(x => ({ name: x.file.name, type: x.file.type, blob: x.file }))];
+        const name = parts.map(p => p.name).join(' + '), size = parts.reduce((s, p) => s + p.blob.size, 0), added = new Date().toISOString();
+        await idbPut(key, parts.length === 1 ? { ...parts[0], added } : { name, files: parts, added });
+        localQuizFiles.add(key);
+        setQuiz(id, quiz => {
+            quiz.files = quiz.files || {};
+            quiz.files.bootcamp = { name, size, bc: [...oldKeys, ...items.map(x => x.key)] };
+            if (quizFilesReady(quiz.files)) quiz.auto = true;
+        });
+        return 'ok';
+    } catch (err) { console.error(err); return 'full'; }
+}
+// plan: Map lecture id -> [{ file, key }]. Saves them, then lets the quizzes and the Drive backup carry on as after any upload
+async function fileBcPlan(plan) {
+    const lines = [], back = [];
+    for (const [id, items] of plan) {
+        const l = lectureList(loadDb()).find(x => x.id === id), r = await addBcNotes(id, items);
+        if (r === 'ok') lines.push(`<b>${escHtml(l.name)}</b>: ${items.map(x => escHtml(x.label || (x.key ? bcByKey(x.key).title : x.file.name))).join(', ')}`);
+        else {
+            const why = r === 'away' ? `${l.name} has its Bootcamp notes on another device. Add this there, or use Restore in the Google Drive backup here first.` : r === 'full' ? 'This browser couldn’t save it (private window or storage full).' : 'That lecture is gone.';
+            items.forEach(x => back.push({ file: x.file, why, v: x.key ? bcByKey(x.key) : null }));
+        }
+    }
+    back.forEach(x => { if (!bcUnsure.some(y => y.file === x.file)) bcUnsure.push({ ...x, no: ++bcUnsureNo }); });
+    if (lines.length) { ensureQuizzes(); libLoad().then(() => setTimeout(driveAuto, 0)); }
+    return lines;
+}
+const bcAddFiles = files => files.length ? bcRun(() => bcAddFilesNow(files)) : null;
+async function bcAddFilesNow(files) {
+    const plan = new Map(), known = [], bad = [], decks = [];
+    try {
+        for (const [i, file] of files.entries()) {
+            bcProgress(`Reading file ${i + 1} of ${files.length}…`);
+            const isPdf = /\.pdf$/i.test(file.name) || file.type === 'application/pdf';
+            if (!isPdf && !/\.(pptx|docx|txt|md)$/i.test(file.name)) { bad.push(file.name); continue; }
+            const lecs = lectureList(loadDb()).filter(l => bcWanted(l).length), wanted = new Set(lecs.flatMap(bcWanted));
+            let pdf = null, why = '';
+            if (isPdf) try { pdf = await (await loadPdfJs()).getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise; } catch (err) { console.warn('Bootcamp PDF not read', file.name, err); why = 'The page couldn’t read this PDF.'; }
+            if (pdf && pdf.numPages >= BC_DECK_PAGES) {
+                const deck = await readDeck(pdf, file.name, bcProgress), n = pdf.numPages;
+                if (deck) {
+                    pdf.destroy();
+                    const s = bcUnitList(deck.route)[0].s.name;
+                    try { await saveDeck(file, deck, n); decks.push(`Saved your ${escHtml(s)} slide set (${n} pages).`); }
+                    catch (err) { console.error(err); decks.push(`This browser couldn’t save the ${escHtml(s)} slide set (private window or storage full).`); }
+                    continue;
+                }
+            }
+            const byName = bcFromName(file.name, wanted);
+            let v = byName && byName.sure ? byName.v : null, guess = byName && byName.v;
+            if (!v && pdf) {
+                try {
+                    const { title, page } = await pdfLead(pdf), t = title && bcFromName(title, wanted);
+                    v = (t && t.sure && t.v) || bcFromLead(page, wanted);
+                    guess = v || guess || (t && t.v) || null;
+                } catch (err) { console.warn('Bootcamp PDF not read', file.name, err); why = 'The page couldn’t read this PDF.'; }
+            }
+            if (pdf) pdf.destroy();
+            if (!v) { bcUnsure.push({ no: ++bcUnsureNo, file, v: guess, why: why || (guess ? `It might be ${guess.title}.` : 'No lesson title found in its name or on its first page.') }); continue; }
+            const key = bcKey(v), listed = lecs.filter(l => bcWanted(l).includes(v));
+            if (!listed.length) { bcUnsure.push({ no: ++bcUnsureNo, file, v, why: `This is ${v.title}, which no lecture lists.` }); continue; }
+            const need = listed.filter(l => !bcHave(l).has(key) && !(plan.get(l.id) || []).some(x => x.key === key));
+            if (!need.length) { known.push(v.title); continue; }
+            need.forEach(l => plan.set(l.id, [...(plan.get(l.id) || []), { file, key }]));
+        }
+        const lines = await fileBcPlan(plan);
+        if (decks.length) { try { lines.push(...await fillFromDecks()); } catch (err) { console.error(err); decks.push(`Its slides couldn’t be taken out: ${escHtml(err.message || String(err))}`); } }
+        bcSay = [...decks, lines.length && `Added to ${lines.join('; ')}.`, known.length && `Already there: ${escHtml(known.join(', '))}.`, bad.length && `Not a PDF, .pptx, .docx or text file: ${escHtml(bad.join(', '))}.`].filter(Boolean).join('<br>');
+    } catch (err) { console.error(err); bcSay = `Something went wrong: ${escHtml(err.message || String(err))}`; }
+    finally { renderUpcoming(); }
+}
+async function bcFileUnsure(no) {
+    const x = bcUnsure.find(y => y.no === no), sel = document.querySelector(`select[data-bc-for="${no}"]`);
+    if (!x || !sel || !sel.value || bcBusy) return;
+    const at = sel.value.indexOf('|'), id = sel.value.slice(0, at), key = sel.value.slice(at + 1);
+    bcUnsure = bcUnsure.filter(y => y !== x);
+    const lines = await fileBcPlan(new Map([[id, [{ file: x.file, key }]]]));
+    bcSay = lines.length ? `Added to ${lines.join('; ')}.` : '';
+    renderUpcoming();
+}
+function renderBcInbox() {
+    if (!$('bcInbox')) return;
+    const lecs = lectureList(loadDb()).filter(l => !quizPaused(l)), named = lecs.filter(l => bcWanted(l).length);
+    const todo = named.map(l => ({ l, miss: bcMissing(l) })).filter(x => x.miss.length).sort((a, b) => a.l.date.localeCompare(b.l.date) || a.l.name.localeCompare(b.l.name));
+    const n = new Set(todo.flatMap(x => x.miss)).size, day = d => new Date(d + 'T00:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+    $('bcInboxSummary').textContent = n ? `${n} lesson${n === 1 ? '' : 's'} to add` : named.length ? 'all added' : '';
+    const row = ({ l, miss }) => `<div class="bc-lec"><div><b>${escHtml(l.name)}</b> <span class="muted">· ${escHtml(day(l.date))}</span>${miss.some(deckFor) ? ` <button type="button" class="btn-small" data-act="bc-fill" data-id="${escHtml(l.id)}">Take from my slide set</button>` : ''}</div>
+        <ul>${miss.map(v => `<li><a href="${escHtml(bcUrl(v))}" target="_blank" rel="noopener noreferrer">${escHtml(v.title)}</a> <span class="muted">${escHtml(v.u.s.name)} › ${escHtml(v.u.name)}${(bcDecks || {})[v.u.s.route] ? (h => h ? ` · p. ${pageList(h.pages)} of your slide set` : ' · not found in your slide set')(deckFor(v)) : ''}</span> <button type="button" class="link-btn" data-act="bc-skip" data-id="${escHtml(l.id)}" data-key="${escHtml(bcKey(v))}" title="This lesson has no PDF, or you don’t want it: take it off this list">skip</button></li>`).join('')}</ul></div>`;
+    const recent = addDays(todayKey(), -14), now = todo.filter(x => x.l.date >= recent), old = todo.filter(x => x.l.date < recent);
+    $('bcTodo').innerHTML = now.map(row).join('') + (old.length ? `<details class="bc-old"${bcOldOpen ? ' open' : ''}><summary>Older lectures (${old.length})</summary>${old.map(row).join('')}</details>` : '')
+        || (named.length ? '<p class="muted" style="margin:4px 0;">Every Bootcamp lesson your lecture files name has its notes.</p>' : '');
+    const sets = Object.entries(bcDecks || {});
+    $('bcDecks').innerHTML = sets.length ? `<b>Saved slide sets:</b> ${sets.map(([route, d]) => `${escHtml(bcUnitList(route)[0].s.name)} <span class="muted">(${d.pages} pages, ${Math.max(1, Math.round(d.size / 1048576))} MB)</span> <button type="button" class="link-btn" data-act="bc-deck-del" data-route="${escHtml(route)}">remove</button>`).join(' · ')}` : '';
+    const options = x => lecs.slice().sort((a, b) => b.date.localeCompare(a.date)).map(l => {
+        const miss = bcMissing(l), opt = (key, label) => `<option value="${escHtml(`${l.id}|${key}`)}"${(x.pick != null ? x.pick === `${l.id}|${key}` : x.v && key === bcKey(x.v)) ? ' selected' : ''}>${escHtml(label)}</option>`;
+        return `<optgroup label="${escHtml(`${l.name} (${day(l.date)})`)}">${miss.map(v => opt(bcKey(v), v.title)).join('')}${opt('', 'Other Bootcamp notes for this lecture')}</optgroup>`;
+    }).join('');
+    $('bcUnsure').innerHTML = bcUnsure.map(x => `<div class="bc-ask"><div><b>${escHtml(x.file.name)}</b> <span class="muted">${escHtml(x.why)}</span></div>
+        <div class="bc-ask-row"><select data-bc-for="${x.no}" aria-label="Where ${escHtml(x.file.name)} goes"><option value="">Choose a lecture and lesson…</option>${options(x)}</select>
+        <button type="button" class="btn-small" data-act="bc-file" data-no="${x.no}">Add</button><button type="button" class="btn-small" data-act="bc-drop" data-no="${x.no}">Leave out</button></div></div>`).join('');
+    $('bcStatus').innerHTML = bcSay;
+}
+let bcOldOpen = false;
+document.addEventListener('change', e => { const no = e.target.dataset && e.target.dataset.bcFor, x = no && bcUnsure.find(y => y.no === +no); if (x) x.pick = e.target.value; });   // kept when the page redraws
+document.addEventListener('toggle', e => { if (e.target.classList && e.target.classList.contains('bc-old')) bcOldOpen = e.target.open; }, true);
+if ($('bcInbox')) {
+    const zone = $('bcDrop'), over = on => zone.classList.toggle('over', on);
+    $('bcFiles').addEventListener('change', e => { const files = [...e.target.files]; e.target.value = ''; bcAddFiles(files); });
+    zone.addEventListener('dragover', e => { e.preventDefault(); over(true); });
+    zone.addEventListener('dragleave', () => over(false));
+    zone.addEventListener('drop', e => { e.preventDefault(); over(false); bcAddFiles([...e.dataTransfer.files]); });
+}
+
+// ---------- Bootcamp slide sets: one big PDF per subject, kept in this browser; each lecture gets only the slides its lessons cover ----------
+// "bcdecks" (IndexedDB) lists them: { [subject route]: { name, size, pages, added, slides: [{ p: page, u: module, t: title, x: text }] } }; the PDF is "bcdeck|<route>".
+// A slide's module comes from the PDF's bookmarks (else its header); its title is the big line at the top. Contents, outline, quiz and reference pages are left out.
+const PDFLIB_URL = 'https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js';
+const BC_DECK_PAGES = 30;        // a PDF this long is read as a slide set, not one lesson's notes
+const BC_MODULE_MAX = 8;         // a lesson no slide names gets its whole module, if the module is no longer than this
+let bcDecks = null;
+async function bcLoadDecks() { if (!bcDecks) { try { bcDecks = (await idbGet('bcdecks')) || {}; } catch { bcDecks = {}; } } return bcDecks; }
+async function loadPdfLib() {
+    if (!window.PDFLib) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = PDFLIB_URL; s.onload = ok; s.onerror = () => no(new Error('Couldn’t load the PDF splitter. Check your internet connection.')); document.head.appendChild(s); });
+    return window.PDFLib;
+}
+const bcUnitList = route => [...new Set([...bcIndex().key.values()].map(v => v.u))].filter(u => !route || u.s.route === route);
+const DECK_STOP = new Set('and the of in to a an with including overview principles basics general introduction intro clinical manifestations pathogenesis pathophysiology pathogens diagnostics management disease diseases disorders infection associations variant variants virus viruses bacterial therapy therapies pharmacology 1 2 3'.split(' '));
+const deckWords = s => [...new Set(bcNorm(s).split(' ').filter(w => w && !DECK_STOP.has(w)).map(w => w.length > 4 && /s$/.test(w) && !/(ss|us|is)$/.test(w) ? w.slice(0, -1) : w))];
+function nearWord(a, b) {   // staph / staphylococcus, diphtheria / diphtheriae, flaviridae / flaviviridae
+    if (a === b) return true;
+    const [s, l] = a.length < b.length ? [a, b] : [b, a];
+    if (s.length >= 5 && l.startsWith(s)) return true;
+    if (s.length < 9 || l.length - s.length > 2) return false;
+    let row = Array.from({ length: l.length + 1 }, (_, i) => i);
+    for (let i = 1; i <= s.length; i++) { const next = [i]; for (let j = 1; j <= l.length; j++) next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (s[i - 1] === l[j - 1] ? 0 : 1)); row = next; }
+    return row[l.length] <= (a.slice(0, 5) === b.slice(0, 5) ? 2 : 1);
+}
+const hasWord = (list, w) => list.some(x => nearWord(x, w));
+// The catalog module a bookmark or header names: "Gram-Negative Curved Bacilli" is Gram-Negative Curved Rods
+function deckUnit(name, units) {
+    const n = bcNorm(name), all = s => bcNorm(s).split(' ').filter(w => !['the', 'of', 'in'].includes(w)), a = all(name);
+    const exact = units.find(u => bcNorm(u.name) === n);
+    if (exact || !n) return exact || null;
+    let best = null, top = 0, tie = false;
+    units.forEach(u => {
+        const b = all(u.name), inter = a.filter(w => hasWord(b, w)).length, score = inter / (a.length + b.length - inter);
+        if (score > top) { best = u; top = score; tie = false; } else if (score === top) tie = true;
+    });
+    return top >= 0.6 && !tie ? best : null;
+}
+async function deckOutline(pdf) {
+    const out = [], walk = async list => {
+        for (const it of list || []) {
+            try { const d = typeof it.dest === 'string' ? await pdf.getDestination(it.dest) : it.dest; if (d && d[0]) out.push({ name: it.title, p: (typeof d[0] === 'object' ? await pdf.getPageIndex(d[0]) : d[0]) + 1 }); } catch {}
+            await walk(it.items);
+        }
+    };
+    await walk(await pdf.getOutline().catch(() => null));
+    return out;
+}
+// One page -> { kind, head, title, text }
+async function deckPage(pdf, n) {
+    const page = await pdf.getPage(n), H = page.view[3] - page.view[1], items = (await page.getTextContent()).items;
+    const y = it => (it.transform[5] - page.view[1]) / H, size = it => Math.hypot(it.transform[2], it.transform[3]), real = items.filter(it => it.str.trim());
+    const text = items.map(it => it.str + (it.hasEOL ? ' ' : '')).join('').replace(/\s+/g, ' ').trim();
+    const head = real.filter(it => y(it) > 0.92 && size(it) < 16 && !/bootcamp\.com/i.test(it.str)).map(it => it.str).join(' ');
+    const upper = real.filter(it => y(it) > 0.7 && y(it) < 0.93 && it.str.trim().length > 1 && !/bootcamp\.com/i.test(it.str)), big = Math.max(0, ...upper.map(size));
+    let title = big >= 14 ? upper.filter(it => size(it) >= big - 1).map(it => it.str.trim()).join(' ').replace(/\s+/g, ' ') : '';
+    const headName = (/^[^:]*:\s*(.+)$/.exec(head) || [, ''])[1];
+    if (!title) title = headName;
+    page.cleanup();
+    const first = real.slice(0, 4).map(it => it.str.trim().toUpperCase());
+    const kind = first.includes('OUTLINE') || first.includes('TABLE OF CONTENTS') ? 'outline' : /test your knowledge|difficulty rating/i.test(text) ? 'quiz' : /^references/i.test(title) ? 'refs' : 'slide';
+    return { kind, headName, title, text };
+}
+// Reads a slide set -> { route, slides } or null if it isn't one (its modules aren't in the Bootcamp catalog)
+async function readDeck(pdf, fileName, say) {
+    const marks = await deckOutline(pdf), pages = [];
+    for (let i = 1; i <= pdf.numPages; i++) { if (i % 10 === 1) say(`Reading ${fileName}: page ${i} of ${pdf.numPages}…`); pages.push({ p: i, ...await deckPage(pdf, i) }); }
+    const names = [...new Set([...marks.map(m => m.name), ...pages.filter(x => x.kind === 'slide').map(x => x.headName)].filter(Boolean))];
+    const routes = [...new Set(bcUnitList().map(u => u.s.route))].map(r => { const us = bcUnitList(r); return { r, n: new Set(names.map(x => deckUnit(x, us)).filter(Boolean)).size, of: us.length, named: hasWord(bcNorm(fileName).split(' '), bcNorm(us[0].s.name).split(' ')[0]) }; })
+        .filter(x => x.n >= 2 || (x.n && x.named)).sort((a, b) => (b.n / b.of + (b.named ? 0.5 : 0)) - (a.n / a.of + (a.named ? 0.5 : 0)));
+    if (!routes.length) return null;
+    const route = routes[0].r, units = bcUnitList(route), starts = marks.map(m => ({ p: m.p, u: deckUnit(m.name, units) })).filter(m => m.u);
+    const slides = [];
+    let cur = null;
+    pages.forEach(x => {
+        const at = starts.filter(m => m.p <= x.p).pop();
+        cur = (at && at.u) || deckUnit(x.headName, units) || cur;
+        if (x.kind === 'slide' && cur) slides.push({ p: x.p, u: cur.route, t: x.title, x: x.text.slice(0, 6000) });
+    });
+    return { route, slides };
+}
+// The slides for one lesson -> { pages, how: 'title' | 'text' | 'module' } or null
+function deckSlidesFor(deck, v) {
+    const mod = deck.slides.filter(s => s.u === v.u.route);
+    if (!mod.length) return null;
+    const pages = l => l.map(s => s.p), plain = t => ` ${bcNorm(t)} `.replace(/ (virus|overview) /g, ' ').trim(), T = plain(v.title), exact = mod.filter(s => plain(s.t) === T);
+    if (exact.length) return { pages: pages(exact), how: 'title' };
+    if (mod.length <= BC_MODULE_MAX && bcNoteIndex().filter(x => x.v.u === v.u).length === 1) return { pages: pages(mod), how: 'module' };   // the module's only lesson
+    const L = deckWords(v.title), M = deckWords(v.u.name), own = L.some(w => !hasWord(M, w));
+    if (L.length) {
+        const info = mod.map(s => ({ s, t: deckWords(s.t), x: bcNorm(`${s.t} ${s.x}`).split(' ').map(w => w.length > 4 && /s$/.test(w) && !/(ss|us|is)$/.test(w) ? w.slice(0, -1) : w) }));
+        // a slide title made of the lesson's words, or holding all of them; the closest title wins ("Antibiotic Resistant Strains of…" over "Staphylococcus Aureus")
+        const named = info.filter(i => i.t.length && !(own && i.t.every(w => hasWord(M, w))));   // “Antibiotics Overview” says nothing about one antibiotics lesson
+        const byTitle = named.filter(i => (i.t.every(w => hasWord(L, w)) || L.every(w => hasWord(i.t, w)))).map(i => ({ ...i, n: L.filter(w => hasWord(i.t, w)).length, more: i.t.filter(w => !hasWord(L, w)).length }));
+        if (byTitle.length) {
+            const n = Math.max(...byTitle.map(i => i.n)), top = byTitle.filter(i => i.n === n), more = Math.min(...top.map(i => i.more));
+            return { pages: pages(top.filter(i => i.more <= more + 1).map(i => i.s)), how: 'title' };
+        }
+        const most = named.map(i => ({ s: i.s, n: i.t.filter(w => hasWord(L, w)).length, of: i.t.length })).filter(i => i.n >= 2 && i.n / i.of >= 0.6);   // most of a title: "Infectious Cerebral Lesions" for Infectious Cerebral Imaging
+        if (most.length) { const n = Math.max(...most.map(i => i.n)); return { pages: pages(most.filter(i => i.n === n).map(i => i.s)), how: 'title' }; }
+        // else the slides whose text covers the lesson's words, rare words counting most
+        const idf = Object.fromEntries(L.map(w => [w, Math.log((1 + mod.length) / (0.5 + info.filter(i => hasWord(i.x, w)).length)) + 0.1]));
+        const all = L.reduce((a, w) => a + idf[w], 0);
+        const scored = info.map(i => ({ s: i.s, c: L.filter(w => hasWord(i.x, w)).reduce((a, w) => a + idf[w], 0) / all, k: i.x.filter(w => hasWord(L, w)).length }));
+        const c = Math.max(...scored.map(i => i.c));
+        if (c >= 0.5) {
+            const top = scored.filter(i => i.c >= c - 0.001), k = Math.max(...top.map(i => i.k));
+            const pick = top.filter(i => i.k >= k / 2);
+            if (pick.length <= 4) return { pages: pages(pick.map(i => i.s)), how: 'text' };
+        }
+    }
+    return mod.length <= BC_MODULE_MAX ? { pages: pages(mod), how: 'module' } : null;
+}
+const deckHits = new Map();   // lesson -> its slides, looked up once per saved slide set
+function deckFor(v) {
+    const d = (bcDecks || {})[v.u.s.route];
+    if (!d) return null;
+    const k = `${v.u.s.route}|${d.added}|${bcKey(v)}`;
+    if (!deckHits.has(k)) deckHits.set(k, deckSlidesFor(d, v));
+    return deckHits.get(k);
+}
+const pageList = ps => {   // [5, 6, 7, 9] -> "5-7, 9"
+    const out = [];
+    [...new Set(ps)].sort((a, b) => a - b).forEach(p => { const last = out[out.length - 1]; if (last && last[1] === p - 1) last[1] = p; else out.push([p, p]); });
+    return out.map(([a, b]) => a === b ? a : `${a}-${b}`).join(', ');
+};
+async function saveDeck(file, deck, pages) {
+    await bcLoadDecks();
+    const rec = { name: file.name, size: file.size, pages, added: new Date().toISOString(), slides: deck.slides };
+    await idbPut(`bcdeck|${deck.route}`, { name: file.name, blob: file });
+    await idbPut('bcdecks', { ...bcDecks, [deck.route]: rec });
+    bcDecks = { ...bcDecks, [deck.route]: rec };
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});   // ask the browser not to clear it when space runs low
+}
+async function removeDeck(route) {
+    const { [route]: gone, ...rest } = await bcLoadDecks();
+    await idbPut('bcdecks', rest); await idbDel(`bcdeck|${route}`);
+    bcDecks = rest; renderBcInbox();
+}
+// Cuts pages out of a saved slide set into a small PDF
+async function deckCut(open, route, pages, name) {
+    const lib = await loadPdfLib();
+    if (!open[route]) {
+        const rec = await idbGet(`bcdeck|${route}`);
+        if (!rec) throw new Error('That slide set isn’t saved in this browser anymore. Add it again.');
+        open[route] = await lib.PDFDocument.load(await rec.blob.arrayBuffer(), { ignoreEncryption: true, updateMetadata: false });
+    }
+    const src = open[route], out = await lib.PDFDocument.create();
+    pages.forEach(p => ['Annots', 'B', 'StructParents'].forEach(k => src.getPage(p - 1).node.delete(lib.PDFName.of(k))));   // links and buttons would drag other pages along
+    (await out.copyPages(src, pages.map(p => p - 1))).forEach(p => out.addPage(p));
+    return new File([await out.save()], name, { type: 'application/pdf' });
+}
+// Fills lectures' missing Bootcamp notes from the saved slide sets. ids: these lectures; else the ones from the last two weeks on
+// (not ones with quizzes off, or whose notes you removed) -> summary lines
+async function fillFromDecks(ids = null) {
+    await bcLoadDecks();
+    if (!Object.keys(bcDecks).length) return [];
+    const recent = addDays(todayKey(), -14), open = {}, plan = new Map();
+    for (const l of lectureList(loadDb())) {
+        if (ids ? !ids.includes(l.id) : (quizPaused(l) || l.bcNoAuto || l.date < recent)) continue;
+        if (((l.quiz || {}).files || {}).bootcamp && !localQuizFiles.has(`${l.id}|bootcamp`)) continue;   // its notes are on another device
+        const by = new Map();
+        bcMissing(l).forEach(v => { const hit = deckFor(v); if (hit) by.set(v.u.s, [...(by.get(v.u.s) || []), { v, hit }]); });
+        for (const [subject, list] of by) {
+            bcProgress(`Taking the ${subject.name} slides for ${l.name}…`);
+            const pages = [...new Set(list.flatMap(x => x.hit.pages))].sort((a, b) => a - b);
+            const file = await deckCut(open, subject.route, pages, `${subject.name} slides ${pageList(pages)}.pdf`.replace(/[\\/:*?"<>|]/g, ' '));
+            plan.set(l.id, [...(plan.get(l.id) || []), { file, key: list.map(x => bcKey(x.v)).join(','), label: list.map(x => `${x.v.title} (${x.hit.how === 'module' ? 'whole module, ' : ''}p. ${pageList(x.hit.pages)})`).join(', ') }]);
+        }
+    }
+    return plan.size ? fileBcPlan(plan) : [];
+}
+const bcAutoFill = (ids = null) => bcRun(async () => {
+    try { const lines = await fillFromDecks(ids); if (lines.length) { bcSay = `Added to ${lines.join('; ')}.`; } return lines; }
+    catch (err) { console.error(err); bcSay = `The slides couldn’t be taken from your slide set: ${escHtml(err.message || String(err))}`; }
+    finally { renderUpcoming(); }
+});
+async function viewBcNotes(id) {   // opens a lecture's Bootcamp notes, so you can check them
+    const files = recFiles(await idbGet(`${id}|bootcamp`).catch(() => null));
+    files.forEach(f => { const u = URL.createObjectURL(f.blob); window.open(u, '_blank'); setTimeout(() => URL.revokeObjectURL(u), 60000); });
+}
 
 // ---------- schedule: which quizzes show on Today ----------
 // Each lecture with slides gets a quiz on each day in "days after the lecture"; at most `max` quizzes a day,
@@ -7864,6 +8261,13 @@ function quizClick(act, el) {
         }
         case 'quiz-share': copyShareLink(el); return true;
         case 'miss-card': case 'miss-clear': case 'miss-del': case 'review-write': case 'review-del': return missClick(act, el);
+        case 'bc-open': showView('quizzes'); $('bcInbox').open = true; $('bcInbox').scrollIntoView({ behavior: 'smooth', block: 'start' }); return true;
+        case 'bc-skip': { const l = lectureList(loadDb()).find(x => x.id === el.dataset.id); if (l) setLecture(l.id, { bcSkip: [...new Set([...(l.bcSkip || []), el.dataset.key])] }); return true; }
+        case 'bc-fill': bcAutoFill([el.dataset.id]).catch(() => {}); return true;
+        case 'bc-view': viewBcNotes(el.dataset.id); return true;
+        case 'bc-deck-del': if (confirm('Remove this slide set from the browser? Lectures keep the slides they already have.')) removeDeck(el.dataset.route); return true;
+        case 'bc-file': bcFileUnsure(+el.dataset.no); return true;
+        case 'bc-drop': bcUnsure = bcUnsure.filter(x => x.no !== +el.dataset.no); renderBcInbox(); return true;
         case 'quiz-file-del': removeQuizFile(el.dataset.id, el.dataset.slot); return true;
         case 'quiz-card': ankiDo(() => anki('guiBrowse', { query: `nid:${+el.dataset.nid}` })); return true;
         case 'qz-close': closeQuiz(); return true;
@@ -9818,6 +10222,7 @@ function renderQuizTab({ rows, due, done, qq, lectures, today }) {
             ${quizPanelId === l.id ? quizPanel(l, false) : ''}
         </div>`;
     }).join('') : '<p class="muted" style="margin:4px 0;">No lecture quizzes yet. Pick a lecture above (or click <b>Quiz</b> on its row in Lectures) and add its slides with its CYK quiz, Bootcamp notes, or both.</p>');
+    renderBcInbox();
     renderExamTab();
 }
 document.addEventListener('change', e => {
@@ -11279,7 +11684,9 @@ document.addEventListener('visibilitychange', () => {
     await pullFromGitHub();   // load the GitHub copy first so a fresh sync isn't overwritten
     autoSync();
     await loadLocalQuizFiles();
+    await bcLoadDecks();
     renderUpcoming();
+    bcAutoFill().catch(() => {});   // lectures imported on another device
     ensureQuizzes();
     scanLectureFiles();       // which B&B videos each lecture's slides and quizzes cover (only for new or changed files)          // write any quizzes still missing for lectures whose slides are on this device
 })();
