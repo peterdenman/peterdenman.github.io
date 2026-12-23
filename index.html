@@ -190,7 +190,6 @@
         .task-form input[type=date] { width: auto; margin: 0; }
         .task-form button { width: auto; flex-shrink: 0; }
         @media (max-width: 600px) { .task-form { flex-wrap: wrap; } .task-form input[type=text] { flex-basis: 100%; } .task-form input[type=date] { flex: 1; } }
-        .task-later { display: inline-flex; align-items: baseline; gap: 4px; margin-right: 10px; }
         .today-foot { font-size: 0.82em; color: #718096; margin-top: 8px; line-height: 1.6; }
         @media (max-width: 600px) {
             .today-row { flex-wrap: wrap; }
@@ -238,6 +237,13 @@
         .up-meta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 0.8em; margin-top: 4px; color: #4a5568; }
         input.up-date { width: auto; padding: 2px 4px; font-size: 1em; }
         .up-when { font-weight: bold; }
+        .due-ctl { display: inline-flex; align-items: center; gap: 4px; margin-right: 8px; white-space: nowrap; }
+        .today-later { margin-top: 12px; font-size: 0.85em; color: #4a5568; }
+        .later-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 4px 0; border-bottom: 1px solid #edf2f7; }
+        .later-row:last-child { border-bottom: none; }
+        .later-row > span:last-child { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
+        .later-row .due-ctl { margin-right: 0; }
+        .today-later details summary { margin: 6px 0; font-weight: normal; }
         .stuck { color: #c53030; font-weight: bold; }
         .started-all { color: #276749; }
         .nc-warn { color: #c53030; margin-top: 3px; }
@@ -448,7 +454,7 @@
     <header>
         <div>
             <h1 style="margin:0; font-size: 1.8em;">Study Tracker</h1>
-            <div style="font-size: 0.75em; color: #a0aec0; margin-top: 2px;">Version: Dec 20 · Quizzes open in the share page’s player</div>
+            <div style="font-size: 0.75em; color: #a0aec0; margin-top: 2px;">Version: Dec 23 · Change due dates right on Today and Quizzes</div>
             <div id="syncStatus" style="font-size: 0.85em; font-weight: bold; color: #e53e3e; margin-top: 4px;">Sync: Offline</div>
             <div id="ankiStatus" style="font-size: 0.85em; font-weight: bold; color: #a0aec0; margin-top: 2px;">Anki: not connected</div>
         </div>
@@ -5488,6 +5494,130 @@ const lecDone = l => lecBaseDone(l) && lecBnbTodo(l).every(bnbDone);
 const lecDoneDay = l => lecDone(l) ? [lecBaseDay(l), ...lecBnbTodo(l).map(bnbDone)].sort().pop() : null;
 const lectureList = db => Array.isArray(db.myLectures) ? db.myLectures : [];
 
+// ---------- due dates you can change ----------
+// Everything with a date on Today, Quizzes and Lectures has the same small date box (dueInput); setDue saves it.
+// Anki's own reviews have none: Anki decides when those are due.
+// Dates you set yourself:  l.partDue { watched, practice, sketchy, bnb }   (else the lecture's date)
+//                          l.quizDates { <quiz no>: date }                 (else the usual day, see quizDue)
+//                          l.fuDates { <0 = 3-day, 1 = 2-week>: date }     (else that many days after you finished the lecture's first row)
+//                          todayLog[day].weakFrom / mixFrom                (that day's weak-area / random session, moved there from another day)
+const partOwn = (l, p) => (l.partDue || {})[p] || null;
+const partDue = (l, p) => partOwn(l, p) || l.date;
+const partLabel = (l, p) => p === 'watched' ? (lecHasCards(l) ? 'B&B cards' : 'Watch') : { practice: 'Practice quiz', sketchy: 'Sketchy', bnb: 'B&B videos' }[p];
+// A lecture's rows on Today: [part, done?, done today?]
+const lecParts = (l, today = todayKey()) => {
+    const sk = lecSketchy(l), bl = lecBnbTodo(l);
+    return [...LEC_PARTS.map(([k]) => [k, !!l[k], l[k] === today]),
+        ...(sk.length ? [['sketchy', sk.every(skDone), sk.some(s => skDone(s) === today)]] : []),
+        ...(bl.length || lecBnbList(l).some(v => bnbDone(v) === today) ? [['bnb', bl.every(bnbDone), lecBnbList(l).some(v => bnbDone(v) === today)]] : [])];
+};
+// The next day a lecture needs you: the earliest date among what's still open
+const lecNext = l => lecParts(l).filter(([, d]) => !d).map(([p]) => partDue(l, p)).sort()[0] || l.date;
+const dueInput = (key, value, { own = false, label = 'Due', what = '' } = {}) => `<span class="due-ctl">${label ? `<span>${escHtml(label)}</span>` : ''}<input type="date" class="up-date" data-due="${escHtml(key)}" value="${escHtml(value || '')}" title="Change the date" aria-label="Due date${what ? ` for ${escHtml(what)}` : ''}">${own ? `<button type="button" class="link-btn" data-act="due-reset" data-due-key="${escHtml(key)}" title="Go back to its usual date">reset</button>` : ''}</span>`;
+
+// key: "lecture|id", "part|id|part", "quiz|id|k", "fu|id|k", "fu|*" (all the AMBOSS checks due now), "task|id", "weak|day", "mix|day"
+// date: "YYYY-MM-DD", or '' for its usual date
+function setDue(key, date) {
+    const [kind, id, sub] = String(key).split('|');
+    if (date && !/^20\d\d-\d\d-\d\d$/.test(date)) { renderUpcoming(); return; }
+    const db = loadDb(), today = todayKey(), l = lectureList(db).find(x => x.id === id);
+    const put = (o, field, k, usual) => {   // keeps only dates that differ from the usual one
+        const m = { ...(o[field] || {}) };
+        if (date && date !== usual) m[k] = date; else delete m[k];
+        if (Object.keys(m).length) o[field] = m; else delete o[field];
+    };
+    if (kind === 'lecture' && l && date) {
+        l.date = date;
+        delete l.partDue;   // its rows move along with it
+        const kept = Object.entries(l.quizDates || {}).filter(([, d]) => d > date);   // no quiz before the lecture
+        if (kept.length) l.quizDates = Object.fromEntries(kept); else delete l.quizDates;
+    }
+    else if (kind === 'part' && l) put(l, 'partDue', sub, l.date);
+    else if (kind === 'quiz' && l) put(l, 'quizDates', sub, quizDue(l, quizSettings(db).days[+sub]));
+    else if (kind === 'fu' && l && l.watched) put(l, 'fuDates', sub, addDays(l.watched, FOLLOW_UP_DAYS[+sub]));
+    else if (kind === 'fu' && id === '*' && date) fuOpen(lectureList(db), today).forEach(x => put(x.l, 'fuDates', x.k, addDays(x.l.watched, FOLLOW_UP_DAYS[x.k])));
+    else if (kind === 'task' && date) { const t = (db.tasks || []).find(x => x.id === id); if (t) t.date = date; }
+    else if ((kind === 'weak' || kind === 'mix') && date) moveDaily(db, kind, id, date < today ? today : date);
+    saveDb(db);
+    renderUpcoming();
+    if (kind === 'lecture' || (kind === 'part' && sub === 'watched')) unsuspendLectures();
+}
+// Moves a day's weak-area or random session to another day, where it takes the place of that day's own pick
+function moveDaily(db, kind, from, to) {
+    const fields = kind === 'weak' ? ['weakPath', 'weakBank', 'weakItems'] : ['mixKind', 'mixLec', 'mixNids'];
+    const log = db.todayLog = db.todayLog || {}, src = log[from], dst = { ...(log[to] || {}) }, today = todayKey();
+    if (!src || from === to) return;
+    if (dst[kind + 'From'] || dst[kind]) {
+        const day = new Date(to + 'T00:00:00').toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
+        alert(`${day} already has a ${kind === 'weak' ? 'weak-area' : 'random'} session you ${dst[kind] ? 'finished' : 'moved there'}. Pick another day.`);
+        return;
+    }
+    fields.forEach(f => { if (f in src) dst[f] = src[f]; else delete dst[f]; });
+    dst[kind + 'From'] = src[kind + 'From'] || from;
+    delete dst[kind + 'To'];
+    log[to] = dst;
+    const left = { ...src };
+    delete left[kind + 'From'];
+    if (from === today) left[kind + 'To'] = to;   // today goes without one
+    else fields.forEach(f => delete left[f]);
+    if (Object.keys(left).length) log[from] = left; else delete log[from];
+}
+// Weak-area and random sessions moved to a later day
+function dailyLater(db, today) {
+    return Object.entries(db.todayLog || {}).filter(([d, e]) => d > today && e).flatMap(([d, e]) => {
+        const out = [];
+        if (e.weakFrom && e.weakPath) {
+            const a = [db.lectureSnapshot, db.ankiSnapshot].flatMap(s => (s && s.areas) || []).find(x => x.path === e.weakPath), b = QBANKS.find(x => x.id === e.weakBank);
+            out.push({ d, key: `weak|${d}`, kind: 'Weak area', text: `${WEAK_QUESTIONS} ${b ? b.name + ' ' : ''}questions${a ? ` on ${a.label}` : ''}` });
+        }
+        if (e.mixFrom && e.mixKind) {
+            const l = lectureList(db).find(x => x.id === e.mixLec);
+            out.push({ d, key: `mix|${d}`, kind: 'Random', text: l ? `${MIX_QUESTIONS} questions on ${l.name}` : `${MIX_QUESTIONS} questions on random lecture cards` });
+        }
+        return out;
+    });
+}
+const laterRow = x => `<div class="later-row">${dueInput(x.key, x.d, { own: x.own, label: '', what: x.text })}<span><b>${escHtml(relDate(x.d))}</b> · ${escHtml(x.kind)} · ${escHtml(x.text)}${x.extra || ''}</span></div>`;
+// What Today lists under "Later": your own tasks, and everything you moved to a later day
+let laterOpen = false;
+function laterHtml(db, lectures, today) {
+    const items = dailyLater(db, today);
+    lectures.forEach(l => {
+        lecParts(l, today).forEach(([p, d]) => { const own = partOwn(l, p); if (!d && own && own > today) items.push({ d: own, key: `part|${l.id}|${p}`, kind: partLabel(l, p), text: l.name, own: true }); });
+        if (quizPaused(l)) return;
+        if (quizOn(l)) quizSettings(db).days.forEach((n, k) => { const own = (l.quizDates || {})[k]; if (own && own > today && !((l.quiz.rounds || [])[k] || {}).doneAt) items.push({ d: own, key: `quiz|${l.id}|${k}`, kind: 'Lecture quiz', text: `${l.name} · quiz ${k + 1}`, own: true }); });
+        if (l.watched) FOLLOW_UP_DAYS.forEach((n, k) => { const own = (l.fuDates || {})[k]; if (own && own > today && !(l.fu || [])[k]) items.push({ d: own, key: `fu|${l.id}|${k}`, kind: 'AMBOSS · new', text: `${l.name} (${fuName(k)})`, own: true }); });
+    });
+    (Array.isArray(db.tasks) ? db.tasks : []).filter(t => t.date > today && !t.done).forEach(t => items.push({ d: t.date, key: `task|${t.id}`, kind: 'Task', text: t.text,
+        extra: ` <button class="link-btn" data-act="task-remove" data-id="${escHtml(t.id)}" title="Remove this task" aria-label="Remove task">✕</button>` }));
+    if (!items.length) return '';
+    items.sort((a, b) => a.d.localeCompare(b.d) || a.text.localeCompare(b.text));
+    const MAX = 6, more = items.slice(MAX);
+    return `<div class="today-later"><span class="res-title">Later · your tasks and what you moved</span>${items.slice(0, MAX).map(laterRow).join('')}${more.length ? `<details id="laterMore" ${laterOpen ? 'open' : ''}><summary>${more.length} more</summary>${more.map(laterRow).join('')}</details>` : ''}</div>`;
+}
+document.addEventListener('toggle', e => { if (e.target.id === 'laterMore') laterOpen = e.target.open; }, true);
+// A date picked from the calendar is saved at once. One you type is saved when you press Enter or leave the box,
+// since the box already holds a valid (wrong) date halfway through typing.
+document.addEventListener('pointerdown', e => { if (e.target.dataset && e.target.dataset.due) e.target._typing = false; });
+document.addEventListener('keydown', e => {
+    const t = e.target;
+    if (!t.dataset || !t.dataset.due) return;
+    if (e.key === 'Enter') { if (t._typed) { t._typed = false; setDue(t.dataset.due, t.value); } }
+    else if (/^\d$/.test(e.key) || ['Backspace', 'Delete'].includes(e.key) || (/^Arrow(Up|Down)$/.test(e.key) && !e.altKey)) t._typing = true;
+});
+document.addEventListener('change', e => {
+    const t = e.target;
+    if (!t.dataset || !t.dataset.due) return;
+    if (t._typing) t._typed = true; else setDue(t.dataset.due, t.value);
+});
+document.addEventListener('focusout', e => {
+    const t = e.target;
+    if (!t.dataset || !t.dataset.due || !t._typed) return;
+    t._typed = false;
+    const key = t.dataset.due, value = t.value;
+    setTimeout(() => setDue(key, value), 250);   // after the click that left the box, so that click still lands
+});
+
 const slugTitle = slug => slug.split('-').filter(Boolean).map(w => w[0].toUpperCase() + w.slice(1)).join(' ');
 const safeUrl = u => /^https?:\/\//i.test(u || '') ? u : '';
 
@@ -5616,12 +5746,11 @@ function setLecture(id, changes) {
     Object.assign(l, changes);
     saveDb(db);
     renderUpcoming();
-    if ('date' in changes) unsuspendLectures();
 }
 function toggleLecturePart(id, part, on) {
     if (!LEC_PARTS.some(([k]) => k === part)) return;
     const changes = { [part]: on ? todayKey() : null };
-    if (part === 'watched' && !on) changes.fu = null;   // un-watched: no AMBOSS follow-ups
+    if (part === 'watched' && !on) { changes.fu = null; changes.fuDates = null; }   // un-watched: no AMBOSS follow-ups
     setLecture(id, changes);
 }
 
@@ -5978,16 +6107,18 @@ function lecRow(l, cls, connected) {
     const hasCards = lecHasCards(l);
     const canUnsusp = hasPending(l);
     const u = safeUrl(l.url) || topVideoUrl(l);
-    const when = cls === 'done' ? `Done ${new Date(lecDoneDay(l) + 'T00:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}` : relDate(l.date);
+    const when = cls === 'done' ? `Done ${new Date(lecDoneDay(l) + 'T00:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}` : relDate(lecNext(l));
+    const moved = lecParts(l).filter(([p, d]) => !d && partOwn(l, p));
     return `
     <div class="up-row ${cls}">
         <div class="up-main">
             <div class="up-label"><span class="res-badge">${escHtml(l.type || '')}</span>${escHtml(l.name)}</div>
             <div class="up-meta">
                 <span class="up-when ${cls}">${when}</span>
-                <input type="date" class="up-date" data-lec-date="${escHtml(l.id)}" value="${escHtml(l.date)}" aria-label="Due date">
+                <input type="date" class="up-date" data-due="lecture|${escHtml(l.id)}" value="${escHtml(l.date)}" title="Change the lecture’s date (everything in it moves along)" aria-label="Due date for ${escHtml(l.name)}">
                 <span class="muted">· ${n} of ${LEC_PARTS.length + skl.length + bl.length} done</span>
             </div>
+            ${moved.length ? `<div class="up-meta">${moved.map(([p]) => dueInput(`part|${l.id}|${p}`, partDue(l, p), { own: true, label: partLabel(l, p), what: `${partLabel(l, p)}, ${l.name}` })).join('')}</div>` : ''}
             ${picks.length || l.unsusp ? `<div class="lec-vids">${picks.length ? `${picks.length.toLocaleString()} notes picked` : ''}${pendingAdds(l).length ? ` · ${pendingAdds(l).length} new card${pendingAdds(l).length === 1 ? '' : 's'} to add` : l.unsusp && l.unsusp.made ? ` · ${l.unsusp.made} new card${l.unsusp.made === 1 ? '' : 's'} added` : ''}${l.unsusp ? `${picks.length ? ' · ' : ''}<b>${l.unsusp.n.toLocaleString()} cards unsuspended ${escHtml(new Date(l.unsusp.date + 'T00:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' }))}</b>` : ''}${startedText(l)}${quizLine(l)}</div>` : `<div class="lec-vids muted">No cards picked yet${quizLine(l)}</div>`}
             ${lecMoreHtml(l, 'lectures')}
             ${guideHtml(l)}
@@ -6029,11 +6160,11 @@ function renderUpcoming() {
         return;
     }
     const groups = [['due', 'Due now', []], ['soon', 'Next 7 days', []], ['later', 'Later', []]];
-    open.forEach(l => { const d = daysUntil(l.date); groups[d <= 0 ? 0 : d <= 7 ? 1 : 2][2].push(l); });
+    open.forEach(l => { const d = daysUntil(lecNext(l)); groups[d <= 0 ? 0 : d <= 7 ? 1 : 2][2].push(l); });
     let html = '';
     groups.forEach(([cls, title, g]) => {
         if (!g.length) return;
-        g.sort((a, b) => a.date.localeCompare(b.date) || a.name.localeCompare(b.name, undefined, { numeric: true }));
+        g.sort((a, b) => lecNext(a).localeCompare(lecNext(b)) || a.name.localeCompare(b.name, undefined, { numeric: true }));
         html += `
         <div class="up-group">
             <div class="up-group-head"><span class="res-title" style="margin:0;">${title} · ${g.length}</span></div>
@@ -6064,7 +6195,7 @@ async function unsuspendLectures({ ids = null } = {}) {
     }
     if (!ids && !autoUnsuspendOn()) return;
     const today = todayKey();
-    const due = lectureList(loadDb()).filter(l => ids ? ids.includes(l.id) : l.date <= today).filter(hasPending);
+    const due = lectureList(loadDb()).filter(l => ids ? ids.includes(l.id) : partDue(l, 'watched') <= today).filter(hasPending);
     if (!due.length) return;
     unsuspending = true;
     const done = [];
@@ -6269,10 +6400,6 @@ $('lecImportInput').addEventListener('change', importLectures);
 
 $('lecForm').addEventListener('submit', addLecture);
 $('lecDate').value = todayKey();
-document.addEventListener('change', e => {
-    const t = e.target;
-    if (t.dataset && t.dataset.lecDate && t.value) setLecture(t.dataset.lecDate, { date: t.value });
-});
 
 // ---------- B&B card text and videos (for the B&B export) ----------
 function cleanCardText(html) {
@@ -7517,11 +7644,11 @@ function quizRoundsHtml(l) {
         <button class="btn-small" data-act="quiz-pause" data-id="${escHtml(l.id)}" data-off="${paused ? '0' : '1'}">${paused ? 'Turn quizzes back on' : 'Turn quizzes off'}</button></div>`;
     return quizOn(l) ? `<div class="qf-quizzes">${toggle}${s.days.map((n, k) => {
         const r = (l.quiz.rounds || [])[k] || {};
-        const due = quizDue(l, n), when = due ? new Date(due + 'T00:00:00').toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }) : '';
+        const due = quizDue(l, n, k);
         const has = r.q && r.q.length;
         const btn = has ? `<button class="btn-small" data-act="quiz-open" data-id="${escHtml(l.id)}" data-k="${k}">${r.doneAt ? 'Review' : (r.ans || []).some(Boolean) ? 'Resume' : 'Open'}</button>` : '';
         if (paused && !r.doneAt) return `<div class="qf-quiz"><span><b>Quiz ${k + 1}</b> · off · ${has ? `${r.q.length} questions, not on Today` : 'won’t be written'}</span>${btn}</div>`;
-        return `<div class="qf-quiz"><span><b>Quiz ${k + 1}</b> · ${r.doneAt ? 'done' : due ? 'due' : 'not scheduled until the lecture is finished'} ${escHtml(r.doneAt ? new Date(r.doneAt + 'T00:00:00').toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }) : when)} · ${quizStatus(l, k)}</span>${btn}</div>`;
+        return `<div class="qf-quiz"><span><b>Quiz ${k + 1}</b> · ${r.doneAt ? `done ${escHtml(new Date(r.doneAt + 'T00:00:00').toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }))} ·` : `${due ? '' : 'after the lecture is finished, or '}${dueInput(`quiz|${l.id}|${k}`, due, { own: !!(l.quizDates || {})[k], label: due ? 'due' : 'on', what: `${l.name} quiz ${k + 1}` })}`} ${quizStatus(l, k)}</span>${btn}</div>`;
     }).join('')}${quizBankHtml(l)}${[...(l.quiz.rounds || []), ...(l.quiz.bank || [])].some(r => r && r.q && r.q.length)
         ? `<div class="qf-quiz"><span class="muted">Anyone with the link can take these, no key needed</span><span><button class="btn-small" data-act="quiz-share" data-id="${escHtml(l.id)}">Copy share link</button> <a class="btn-small" style="text-decoration:none;" href="${escHtml(shareUrl(l.id))}" target="_blank" rel="noopener">Preview</a></span></div>` : ''}</div>` : '';
 }
@@ -7932,7 +8059,10 @@ async function viewBcNotes(id) {   // opens a lecture's Bootcamp notes, so you c
 // A quiz that hasn't been written yet doesn't take a slot (its lecture shows why on the Quizzes tab).
 // Nothing is scheduled until everything else for the lecture is ticked off (Watch / B&B cards, Practice quiz, Sketchy, B&B):
 // its quiz then goes on the day after you finish, or on its usual day if that's later.
-function quizDue(l, n) {   // null while the lecture still has something open
+// A date you set yourself (k given) wins over all of that, the daily limit included, and the quiz isn't offered early.
+function quizDue(l, n, k = null) {   // null while the lecture still has something open
+    const own = k != null && (l.quizDates || {})[k];
+    if (own) return own;
     const fin = lecDoneDay(l);
     if (!fin) return null;
     const usual = addDays(l.date, n), next = addDays(fin, 1);
@@ -7958,16 +8088,18 @@ function quizQueue(lectures, today) {
         s.days.forEach((n, k) => {
             const r = (l.quiz.rounds || [])[k] || {};
             const prevDone = k === 0 || ((l.quiz.rounds || [])[k - 1] || {}).doneAt;
-            items.push({ l, k, usual: addDays(l.date, n), due: quizDue(l, n), r, prevDone });
+            const own = (l.quizDates || {})[k] || null;
+            items.push({ l, k, own, usual: own || addDays(l.date, n), due: quizDue(l, n, k), r, prevDone: prevDone || !!own });
         });
     });
     const doneToday = items.filter(x => x.r.doneAt === today);
     const open = items.filter(x => !x.r.doneAt && x.prevDone && x.due && x.due <= today && x.r.q && x.r.q.length)   // only written quizzes take a slot
         .sort((a, b) => ((b.r.ans || []).length > 0) - ((a.r.ans || []).length > 0) || a.due.localeCompare(b.due) || a.l.date.localeCompare(b.l.date) || a.k - b.k);
-    const slots = Math.max(0, s.max - doneToday.length);
+    const mine = open.filter(x => x.own), auto = open.filter(x => !x.own);   // yours always show; the rest share what's left of the day's limit
+    const slots = Math.max(0, s.max - doneToday.length - mine.length);
     // free slots left today: offer the next written quizzes early (optional, not counted in the day's total)
-    const free = slots - Math.min(open.length, slots);
-    const early = free > 0 ? items.filter(x => !x.r.doneAt && x.prevDone && x.due && x.due > today && lecDoneDay(x.l) < today && x.r.q && x.r.q.length)
+    const free = slots - Math.min(auto.length, slots);
+    const early = free > 0 ? items.filter(x => !x.own && !x.r.doneAt && x.prevDone && x.due && x.due > today && lecDoneDay(x.l) < today && x.r.q && x.r.q.length)
         .sort((a, b) => ((b.r.ans || []).length > 0) - ((a.r.ans || []).length > 0) || a.due.localeCompare(b.due) || a.k - b.k)
         .slice(0, free).map(x => ({ ...x, early: true })) : [];
     // due, but no questions yet (writing failed, or the slides are on another device)
@@ -7975,7 +8107,7 @@ function quizQueue(lectures, today) {
     // its usual day has come, but the lecture isn't finished (held) or was only finished today (next: goes on tomorrow)
     const late = items.filter(x => !x.r.doneAt && x.prevDone && x.usual <= today);
     const held = late.filter(x => !x.due), next = late.filter(x => x.due && x.due > today);
-    return { show: [...doneToday, ...open.slice(0, slots), ...early], waiting: Math.max(0, open.length - slots), total: s.days.length, stuck, held, next };
+    return { show: [...doneToday, ...mine, ...auto.slice(0, slots), ...early], waiting: Math.max(0, auto.length - slots), total: s.days.length, stuck, held, next };
 }
 function quizStatus(l, k) {
     const r = roundAt(l.quiz, k) || {};
@@ -7998,7 +8130,7 @@ function quizLine(l) {
     }
     return ' · Quizzes: ' + s.days.map((n, k) => {
         const r = (l.quiz.rounds || [])[k] || {};
-        const due = quizDue(l, n), when = r.doneAt || due ? new Date((r.doneAt || due) + 'T00:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : 'after the lecture is finished';
+        const due = quizDue(l, n, k), when = r.doneAt || due ? new Date((r.doneAt || due) + 'T00:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : 'after the lecture is finished';
         return r.doneAt ? `${when} ${r.score}/${r.n}` : `${when}${r.q ? '' : quizBuilding && quizBuilding.id === l.id && quizBuilding.k === k ? ' (writing…)' : r.err ? ' (failed)' : ' (not written yet)'}`;
     }).join(', ');
 }
@@ -10193,17 +10325,19 @@ function renderQuizTab({ rows, due, done, qq, lectures, today }) {
     const up = [];
     lectures.forEach(l => {
         if (quizOn(l) && !quizPaused(l)) quizSettings().days.forEach((n, k) => {
-            const d = quizDue(l, n), r = (l.quiz.rounds || [])[k] || {};
-            if (!r.doneAt && d && d > today && daysBetween(today, d) <= 7) up.push({ d, kind: 'Lecture quiz', text: `${l.name} · quiz ${k + 1}` });
+            const d = quizDue(l, n, k), r = (l.quiz.rounds || [])[k] || {};
+            const own = !!(l.quizDates || {})[k];
+            if (!r.doneAt && d && d > today && (own || daysBetween(today, d) <= 7)) up.push({ d, own, key: `quiz|${l.id}|${k}`, kind: 'Lecture quiz', text: `${l.name} · quiz ${k + 1}` });
         });
         if (l.watched && !quizPaused(l)) FOLLOW_UP_DAYS.forEach((n, k) => {
-            const d = addDays(l.watched, n);
-            if (!(l.fu || [])[k] && d > today && daysBetween(today, d) <= 7) up.push({ d, kind: 'AMBOSS · new', text: `${l.name} (${k === 0 ? `${n}-day` : `${Math.round(n / 7)}-week`} check)` });
+            const d = fuDate(l, k), own = !!(l.fuDates || {})[k];
+            if (!(l.fu || [])[k] && d > today && (own || daysBetween(today, d) <= 7)) up.push({ d, own, key: `fu|${l.id}|${k}`, kind: 'AMBOSS · new', text: `${l.name} (${fuName(k)})` });
         });
     });
+    up.push(...dailyLater(loadDb(), today));
     up.sort((a, b) => a.d.localeCompare(b.d) || a.text.localeCompare(b.text));
-    $('quizComing').innerHTML = up.length ? `<div class="qt-coming"><span class="res-title">Next 7 days</span><ul>${up.map(x => `<li><b>${escHtml(relDate(x.d))}</b> · ${x.kind} · ${escHtml(x.text)}</li>`).join('')}</ul>
-        <span class="muted">Lecture quizzes may slide a day or two when more than ${quizSettings().max} fall on the same day.</span></div>` : '';
+    $('quizComing').innerHTML = up.length ? `<div class="qt-coming"><span class="res-title">Next 7 days, and later dates you set</span>${up.map(laterRow).join('')}
+        <span class="muted">Lecture quizzes may slide a day or two when more than ${quizSettings().max} fall on the same day, unless you set the date yourself.</span></div>` : '';
 
     // every lecture's Gemini quizzes
     const withQ = lectures.filter(l => quizOn(l) || quizPanelId === l.id).sort((a, b) => (quizPaused(a) - quizPaused(b)) || b.date.localeCompare(a.date) || a.name.localeCompare(b.name));   // lectures with quizzes off go last
@@ -10236,6 +10370,10 @@ const WEAK_QUESTIONS = 10;       // questions in the weak-area AMBOSS session
 const NEW_QUESTIONS = 10;        // most questions in the AMBOSS follow-up on recent lectures
 const WEAK_BELOW = 0.85;          // weak-area AMBOSS only for lectures/areas below this retention
 const FOLLOW_UP_DAYS = [3, 14];   // AMBOSS questions this many days after a lecture (Gemini quizzes default to days 1 and 7, so each lecture is quizzed at ~1, 3, 7, 14)
+const fuDate = (l, k) => (l.fuDates || {})[k] || addDays(l.watched, FOLLOW_UP_DAYS[k]);   // the day you set, or the usual one
+const fuName = k => k === 0 ? `${FOLLOW_UP_DAYS[0]}-day check` : `${Math.round(FOLLOW_UP_DAYS[k] / 7)}-week check`;
+// The checks due by today and not done yet: [{ l, k }]
+const fuOpen = (lectures, today) => lectures.filter(l => l.watched && !quizPaused(l)).flatMap(l => FOLLOW_UP_DAYS.map((n, k) => ({ l, k })).filter(({ k }) => fuDate(l, k) <= today && !(l.fu || [])[k]));
 const dayNumber = key => Math.floor(Date.parse(key + 'T00:00:00Z') / 864e5);
 // Random reviews: on about 1 in 3 days, the "recent lectures" AMBOSS session also takes a random lecture, however well you know it,
 // so strong material gets checked too. The weak-area session never does: random practice has its own row (see "daily random practice").
@@ -10284,7 +10422,7 @@ function pickMix(db, lectures, today, avoid) {
     const kept = e.mixKind === 'lecture' && lectures.find(l => l.id === e.mixLec);
     if (kept && hasMixVideos(kept)) return { kind: 'lecture', lec: kept, n: 1 };
     if (!e.mixKind && withCards.length && dayRand(today, 'mix') < MIX_CARDS_CHANCE) return cards;
-    const recent = new Set(Object.entries(db.todayLog || {}).filter(([d, x]) => d < today && daysBetween(d, today) <= MIX_REST && x && x.mixLec).map(([, x]) => x.mixLec));
+    const recent = new Set(Object.entries(db.todayLog || {}).filter(([d, x]) => x && x.mixLec && (d < today ? daysBetween(d, today) <= MIX_REST : d > today && x.mixFrom)).map(([, x]) => x.mixLec));
     const pool = all.filter(hasMixVideos);
     const from = [pool.filter(l => !avoid.has(l.id) && !recent.has(l.id)), pool.filter(l => !recent.has(l.id)), pool].find(x => x.length);
     if (from) return { kind: 'lecture', lec: from[Math.floor(dayRand(today, 'mix-pick') * from.length)], n: from.length };
@@ -10580,7 +10718,9 @@ const removeTask = id => setTask(id, db => { db.tasks = db.tasks.filter(x => x.i
 $('taskForm').addEventListener('submit', addTask);
 $('taskDate').value = todayKey();
 
-function todayRow({ kicker, title, detail = '', done = false, manual = null, actions = '', check = '' }) {
+// due: the row's date box (left out once it's done)
+function todayRow({ kicker, title, detail = '', done = false, manual = null, actions = '', check = '', due = '' }) {
+    if (due && !done) detail = due + detail;
     const box = check || (manual
         ? `<input type="checkbox" data-today="${manual}" ${done ? 'checked' : ''} aria-label="Mark done">`
         : `<input type="checkbox" ${done ? 'checked' : ''} disabled aria-label="${done ? 'Done' : 'Not done yet'}" title="Ticks itself off from Anki">`);
@@ -10647,20 +10787,32 @@ function renderToday() {
     }
 
     // 2. Lectures due today (and unfinished overdue ones): the video and a practice quiz
-    const lecs = lectures.filter(l => l.date <= today && (!lecDone(l) || LEC_PARTS.some(([k]) => l[k] === today) || lecSketchy(l).some(s => skDone(s) === today) || lecBnbList(l).some(v => bnbDone(v) === today)))
-        .sort((a, b) => ((b.date === today) - (a.date === today)) || a.date.localeCompare(b.date) || a.name.localeCompare(b.name, undefined, { numeric: true }));
+    // A row you moved to a later day stays off Today until then; the lecture's other rows stay.
+    const shownParts = new Map(lectures.map(l => [l.id, lecParts(l, today).filter(([p]) => partDue(l, p) <= today)]));
+    const lecDay = l => { const ps = shownParts.get(l.id), o = ps.filter(([, d]) => !d); return (o.length ? o : ps).map(([p]) => partDue(l, p)).sort()[0]; };
+    const lecs = lectures.filter(l => shownParts.get(l.id).some(([, d, now]) => !d || now))
+        .sort((a, b) => ((lecDay(b) === today) - (lecDay(a) === today)) || lecDay(a).localeCompare(lecDay(b)) || a.name.localeCompare(b.name, undefined, { numeric: true }));
+    // a lesson or video that's in a row you moved doesn't pop up under another lecture meanwhile
+    const heldBack = new Set();
+    lectures.forEach(l => {
+        if (partOwn(l, 'sketchy') > today) lecSketchy(l).forEach(x => heldBack.add(x.key));
+        if (partOwn(l, 'bnb') > today) lecBnbTodo(l).forEach(v => heldBack.add(`bnb:${v.id}`));
+    });
     const LEC_MAX = 8, skToday = new Set(), bnbToday = new Set();
     lecs.slice(0, LEC_MAX).forEach(l => {
-        const late = l.date < today ? `<span class="${lecDone(l) ? '' : 'stuck'}">${daysBetween(l.date, today)}d overdue</span> · ` : '';
+        const lateOf = (p, d) => { const on = partDue(l, p); return on < today ? `<span class="${d ? '' : 'stuck'}">${daysBetween(on, today)}d overdue</span> · ` : ''; };
+        const has = p => shownParts.get(l.id).some(([x]) => x === p);
+        const dueOf = p => dueInput(`part|${l.id}|${p}`, partDue(l, p), { own: !!partOwn(l, p), what: `${partLabel(l, p)}, ${l.name}` });
         const u = safeUrl(l.url) || topVideoUrl(l, db), picks = pickedNotes(l);
         const hasCards = lecHasCards(l);
         const cardsMode = hasCards;   // lectures with picked cards: the first row is their cards; you unsuspend them and tick the row yourself
         LEC_PARTS.forEach(([part, label0]) => {
+            if (!has(part)) return;
             const label = part === 'watched' && cardsMode ? 'B&B cards' : label0;
             const d = !!l[part];
             count(d);
             log.push({ k: part === 'watched' ? (cardsMode ? 'cards' : 'watch') : 'quiz', t: part === 'watched' ? l.name : `${label} · ${l.name}`, d, lec: l.id, p: part });
-            let detail = late + escHtml(l.type || '');
+            let detail = lateOf(part, d) + escHtml(l.type || '');
             if (part === 'watched' && cardsMode) {
                 const waiting = pendingNotes(l).length, toAdd = pendingAdds(l).length;
                 detail += (picks.length ? ` · ${picks.length.toLocaleString()} notes picked` : '')
@@ -10674,6 +10826,7 @@ function renderToday() {
                 title: escHtml(l.name),
                 detail,
                 done: d,
+                due: dueOf(part),
                 check: `<input type="checkbox" data-lec="${escHtml(l.id)}" data-part="${part}" ${d ? 'checked' : ''} aria-label="Mark ${escHtml(label)} done">`,
                 actions: part !== 'watched' ? '' : (u ? `<a class="btn-small" href="${escHtml(u)}" target="_blank" rel="noopener noreferrer">Watch</a>` : '')
                     + (cardsRow && hasPending(l) ? `<button class="btn-small btn-go" data-act="lec-unsuspend" data-id="${escHtml(l.id)}" ${connected ? 'title="Unsuspend this lecture’s picked cards in Anki"' : 'disabled title="Open Anki on this computer"'}>Unsuspend</button>` : '')
@@ -10681,7 +10834,7 @@ function renderToday() {
             }));
         });
         // its Sketchy lessons: one row, with the lessons folded under it (a lesson you watched for another lecture is already ticked)
-        const skl = lecSketchy(l).filter(s => !skToday.has(s.key));
+        const skl = !has('sketchy') ? [] : lecSketchy(l).filter(s => !skToday.has(s.key) && (partOwn(l, 'sketchy') || !heldBack.has(s.key)));
         skl.forEach(s => skToday.add(s.key));
         if (skl.length) {
             const nDone = skl.filter(skDone).length, d = nDone === skl.length, keys = skl.map(s => s.key);
@@ -10694,15 +10847,16 @@ function renderToday() {
             rows.push(todayRow({
                 kicker: 'Sketchy',
                 title: one ? escHtml(one.title) : escHtml(l.name),
-                detail: one ? `${late}${escHtml(one.unit)} › ${escHtml(one.chapter)} · ${one.min} min · for ${escHtml(l.name)}${skDone(one) && skDone(one) < today ? ` · watched ${fmtDay(skDone(one))}` : ''}`
-                    : `${late}${nDone} of ${skl.length} lessons watched · ${skl.reduce((a, s) => a + s.min, 0)} min<details class="lec-guide lec-more" data-more-id="${escHtml(moreKey)}" ${openMore.has(moreKey) ? 'open' : ''}><summary>Lessons</summary>${list}</details>`,
+                detail: one ? `${lateOf('sketchy', d)}${escHtml(one.unit)} › ${escHtml(one.chapter)} · ${one.min} min · for ${escHtml(l.name)}${skDone(one) && skDone(one) < today ? ` · watched ${fmtDay(skDone(one))}` : ''}`
+                    : `${lateOf('sketchy', d)}${nDone} of ${skl.length} lessons watched · ${skl.reduce((a, s) => a + s.min, 0)} min<details class="lec-guide lec-more" data-more-id="${escHtml(moreKey)}" ${openMore.has(moreKey) ? 'open' : ''}><summary>Lessons</summary>${list}</details>`,
                 done: d,
+                due: dueOf('sketchy'),
                 check: `<input type="checkbox" data-sk-done="${escHtml(keys.join(','))}" ${d ? 'checked' : ''} aria-label="Mark ${one ? escHtml(one.title) : 'all these lessons'} watched">`,
                 actions: one ? `<a class="btn-small" href="${escHtml(one.url)}" target="_blank" rel="noopener noreferrer">Watch</a><button class="btn-small" data-act="sk-del" data-where="today" data-id="${escHtml(l.id)}" data-sk="${one.id}" title="Remove this Sketchy lesson from the lecture">✕</button>` : ''
             }));
         }
         // its own B&B videos: one row, like Sketchy's; tick each one, or ✕ the ones you won't watch
-        const bl = lecBnbTodo(l).filter(v => !bnbToday.has(v.id));
+        const bl = !has('bnb') ? [] : lecBnbTodo(l).filter(v => !bnbToday.has(v.id) && (partOwn(l, 'bnb') || !heldBack.has(`bnb:${v.id}`)));
         bl.forEach(v => bnbToday.add(v.id));
         if (bl.length) {
             const nDone = bl.filter(bnbDone).length, d = nDone === bl.length, keys = bl.map(v => `bnb:${v.id}`);
@@ -10715,9 +10869,10 @@ function renderToday() {
             rows.push(todayRow({
                 kicker: 'B&B',
                 title: one ? escHtml(one.title) : escHtml(l.name),
-                detail: one ? `${late}${escHtml(one.cat)} › ${escHtml(one.sub)}${one.q ? ` · ${one.q} quiz questions` : ''} · for ${escHtml(l.name)}${bnbDone(one) && bnbDone(one) < today ? ` · watched ${fmtDay(bnbDone(one))}` : ''}`
-                    : `${late}${nDone} of ${bl.length} videos watched<details class="lec-guide lec-more" data-more-id="${escHtml(moreKey)}" ${openMore.has(moreKey) ? 'open' : ''}><summary>Videos</summary>${list}</details>`,
+                detail: one ? `${lateOf('bnb', d)}${escHtml(one.cat)} › ${escHtml(one.sub)}${one.q ? ` · ${one.q} quiz questions` : ''} · for ${escHtml(l.name)}${bnbDone(one) && bnbDone(one) < today ? ` · watched ${fmtDay(bnbDone(one))}` : ''}`
+                    : `${lateOf('bnb', d)}${nDone} of ${bl.length} videos watched<details class="lec-guide lec-more" data-more-id="${escHtml(moreKey)}" ${openMore.has(moreKey) ? 'open' : ''}><summary>Videos</summary>${list}</details>`,
                 done: d,
+                due: dueOf('bnb'),
                 check: `<input type="checkbox" data-vid-done="${escHtml(keys.join(','))}" ${d ? 'checked' : ''} aria-label="Mark ${one ? escHtml(one.title) : 'all these videos'} watched">`,
                 actions: one ? `<a class="btn-small" href="${escHtml(bnbUrl(one))}" target="_blank" rel="noopener noreferrer">Watch</a><button class="btn-small" ${del(one)} title="Remove this B&amp;B video from the lecture">✕</button>` : ''
             }));
@@ -10739,6 +10894,7 @@ function renderToday() {
                 + (early ? ` <span class="muted">· optional, due ${escHtml(relDate(due))}</span>` : ''),
             detail: `${escHtml(l.type || '')} · ${quizStatus(l, k)}`,
             done: d,
+            due: dueInput(`quiz|${l.id}|${k}`, due, { own: !!(l.quizDates || {})[k], what: `${l.name} quiz ${k + 1}` }),
             check: `<input type="checkbox" ${d ? 'checked' : ''} disabled aria-label="${d ? 'Done' : 'Not done yet'}" title="Ticks itself off when you finish the quiz">`,
             actions: (ready ? `<button class="btn-small" data-act="quiz-open" data-id="${escHtml(l.id)}" data-k="${k}">${d ? 'Review' : (r.ans || []).some(Boolean) ? 'Resume' : 'Start'}</button>` : '')
                 + (d ? '' : `<button class="btn-small" data-act="quiz-pause" data-id="${escHtml(l.id)}" data-off="1" title="Turn off quizzes and AMBOSS checks for this lecture (turn them back on in the Quizzes tab)">Stop</button>`)
@@ -10755,7 +10911,7 @@ function renderToday() {
         if (!l.watched || quizPaused(l)) return;   // quizzes turned off: no AMBOSS checks either
         const fu = l.fu || [];
         FOLLOW_UP_DAYS.forEach((n, k) => {
-            if (addDays(l.watched, n) > today) return;
+            if (fuDate(l, k) > today) return;
             if (!fu[k]) fuDue.push({ l, k }); else if (fu[k] === today) fuToday.push({ l, k });
         });
     });
@@ -10786,6 +10942,7 @@ function renderToday() {
                 ? bnbAlt(bnbParts.length > 1 ? bnbParts.map(x => `<div>${x}</div>`).join('') : bnbParts[0])
                 : `<div class="today-alt">Prefer B&amp;B? No B&amp;B videos found for ${fuList.length === 1 ? 'this lecture' : 'these lectures'}; add them under the lecture's third-party resources or B&amp;B link.</div>`),
             done: d, manual: 'new',
+            due: dueInput('fu|*', d ? '' : fuDue.map(x => fuDate(x.l, x.k)).sort()[0], { what: 'these AMBOSS checks' }),
             actions: hasCards ? `<button class="btn-small" data-act="today-amboss-new" ${connected ? '' : 'disabled title="Open Anki on this computer"'}>Open cards</button>` : ''
         }));
     }
@@ -10802,8 +10959,10 @@ function renderToday() {
     const tlog = db.todayLog || {};
     const tEntry = tlog[today] || {};
     // today's pick sticks for the day (once you've ticked it off, even if it has left the weak pool since)
-    const saved = tEntry.weakPath && (tEntry.weak ? areas : pool).find(a => a.path === tEntry.weakPath);
-    const area = saved || pickWeakArea(pool, tlog, today);
+    const saved = tEntry.weakPath && (tEntry.weak || tEntry.weakFrom ? areas : pool).find(a => a.path === tEntry.weakPath);
+    const planned = new Set(Object.entries(tlog).filter(([d, e]) => d > today && e && e.weakFrom).map(([, e]) => e.weakPath));   // sessions you moved to a later day
+    const unplanned = pool.filter(a => !planned.has(a.path));
+    const area = tEntry.weakTo ? null : saved || pickWeakArea(unplanned.length ? unplanned : pool, tlog, today);
     const what = useLec ? 'lecture' : 'area';
     if (area) {
         const weakLec = useLec ? lectures.find(l => l.id === area.lecId) : null;
@@ -10829,17 +10988,17 @@ function renderToday() {
                 lastDone ? `last practiced ${daysBetween(lastDone, today)}d ago` : 'not practiced here lately'].join(' · ')
                 + `<div class="today-alt">${weakBankDetail(ch, weakLec)}</div>`
                 + `<div class="today-alt">${others.length ? `Switch today to: ${others.map(b => `<button class="link-btn" data-act="weak-bank" data-bank="${b.id}">${escHtml(b.name)}</button>`).join(' · ')} · ` : ''}<button class="link-btn" data-act="open-banks">Choose your question banks</button></div>`,
-            done: d, manual: 'weak',
+            done: d, manual: 'weak', due: dueInput(`weak|${today}`, today, { what: 'the weak-area questions' }),
             actions: `<button class="btn-small" data-act="weak-open" ${connected ? '' : 'disabled title="Open Anki on this computer"'}>Open cards</button>`
         }));
-    } else if (areas.length) {
+    } else if (areas.length && !tEntry.weakTo) {
         weakNote = `No weak-area questions today: every ${what} with enough reviews is at or above ${pct(WEAK_BELOW)} retention.`;
     }
 
     // 4b. Daily random practice: AMBOSS on random lecture cards, or Bootcamp / B&B / AMBOSS on a random lecture (quizzes off or not)
     const onToday = new Set(fuList.map(x => x.l.id));
     if (area && area.lecId) onToday.add(area.lecId);
-    const mix = pickMix(db, lectures, today, onToday);
+    const mix = ((db.todayLog || {})[today] || {}).mixTo ? null : pickMix(db, lectures, today, onToday);   // moved to a later day: none today
     if (mix) {
         const e0 = (db.todayLog || {})[today] || {}, mixLec = mix.lec ? mix.lec.id : null;
         if (e0.mixKind !== mix.kind || (e0.mixLec || null) !== mixLec) {
@@ -10875,7 +11034,7 @@ function renderToday() {
         }
         count(d);
         note('mix', plain, d);
-        qpush(d, todayRow({ kicker, title, detail, done: d, manual: 'mix', actions }));
+        qpush(d, todayRow({ kicker, title, detail, done: d, manual: 'mix', actions, due: dueInput(`mix|${today}`, today, { what: 'the random practice' }) }));
     }
 
     renderQuizTab({ rows: quizRows, due: quizCount.due, done: quizCount.done, qq, lectures, today });
@@ -10893,11 +11052,11 @@ function renderToday() {
                 title: escHtml(t.text),
                 detail: t.date < today ? `<span class="${d ? '' : 'stuck'}">${daysBetween(t.date, today)}d overdue</span>` : '',
                 done: d,
+                due: dueInput(`task|${t.id}`, t.date, { what: t.text }),
                 check: `<input type="checkbox" data-task="${escHtml(t.id)}" ${d ? 'checked' : ''} aria-label="Mark done">`,
                 actions: `<button class="btn-small" data-act="task-remove" data-id="${escHtml(t.id)}" title="Remove this task" aria-label="Remove task">✕</button>`
             }));
         });
-    const laterTasks = tasks.filter(t => t.date > today && !t.done).sort((a, b) => a.date.localeCompare(b.date));
 
     const extras = [];
     const nl = newLeechCount();
@@ -10907,13 +11066,12 @@ function renderToday() {
     extras.push(...quizHeldNotes(qq));
     if (qq.waiting) extras.push(`${qq.waiting} more lecture quiz${qq.waiting === 1 ? '' : 'zes'} waiting; ${qq.waiting === 1 ? 'it shows' : 'they show'} on the next days, a few at a time.`);
     if (moreLecs > 0) extras.push(`${moreLecs} more lecture${moreLecs === 1 ? '' : 's'} due; they’ll show here as you finish these.`);
-    if (laterTasks.length) extras.push(`Your tasks for later: ${laterTasks.slice(0, 6).map(t => `<span class="task-later">${escHtml(t.text)} <span class="muted">(${escHtml(relDate(t.date))})</span><button class="link-btn" data-act="task-remove" data-id="${escHtml(t.id)}" aria-label="Remove task">✕</button></span>`).join('')}${laterTasks.length > 6 ? ` +${laterTasks.length - 6} more` : ''}`);
     if (tmrLecs.length) extras.push(`Tomorrow: ${escHtml(tmrLecs.map(l => l.name).join(', '))}. Previewing before the lecture helps it stick.`);
     if (rows.some(r => r.includes('Open cards'))) extras.push('“Open cards” shows them in Anki’s Browse window: select all, then Start Qbank Session (AMBOSS add-on).');
 
     $('todayDate').textContent = new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
     $('todaySummary').textContent = `${done} of ${total} done`;
-    $('todayList').innerHTML = rows.join('') + (extras.length ? `<div class="today-foot">${extras.join('<br>')}</div>` : '');
+    $('todayList').innerHTML = rows.join('') + laterHtml(db, lectures, today) + (extras.length ? `<div class="today-foot">${extras.join('<br>')}</div>` : '');
 
     // Save today's list to the history (only when something changed)
     const entry = { total, done, rows: log, reviews: st ? { due: st.due, done: st.done } : null };
@@ -10942,7 +11100,7 @@ function toggleToday(kind, on) {
             if (!l.watched || quizPaused(l)) return;
             const fu = (l.fu || []).slice();
             FOLLOW_UP_DAYS.forEach((n, k) => {
-                if (addDays(l.watched, n) > today) return;
+                if (fuDate(l, k) > today) return;
                 if (on && !fu[k]) fu[k] = today;
                 if (!on && fu[k] === today) fu[k] = null;
             });
@@ -10956,7 +11114,7 @@ function toggleToday(kind, on) {
 
 function openNewVideoCards() {
     const today = todayKey(), all = lectureList(loadDb());
-    const due = all.filter(l => l.watched && !quizPaused(l) && FOLLOW_UP_DAYS.some((n, k) => addDays(l.watched, n) <= today && !(l.fu || [])[k]));
+    const due = all.filter(l => l.watched && !quizPaused(l) && FOLLOW_UP_DAYS.some((n, k) => fuDate(l, k) <= today && !(l.fu || [])[k]));
     const shown = due.length ? due : all.filter(l => (l.fu || []).includes(today));   // all checked off today: the same set as the row
     const extra = shown.length ? randomReviewLecture(all, new Set(shown.map(l => l.id)), today) : null;
     openLectureCards(extra ? [...shown, extra] : shown);
@@ -11536,6 +11694,9 @@ document.addEventListener('click', e => {
         }
         case 'lec-remove':
             removeLecture(el.dataset.id);
+            break;
+        case 'due-reset':
+            setDue(el.dataset.dueKey, '');
             break;
         case 'task-remove':
             removeTask(el.dataset.id);
