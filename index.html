@@ -454,7 +454,7 @@
     <header>
         <div>
             <h1 style="margin:0; font-size: 1.8em;">Study Tracker</h1>
-            <div style="font-size: 0.75em; color: #a0aec0; margin-top: 2px;">Version: Dec 23 · Change due dates right on Today and Quizzes</div>
+            <div style="font-size: 0.75em; color: #a0aec0; margin-top: 2px;">Version: Dec 23 · Change due dates; much faster clicks</div>
             <div id="syncStatus" style="font-size: 0.85em; font-weight: bold; color: #e53e3e; margin-top: 4px;">Sync: Offline</div>
             <div id="ankiStatus" style="font-size: 0.85em; font-weight: bold; color: #a0aec0; margin-top: 2px;">Anki: not connected</div>
         </div>
@@ -941,14 +941,18 @@ const dbChannel = (() => { try { return new BroadcastChannel('teach_program_db')
 function loadDb() {
     try { return JSON.parse(dbText) || {}; } catch { return {}; }
 }
+// The same data, parsed once per change and shared: for code that only reads. Never change or save what it returns (use loadDb for that).
+let peekObj = null;   // dropped whenever dbText changes
+const peekDb = () => peekObj || (peekObj = loadDb());
 function saveDb(db, push = true) {
     dbText = JSON.stringify(db);
+    peekObj = null;
     persistDb();
     if (dbChannel) { try { dbChannel.postMessage(dbText); } catch {} }   // other tabs of this page see the change
     skDoneCache = null; vdCache = null;
     if (push) queuePush();
 }
-if (dbChannel) dbChannel.onmessage = e => { if (typeof e.data === 'string') { dbText = e.data; skDoneCache = null; vdCache = null; } };
+if (dbChannel) dbChannel.onmessage = e => { if (typeof e.data === 'string') { dbText = e.data; peekObj = null; skDoneCache = null; vdCache = null; } };
 function dbOpenConn() {
     if (!dbConn) dbConn = new Promise((ok, no) => {
         const r = indexedDB.open('study_tracker_files', 1);
@@ -1050,8 +1054,15 @@ async function pullFromGitHub() {
 let pushTimer = null, pushing = false, pushAgain = false;
 function queuePush() { clearTimeout(pushTimer); pushTimer = setTimeout(pushToGitHub, 800); }
 
+// Base64 without holding up the page (the data can be several MB)
+const b64encodeAsync = text => new Promise((ok, no) => {
+    const r = new FileReader();
+    r.onload = () => ok(r.result.slice(r.result.indexOf(',') + 1));
+    r.onerror = () => no(r.error);
+    r.readAsDataURL(new Blob([text]));
+});
 async function putDb(gh) {
-    const body = { message: 'Study tracker update', content: b64encode(JSON.stringify(loadDb())) };
+    const body = { message: 'Study tracker update', content: await b64encodeAsync(dbText) };
     if (currentFileSha) body.sha = currentFileSha;
     const res = await fetch(gh.url, { method: 'PUT', headers: { ...gh.headers, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     if (res.ok) { currentFileSha = (await res.json()).content.sha; return true; }
@@ -1877,19 +1888,24 @@ const BNB_SITE = 'https://boardsbeyond.mheducation.com';   // B&B's address sinc
 const bnbUrl = v => BNB_SITE + '/video/step-1-p/' + encodeURIComponent(v.slug).replace(/%2C/g, ',').replace(/%27/g, "'");
 const BNB_CUSTOM_QUIZ = BNB_SITE + '/create-custom-quiz';
 const ROMAN = { i: '1', ii: '2', iii: '3', iv: '4', v: '5' };
-const normTitle = s => String(s).toLowerCase().replace(/['’]/g, '').replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').replace(/\b(iv|v|iii|ii|i)\b/g, m => ROMAN[m]).replace(/\s+/g, ' ').trim();
+const normTitleRaw = s => String(s).toLowerCase().replace(/['’]/g, '').replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').replace(/\b(iv|v|iii|ii|i)\b/g, m => ROMAN[m]).replace(/\s+/g, ' ').trim();
+// Remembers what it worked out for each short text (titles and labels come up again and again); long texts aren't kept
+const remember = (fn, max = 20000) => { const m = new Map(); return s => { s = String(s); if (s.length > 200) return fn(s); let r = m.get(s); if (r === undefined) { if (m.size >= max) m.clear(); m.set(s, r = fn(s)); } return r; }; };
+const normTitle = remember(normTitleRaw);
 const TITLE_STOP = new Set(['and', 'the', 'of', 'in', 'to', 'a', 'an', 'other', 'basics', 'principles', 'pathway', 'clinical', 'implications', 'overview', 'part', 'introduction', 'intro', 'review', 'summary', 'disorders', 'disorder', 'drugs', 'diseases', 'disease', 'general', 'topics', '1', '2', '3', '4']);
 const titleTokens = s => normTitle(s).split(' ').filter(w => w && !TITLE_STOP.has(w)).map(w => w.length > 3 && /s$/.test(w) && !/(ss|us|is)$/.test(w) ? w.slice(0, -1) : w);
 // Two names' word overlap: shared words / all words. Words match on their first 6 letters (thyroid/thyroidal), roman numerals and
 // trailing "1/2/3" are ignored; also says whether one name's words all appear in the other's
+const nameParts = remember(s => {
+    const t = s.replace(/\([^)]*\)/g, ' ');   // “(Potassium Channel Blockers)” is a subtitle
+    return { words: [...new Set(titleTokens(t))].filter(w => !/^\d$/.test(w)), nums: normTitle(t).split(' ').filter(w => /^\d$/.test(w)).join(',') };
+});
 function nameOverlap(a, b) {
-    a = String(a).replace(/\([^)]*\)/g, ' '); b = String(b).replace(/\([^)]*\)/g, ' ');   // “(Potassium Channel Blockers)” is a subtitle
-    const ta = [...new Set(titleTokens(a))].filter(w => !/^\d$/.test(w)), tb = [...new Set(titleTokens(b))].filter(w => !/^\d$/.test(w));
+    const pa = nameParts(a), pb = nameParts(b), ta = pa.words, tb = pb.words;
     if (!ta.length || !tb.length) return { score: 0, inter: 0 };
     const same = (x, y) => x === y || (x.length >= 6 && y.length >= 6 && x.slice(0, 6) === y.slice(0, 6));
     const inter = ta.filter(x => tb.some(y => same(x, y))).length;
-    const nums = t => normTitle(t).split(' ').filter(w => /^\d$/.test(w)).join(',');
-    const clash = nums(a) && nums(b) && nums(a) !== nums(b);   // Class III vs Class I, Part 1 vs Part 2
+    const clash = pa.nums && pb.nums && pa.nums !== pb.nums;   // Class III vs Class I, Part 1 vs Part 2
     return { score: (inter / (ta.length + tb.length - inter)) * (clash ? 0.3 : 1), inter, aInB: inter === ta.length, bInA: inter === tb.length, na: ta.length, nb: tb.length };
 }
 // AnKing B&B tag groups (Cardio, Neuro, GI…) -> B&B Step 1 category, and each category's page
@@ -1916,8 +1932,8 @@ function bnbTitles() {
     return bnbIndex;
 }
 // The catalog video for a B&B video name (from an AnKing tag, your resource guide, or a lecture): exact name first, then closest words
-function bnbMatch(name) {
-    if (!name) return null;
+const bnbMatch = name => name ? bnbMatchOf(name) : null;
+const bnbMatchOf = remember(name => {
     const n = normTitle(lastSeg(String(name)));
     if (bnbTitles().has(n)) return bnbTitles().get(n);
     const leaf = lastSeg(String(name)), cat = bnbCatOf(name);
@@ -1931,7 +1947,7 @@ function bnbMatch(name) {
         if (ok && score >= 0.5 && (!best || score > best.score)) best = { v, score };
     });
     return best ? best.v : null;
-}
+});
 // B&B videos whose titles come up in a lecture's slides and quizzes (each word of the title has to appear; the whole title counts most)
 function bnbVideosInText(text, max = 8) { return videosInText(BNB_CATALOG, text, max); }
 function videosInText(catalog, text, max = 8) {
@@ -1956,7 +1972,8 @@ function videosInText(catalog, text, max = 8) {
     });
     return out.sort((a, b) => b[1] - a[1]).slice(0, max);
 }
-const bnbById = id => BNB_CATALOG.find(v => v.id === id);
+const bnbIds = new Map(BNB_CATALOG.map(v => [v.id, v]));
+const bnbById = id => bnbIds.get(id);
 // A B&B video named in a lecture file ("bnb": [...]): "Category › Sub-category › Title", just the title, or its address. Exact names only, so a typo is reported instead of guessed.
 function bnbByName(name) {
     const t = String(name || '').trim(), slug = (/\/video\/[^/]+\/([^/?#]+)/i.exec(t) || [])[1];
@@ -4642,7 +4659,7 @@ function knownVideoUrls(db) {
     urlIndex = { at: Date.now(), map };
     return map;
 }
-function videoLink(id, label, db = loadDb()) {
+function videoLink(id, label, db = peekDb()) {
     const k = vidKey(id, label);
     if (safeUrl((db.videoLinks || {})[k])) return db.videoLinks[k];
     if (id === 'bnb') { const v = bnbMatch(label); if (v) return bnbUrl(v); }   // straight to the video page; its quiz is one click away
@@ -4650,7 +4667,7 @@ function videoLink(id, label, db = loadDb()) {
     return safeUrl((db.videoLinksAuto || {})[k]) || (id === 'bnb' ? safeUrl(knownVideoUrls(db)[lastSeg(label).toLowerCase()]) || bnbCatUrl(bnbCatOf(label)) : '');   // no single video: its B&B category page
 }
 // A video's name: a link when the address is known, else a site search; ✎ saves or changes its address
-function videoHtml(id, label, { db = loadDb(), edit = true, count = null } = {}) {
+function videoHtml(id, label, { db = peekDb(), edit = true, count = null } = {}) {
     const name = lastSeg(label), url = videoLink(id, label, db);
     const bv = id === 'bnb' ? bnbMatch(label) : null, cv = id === 'bootcamp' ? bcMatch(label) : null;
     const tip = bv ? `B&B: ${bv.cat} › ${bv.sub} › ${bv.title} · ${bv.q} quiz question${bv.q === 1 ? '' : 's'} (Take Video Quiz is on the video page)`
@@ -5115,12 +5132,12 @@ function timeAgo(iso) {
     return `${Math.round(h / 24)} d ago`;
 }
 const prioLabel = { P1: 'P1 - High Priority', P2: 'P2 - Medium', P3: 'P3 - Low Priority', new: 'Collecting reviews' };
-const getSnap = () => loadDb().ankiSnapshot;   // subject (AnKing tag / subdeck) stats
+const getSnap = () => peekDb().ankiSnapshot;   // subject (AnKing tag / subdeck) stats
 // Priority and the Notebook show either lectures (default) or AnKing subjects
 let prioView = 'lecture';
 try { prioView = localStorage.getItem('prio_view') === 'subject' ? 'subject' : 'lecture'; } catch {}
-const viewSnap = () => { const db = loadDb(); return prioView === 'lecture' ? db.lectureSnapshot : db.ankiSnapshot; };
-const snapHistory = snap => !snap ? null : snap.kind === 'lecture' ? (loadDb().history || {}).lectures : historyFor(snap.settings);
+const viewSnap = () => { const db = peekDb(); return prioView === 'lecture' ? db.lectureSnapshot : db.ankiSnapshot; };
+const snapHistory = snap => !snap ? null : snap.kind === 'lecture' ? (peekDb().history || {}).lectures : historyFor(snap.settings);
 function setPrioView(v) {
     prioView = v === 'subject' ? 'subject' : 'lecture';
     try { localStorage.setItem('prio_view', prioView); } catch {}
@@ -5353,7 +5370,7 @@ function resourcesHtml(a, i) {
         </div>${otherBanksHtml(a, i)}`;
 }
 function otherBanksHtml(a, i) {
-    const b = a.banks || {}, db = loadDb();
+    const b = a.banks || {}, db = peekDb();
     const rows = ['bnb', 'bootcamp', 'scholarrx'].filter(id => (b[id] || []).length).map(id =>
         `<div class="res-item"><span><b>${escHtml(VIDEO_RESOURCES.find(r => r.id === id).name)}</b> · ${b[id].slice(0, 6).map(x => videoHtml(id, x[0], { db, count: x[1] })).join(', ')}${id === 'bootcamp' ? (h => h ? ' · ' + h : '')(bcTestHint(b[id].slice(0, 6).map(x => bcMatch(x[0])))) : ''}</span></div>`).join('');
     return rows ? `<div class="res-block"><div class="res-title">Videos these weak cards come from</div>${rows}
@@ -5392,7 +5409,7 @@ function renderNotebook() {
         const days = viewSnap().settings.days;
         const maxScore = Math.max(...currentAreas.map(x => x.score), 0.01);
         const isLec = a.kind === 'lecture';
-        const lecObj = isLec ? lectureList(loadDb()).find(l => l.id === a.lecId) : null;
+        const lecObj = isLec ? lectureList(peekDb()).find(l => l.id === a.lecId) : null;
         const rank = !isLec ? `<span class="area-rank">#${i + 1}</span>` : a.lowData ? '' : `<span class="area-rank">#${currentAreas.filter(x => !x.lowData).indexOf(a) + 1}</span>`;
         html += `
             <div class="area-head">
@@ -5470,7 +5487,7 @@ const LECTURE_TYPES = ['Biochem', 'Genetics', 'Pharm', 'Immuno', 'Path', 'Micro'
 // What Today asks for on a lecture's due date
 const LEC_PARTS = [['watched', 'Watch'], ['practice', 'Practice quiz']];
 // Sketchy lessons you've watched: { "<chapter>/<lesson>": "YYYY-MM-DD" }. One mark per lesson, shared by every lecture that lists it
-const skDoneMap = () => skDoneCache || (skDoneCache = loadDb().sketchyDone || {});
+const skDoneMap = () => skDoneCache || (skDoneCache = peekDb().sketchyDone || {});
 const skDone = s => skDoneMap()[s.key] || null;
 // A lecture's Sketchy checklist: the lessons its lecture file names (or that you set with + / ✕)
 const lecSketchy = l => Array.isArray(l.sketchy) ? l.sketchy.map(id => skById(id)).filter(Boolean) : [];
@@ -5482,7 +5499,7 @@ function toggleSketchyDone(keys, on) {
     renderUpcoming();
 }
 // The B&B videos a lecture names (its file's "bnb" list, or set with ✕ / +): on Today they're a to-do like its Sketchy lessons
-const vidDoneMap = () => vdCache || (vdCache = loadDb().vidDone || {});
+const vidDoneMap = () => vdCache || (vdCache = peekDb().vidDone || {});
 const lecBnbList = l => Array.isArray(l.bnbPicks) ? l.bnbPicks.map(id => bnbById(id)).filter(Boolean) : [];
 const bnbDone = v => vidDoneMap()[`bnb:${v.id}`] || null;
 const BNB_TODO_SINCE = '2026-12-20';   // lectures finished before B&B videos became a to-do stay finished
@@ -5756,14 +5773,14 @@ function toggleLecturePart(id, part, on) {
 
 // "212 of 340 cards started", from the last new-card check
 function startedText(l) {
-    const nc = loadDb().newCards, p = nc && nc.per && nc.per[l.id];
+    const nc = peekDb().newCards, p = nc && nc.per && nc.per[l.id];
     if (!p || !p.total) return '';
     const started = p.total - p.waiting;
     return ` · <span class="${p.waiting ? '' : 'started-all'}">${started === p.total ? `all ${p.total.toLocaleString()} cards started` : `${started.toLocaleString()} of ${p.total.toLocaleString()} cards started`}</span>`;
 }
 // ---------- third-party resource guide (a tab of your class's resource sheet, imported as .json) ----------
 const GUIDE_COLS = [['bnb', 'B&B'], ['sketchy', 'Sketchy'], ['pathoma', 'Pathoma'], ['fa', 'First Aid'], ['other', 'Other'], ['notes', 'Notes']];
-const guideEntries = (db = loadDb()) => Object.values(db.guides || {}).flatMap(g => (g.entries || []).map(x => ({ ...x, id: `${g.name}|${x.name}`, guide: g.name })));
+const guideEntries = (db = peekDb()) => Object.values(db.guides || {}).flatMap(g => (g.entries || []).map(x => ({ ...x, id: `${g.name}|${x.name}`, guide: g.name })));
 const GUIDE_STOP = new Set(['and', 'the', 'of', 'to', 'in', 'a', 'an', 'intro', 'introduction', 'metabolism', 'basics', 'principles', 'part', 'lecture', 'i', 'ii', 'iii', '1', '2', '3']);
 const guideTokens = s => new Set(String(s).toLowerCase().split(/[^a-z0-9]+/).filter(w => w && !GUIDE_STOP.has(w)).map(w => w.length > 3 && w.endsWith('s') && !/(ss|us|is)$/.test(w) ? w.slice(0, -1) : w));
 // The guide entries for a lecture: your pick, else the entries that list it by name, else the closest name match
@@ -6053,7 +6070,7 @@ function customQuizHint(vs) {
 }
 // A lecture's videos and its lecture-file note, folded away under one line ("Videos and notes")
 const openMore = new Set();   // "<where>:<lecture id>" of the ones you opened
-function lecMoreHtml(l, where, db = loadDb()) {
+function lecMoreHtml(l, where, db = peekDb()) {
     const vids = lecVideosHtml(l, where === 'today' ? 3 : 4, db, where === 'today');
     if (!vids && !l.note) return '';
     const key = `${where}:${l.id}`;
@@ -6064,7 +6081,7 @@ document.addEventListener('toggle', e => {
     const d = e.target;
     if (d && d.dataset && d.dataset.moreId) { if (d.open) openMore.add(d.dataset.moreId); else openMore.delete(d.dataset.moreId); }
 }, true);
-function lecVideosHtml(l, max = 4, db = loadDb(), inToday = false) {
+function lecVideosHtml(l, max = 4, db = peekDb(), inToday = false) {
     const vm = l.vidmap || {};
     const parts = ['bnb', 'bootcamp'].filter(kind => !(inToday && kind === 'bnb' && lecBnbTodo(l).length)).map(kind => vidLineHtml(l, kind, max, db)).filter(Boolean);   // on Today, a lecture's own B&B videos get a row of their own
     const sk = lectureSketchy(l);
@@ -6086,7 +6103,7 @@ function lecVideosHtml(l, max = 4, db = loadDb(), inToday = false) {
     return parts.length ? `<div class="lec-vids">Videos · ${parts.join(' · ')}</div>` : '';
 }
 // The address of the video most of a lecture's cards come from, if known (for Watch when the lecture has no link of its own)
-function topVideoUrl(l, db = loadDb()) {
+function topVideoUrl(l, db = peekDb()) {
     const b = lectureBnb(l)[0];
     if (b) { const u = videoLink('bnb', b.label, db); if (u) return u; }
     const c = Array.isArray(l.bcPicks) && lectureBc(l)[0];
@@ -6159,6 +6176,7 @@ function renderUpcoming() {
         renderToday();
         return;
     }
+    const doneRows = () => done.map(l => [lecDoneDay(l), l]).sort((a, b) => b[0].localeCompare(a[0])).map(([, l]) => lecRow(l, 'done', connected)).join('');   // drawn only while that list is open
     const groups = [['due', 'Due now', []], ['soon', 'Next 7 days', []], ['later', 'Later', []]];
     open.forEach(l => { const d = daysUntil(lecNext(l)); groups[d <= 0 ? 0 : d <= 7 ? 1 : 2][2].push(l); });
     let html = '';
@@ -6172,12 +6190,11 @@ function renderUpcoming() {
         </div>`;
     });
     if (done.length) {
-        html += `<details class="up-done" id="upDoneDetails" ${upDoneOpen ? 'open' : ''}><summary>Done (${done.length})</summary>
-            ${[...done].sort((a, b) => lecDoneDay(b).localeCompare(lecDoneDay(a))).map(l => lecRow(l, 'done', connected)).join('')}</details>`;
+        html += `<details class="up-done" id="upDoneDetails" ${upDoneOpen ? 'open' : ''}><summary>Done (${done.length})</summary><div>${upDoneOpen ? doneRows() : ''}</div></details>`;
     }
     box.innerHTML = html;
     const det = $('upDoneDetails');
-    if (det) det.addEventListener('toggle', () => { upDoneOpen = det.open; });
+    if (det) det.addEventListener('toggle', () => { upDoneOpen = det.open; const b = det.lastElementChild; if (det.open && !b.firstChild) b.innerHTML = doneRows(); });
     renderToday();
 }
 
@@ -6185,7 +6202,7 @@ function renderUpcoming() {
 // Unsuspends the notes Claude picked for each lecture (never leeches). Each note is done once;
 // re-suspending cards in Anki afterwards is left alone.
 // Off unless you turn it on: by default the cards wait on Today until you click Unsuspend.
-const autoUnsuspendOn = () => loadDb().autoUnsuspend === true;
+const autoUnsuspendOn = () => peekDb().autoUnsuspend === true;
 let unsuspending = false, unsuspendAgain = null;
 async function unsuspendLectures({ ids = null } = {}) {
     if (!ankiTags) return;
@@ -7038,8 +7055,8 @@ const PDFJS_URL = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf.min
 const PDFJS_WORKER_URL = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf.worker.min.js';
 
 const gemKey = () => { try { return localStorage.getItem(GEM_KEY) || ''; } catch { return ''; } };
-function quizSettings(db = loadDb()) {
-    const q = db.quizSettings || {};
+function quizSettings(db = peekDb()) {
+    const q = { ...(db.quizSettings || {}) };
     if (!q.v && Array.isArray(q.days) && q.days.join(',') === '3,10') q.days = QUIZ_DEFAULTS.days;   // saved before the schedule changed to 1, 7
     const days = Array.isArray(q.days) && q.days.length ? q.days.filter(n => Number.isFinite(n) && n >= 0) : QUIZ_DEFAULTS.days;
     const style = q.style === 'course' ? 'course' : 'step';
@@ -7523,12 +7540,12 @@ function setQuiz(id, fn) {
 // Rounds still needing questions, for lectures whose slides are on this device
 function roundsToBuild() {
     const n = quizSettings().days.length, out = [];
-    lectureList(loadDb()).forEach(l => {
+    lectureList(peekDb()).forEach(l => {
         if (!quizOn(l) || !hasLocalSlides(l) || !l.quiz.auto || quizPaused(l) || (quizSettings().imgs && picsPending(l))) return;
         for (let k = 0; k < n; k++) { const r = l.quiz.rounds[k]; if (!r || !Array.isArray(r.q) || !r.q.length) { if (!(r && r.doneAt)) out.push({ id: l.id, k }); } }
     });
     // extra quizzes you asked for (they don't need the automatic setting)
-    lectureList(loadDb()).forEach(l => {
+    lectureList(peekDb()).forEach(l => {
         if (!quizOn(l) || !hasLocalSlides(l) || (quizSettings().imgs && picsPending(l))) return;
         ((l.quiz && l.quiz.bank) || []).forEach((r, j) => { if (r && r.want && !(Array.isArray(r.q) && r.q.length) && !r.doneAt) out.push({ id: l.id, k: 'b' + j }); });
     });
@@ -7841,7 +7858,7 @@ async function bcFileUnsure(no) {
 }
 function renderBcInbox() {
     if (!$('bcInbox')) return;
-    const lecs = lectureList(loadDb()).filter(l => !quizPaused(l)), named = lecs.filter(l => bcWanted(l).length);
+    const lecs = lectureList(peekDb()).filter(l => !quizPaused(l)), named = lecs.filter(l => bcWanted(l).length);
     const todo = named.map(l => ({ l, miss: bcMissing(l) })).filter(x => x.miss.length).sort((a, b) => a.l.date.localeCompare(b.l.date) || a.l.name.localeCompare(b.l.name));
     const n = new Set(todo.flatMap(x => x.miss)).size, day = d => new Date(d + 'T00:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
     $('bcInboxSummary').textContent = n ? `${n} lesson${n === 1 ? '' : 's'} to add` : named.length ? 'all added' : '';
@@ -8833,7 +8850,7 @@ const LIB_SOURCE_NAMES = { slides: 'Lecture slides and practice quizzes', exam: 
 const libSrcGroup = src => src === 'practice' ? 'slides' : src;
 const EXAM_BATCH = 10;                  // questions per Gemini request
 const EXAM_MAX_Q = 200;                 // most questions in one exam
-const examSettings = (db = loadDb()) => {
+const examSettings = (db = peekDb()) => {
     const s = db.examSettings || {};
     const srcs = Array.isArray(s.srcs) ? s.srcs.filter(k => LIB_SOURCE_NAMES[k]) : Object.keys(LIB_SOURCE_NAMES);
     const saved = s.prompts || { course: s.prompt };   // saved before there were two styles
@@ -9121,7 +9138,7 @@ async function buildExam(id) {
 function examMsg(html, err = false) { const st = $('examStatus'); if (st) { st.innerHTML = html; st.classList.toggle('status-err', err); } }
 function renderExamTab(force = false) {
     if (!$('examCreator')) return;
-    const db = loadDb();
+    const db = peekDb();
     const lecs = lectureList(db).slice().sort((a, b) => (b.date || '').localeCompare(a.date || '') || a.name.localeCompare(b.name));
     const files = examFiles(db);
     const sig = JSON.stringify([lecs.map(l => [l.id, l.name, hasLocalSlides(l)]), files.map(f => [f.id, localExamFiles.has(f.id)]), !!gemKey(), !!examBuilding]);
@@ -9195,7 +9212,7 @@ function examMissingScans() {
 function renderExamList() {
     const box = $('examList');
     if (!box) return;
-    const exams = examList(loadDb());
+    const exams = examList(peekDb());
     const fmt = d => new Date(d).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
     $('examSummary').textContent = exams.length ? `${exams.filter(examReady).length} ready` : '';
     box.innerHTML = exams.length ? `<div class="res-title" style="margin-top:14px;">Your exams</div>` + exams.map(e => {
@@ -9862,13 +9879,13 @@ function creditText(it, how) {
 // It runs after scans and deletions while you're signed in; Restore brings the library back on any computer.
 const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
 const DRIVE_FOLDER = 'Study Tracker picture library';
-const driveFolderName = () => String(loadDb().driveFolderName || '').trim() || DRIVE_FOLDER;
+const driveFolderName = () => String(peekDb().driveFolderName || '').trim() || DRIVE_FOLDER;
 const DRIVE_TAG = "appProperties has { key='studyTrackerLibrary' and value='1' }";   // found by this tag, so moving or renaming the folder in Drive is fine
 const DRIVE_API = 'https://www.googleapis.com/drive/v3/files', DRIVE_UP = 'https://www.googleapis.com/upload/drive/v3/files';
 let driveTok = null;   // { token, exp } for this browser session
 try { const t = JSON.parse(sessionStorage.getItem('drive_tok') || 'null'); if (t && t.exp > Date.now() + 60000) driveTok = t; } catch {}
 let driveNote = { text: '', err: false };
-const driveClientId = () => String(loadDb().driveClientId || '').trim();
+const driveClientId = () => String(peekDb().driveClientId || '').trim();
 const driveOn = () => !!(driveTok && driveTok.exp > Date.now() + 60000);
 const driveState = () => { libMeta.drive = libMeta.drive || { files: {}, gone: [] }; libMeta.drive.files = libMeta.drive.files || {}; libMeta.drive.gone = libMeta.drive.gone || []; return libMeta.drive; };
 const drivePending = () => libMeta ? libMeta.items.filter(it => !driveState().files[it.id]).length : 0;
@@ -10313,6 +10330,7 @@ function renderQuizTab({ rows, due, done, qq, lectures, today }) {
     $('quizBadge').textContent = left;
     $('quizBadge').classList.toggle('hidden', !left);
     $('quizTabSummary').textContent = due ? `${done} of ${due} done` : '';
+    if ($('viewQuizzes').classList.contains('hidden')) return;   // the rest is drawn when you open the tab (see showView)
     const foot = [];
     if (qq.stuck.length) foot.push(qq.stuck.slice(0, 3).map(x => `${escHtml(x.l.name)} quiz ${x.k + 1} is due but has no questions yet: ${quizStatus(x.l, x.k)}`).join('<br>'));
     foot.push(...quizHeldNotes(qq));
@@ -10334,7 +10352,7 @@ function renderQuizTab({ rows, due, done, qq, lectures, today }) {
             if (!(l.fu || [])[k] && d > today && (own || daysBetween(today, d) <= 7)) up.push({ d, own, key: `fu|${l.id}|${k}`, kind: 'AMBOSS · new', text: `${l.name} (${fuName(k)})` });
         });
     });
-    up.push(...dailyLater(loadDb(), today));
+    up.push(...dailyLater(peekDb(), today));
     up.sort((a, b) => a.d.localeCompare(b.d) || a.text.localeCompare(b.text));
     $('quizComing').innerHTML = up.length ? `<div class="qt-coming"><span class="res-title">Next 7 days, and later dates you set</span>${up.map(laterRow).join('')}
         <span class="muted">Lecture quizzes may slide a day or two when more than ${quizSettings().max} fall on the same day, unless you set the date yourself.</span></div>` : '';
@@ -10466,7 +10484,7 @@ const QBANKS = [
     { id: 'scholarrx', name: 'ScholarRx', rest: 7, need: 3, desc: 'ScholarRx Qbank on the Rx Bricks your weak cards come from' }
 ];
 const DEFAULT_QBANKS = ['amboss', 'bnb'];
-const enabledBanks = (db = loadDb()) => (Array.isArray(db.qbanks) && db.qbanks.length ? db.qbanks : DEFAULT_QBANKS).filter(id => QBANKS.some(b => b.id === id));
+const enabledBanks = (db = peekDb()) => (Array.isArray(db.qbanks) && db.qbanks.length ? db.qbanks : DEFAULT_QBANKS).filter(id => QBANKS.some(b => b.id === id));
 
 function weakPool(areas, below) {
     if (!below.length) return [];
@@ -10529,7 +10547,7 @@ function weakChoice(db, area, lec, today, keep) {
     return { bank, items, avail };
 }
 function weakBankDetail({ bank, items }, lec) {
-    const db = loadDb(), topics = lec && bank.id === 'bnb' ? bnbTopicList(lec) : [];
+    const db = peekDb(), topics = lec && bank.id === 'bnb' ? bnbTopicList(lec) : [];
     const names = items.slice(0, 4).map(x => {
         const t = !videoLink(bank.id, x, db) && topics.find(t => t.href && t.name.toLowerCase() === lastSeg(x).toLowerCase());
         return t ? `<a href="${escHtml(t.href)}" target="_blank" rel="noopener noreferrer">${escHtml(t.name)}</a>` : videoHtml(bank.id, x, { db });
