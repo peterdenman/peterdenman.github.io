@@ -454,7 +454,7 @@
     <header>
         <div>
             <h1 style="margin:0; font-size: 1.8em;">Study Tracker</h1>
-            <div style="font-size: 0.75em; color: #a0aec0; margin-top: 2px;">Version: Dec 27 · Quizzes on days 1, 3, 7; old courses twice a week</div>
+            <div style="font-size: 0.75em; color: #a0aec0; margin-top: 2px;">Version: Dec 29 · Quizzes on days 1, 3, 7, then more until each lecture is at your goal; weak-area or random questions a few days a week</div>
             <div id="syncStatus" style="font-size: 0.85em; font-weight: bold; color: #e53e3e; margin-top: 4px;">Sync: Offline</div>
             <div id="ankiStatus" style="font-size: 0.85em; font-weight: bold; color: #a0aec0; margin-top: 2px;">Anki: not connected</div>
         </div>
@@ -615,9 +615,12 @@
                     <label class="check full"><input type="checkbox" id="autoSyncInput"> Auto-sync when I open the page</label>
                 </div>
                 <div style="margin:0 0 12px;">
-                    <div style="font-weight:bold; font-size:0.8em; color:#4a5568;">Question banks you use <span class="qhint">the weak-area row on Today rotates through these, one a day</span></div>
+                    <div style="font-weight:bold; font-size:0.8em; color:#4a5568;">Question banks you use <span class="qhint">the weak-area row on Today rotates through these, one each time</span></div>
                     <div class="quiz-checks" id="qbankChecks"></div>
-                    <label class="field" style="margin-top:10px; max-width:420px;">Old-course sessions per week <span class="qhint">10 questions each, from lectures with quizzes off; 0 to 7</span>
+                    <label class="field" style="margin-top:10px; max-width:420px;">Weak-area or random sessions per week <span class="qhint">10 questions each, at most one a day, taking turns; 0 to 7, 0 for none</span>
+                        <input type="number" id="extraPerWeekInput" min="0" max="7">
+                    </label>
+                    <label class="field" style="margin-top:10px; max-width:420px;">Of those, on old courses <span class="qhint">from lectures with quizzes off</span>
                         <input type="number" id="oldPerWeekInput" min="0" max="7">
                     </label>
                 </div>
@@ -785,6 +788,9 @@
                     <label class="field">Most quizzes per day
                         <input type="number" id="gemMaxInput" min="1" max="10">
                     </label>
+                    <label class="field">Keep quizzing until a lecture is at (%) <span class="qhint">later quizzes count more; 0 stops after the quiz days above</span>
+                        <input type="number" id="gemGoalInput" min="0" max="95">
+                    </label>
                     <label class="field">Question style <span class="qhint">for lecture quizzes; exams have their own choice</span>
                         <select id="gemStyleSelect"><option value="step">USMLE Step 1</option><option value="course">Course weekly quiz</option></select>
                     </label>
@@ -818,9 +824,11 @@
                         <li><b>Pictures:</b> a quiz can use the lecture’s pictures from the <b>Picture library</b>, which scans a lecture as soon as you add its files (you can turn that off below), up to <b>Pictures per quiz</b>. Gemini adds one only where a real exam would show it, and the picture appears inside the question where it belongs (with the exam, the studies, or a chart’s Diagnostic studies). With GitHub sync set up, the pictures are also copied to your repo (quiz-images folder) so the quiz shows them on your phone.</li>
                         <li><b>Question style:</b> USMLE Step 1 hides the diagnosis and asks for the mechanism behind a patient’s findings. Course weekly quiz uses your earlier prompt. Switching changes quizzes written from then on; <b>Rewrite unfinished quizzes</b> on a lecture redoes the ones you haven’t started.</li>
                         <li>The lecture's <b>Quiz</b> panel shows each quiz's status as it's written, with <b>Open</b> to check or take it early.</li>
-                        <li>On those days, Today shows a <b>Lecture quiz</b> row, but only once everything else for the lecture is ticked off (Watch or B&amp;B cards, Practice quiz, Sketchy, B&amp;B). If you finish later than that, the quiz goes on the day after you finish. At most <b>Most quizzes per day</b> show at once; the rest wait for the next day. If several of a late lecture's quizzes are due, they go on separate days. Each quiz is written to test different facts than the lecture's earlier ones.</li>
+                        <li>On those days, Today shows a <b>Lecture quiz</b> row, but only once everything else for the lecture is ticked off (Watch or B&amp;B cards, Practice quiz, Sketchy, B&amp;B). If you finish later than that, the quiz goes on the day after you finish. At most <b>Most quizzes per day</b> show at once; the rest wait for the next day. If several of a late lecture's quizzes are due, they go on separate days. Each quiz is written to test different facts than the lecture's earlier ones, apart from the ones you missed (next two points).</li>
+                        <li><b>Goal:</b> when a lecture's quiz days are done and its score is under <b>Keep quizzing until</b> (85% unless you change it), the page writes another quiz, due two days after the last one, and keeps going until the lecture gets there. Later quizzes count more: each one weighs twice as much as the one before, so a rough first quiz fades. These quizzes share the same <b>Most quizzes per day</b>. When your quiz days fill it, one place a day goes to them. They stop when you turn quizzes off for the lecture.</li>
+                        <li><b>Missed concepts:</b> after a quiz, the computer with the slides rewrites the lecture's next quiz (if you haven't started it) so a few of its questions, about 3 of 10, come back to what you missed with a new patient and a new angle. Something you missed more than once can get two questions. Get it right and it's cleared from <b>Leeches / Misses</b>.</li>
                         <li>The files stay on the computer you added them on; the questions and your scores sync, so you can take the quizzes on your phone. With <b>Google Drive backup</b> set up (in the Picture library), the slides, CYK quizzes and Bootcamp notes are also saved to its <b>Lecture files</b> folder, and <b>Restore</b> brings them back on another computer or after a cleared browser.</li>
-                        <li>Done with a lecture (e.g. after its exam)? Click <b>Turn quizzes off</b> under it in <b>Lecture quizzes</b>, or <b>Stop</b> on its Today row. Its remaining quizzes aren't written or shown, and it drops out of the AMBOSS 3-day and 2-week checks (a check with only turned-off lectures disappears). It then counts as an old course: it comes back only in the <b>Old-course sessions per week</b> you set in AnKing Sync on the Dashboard. Scores are kept, and you can turn them back on anytime.</li>
+                        <li>Done with a lecture (e.g. after its exam)? Click <b>Turn quizzes off</b> under it in <b>Lecture quizzes</b>, or <b>Stop</b> on its Today row. Its remaining quizzes aren't written or shown, and it drops out of the AMBOSS 3-day and 2-week checks (a check with only turned-off lectures disappears). It then counts as an old course: it comes back only in the old-course sessions you set in AnKing Sync on the Dashboard. Scores are kept, and you can turn them back on anytime.</li>
                         <li>AI-written questions can have a wrong answer key. Each question names the slide it comes from, so you can check one that looks off.</li>
                         <li>Protect your key: in Google Cloud Console, restrict it to the Gemini API and to your site's address.</li>
                     </ol>
@@ -5554,7 +5562,7 @@ function setDue(key, date) {
         if (kept.length) l.quizDates = Object.fromEntries(kept); else delete l.quizDates;
     }
     else if (kind === 'part' && l) put(l, 'partDue', sub, l.date);
-    else if (kind === 'quiz' && l) put(l, 'quizDates', sub, quizDue(l, quizSettings(db).days[+sub], +sub, true));
+    else if (kind === 'quiz' && l) put(l, 'quizDates', sub, quizDue(l, lecDays(l, db)[+sub], +sub, true));
     else if (kind === 'fu' && l && l.watched) put(l, 'fuDates', sub, addDays(l.watched, FOLLOW_UP_DAYS[+sub]));
     else if (kind === 'fu' && id === '*' && date) fuOpen(lectureList(db), today).forEach(x => put(x.l, 'fuDates', x.k, addDays(x.l.watched, FOLLOW_UP_DAYS[x.k])));
     else if (kind === 'task' && date) { const t = (db.tasks || []).find(x => x.id === id); if (t) t.date = date; }
@@ -7052,7 +7060,7 @@ const SCAN_SLOTS = ['slides', 'practice'];   // read for B&B, Bootcamp and Sketc
 const quizFilesReady = files => !!(files && files.slides && (files.practice || files.bootcamp));
 // Bootcamp notes can be several PDFs (one per lesson), kept as one record
 const recFiles = rec => !rec ? [] : Array.isArray(rec.files) ? rec.files : [rec];
-const QUIZ_DEFAULTS = { model: 'gemini-3.8-flash', picModel: 'gemini-4-hydrogen', days: [1, 3, 7], max: 3, cardQs: 4, imgs: 2 };   // cardQs: of every 10 questions, how many are built on the lecture's Anki cards
+const QUIZ_DEFAULTS = { model: 'gemini-3.8-flash', picModel: 'gemini-4-hydrogen', days: [1, 3, 7], max: 3, cardQs: 4, imgs: 2, goal: 85 };   // cardQs: of every 10 questions, how many are built on the lecture's Anki cards
 const QUIZ_KEEP_DAYS = 60;              // finished quizzes keep their questions this long, then only the score
 const INLINE_BUDGET = 14 * 1024 * 1024; // PDF bytes sent as-is per request (Gemini's ~20 MB request limit, after base64)
 const PDFJS_URL = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf.min.js';
@@ -7076,17 +7084,45 @@ function quizSettings(db = peekDb()) {
         picModel: (q.picModel || QUIZ_DEFAULTS.picModel).trim(),   // Picture library: finding, describing and choosing pictures
         days: days.length ? days : QUIZ_DEFAULTS.days,
         max: Number.isFinite(q.max) && q.max > 0 ? q.max : QUIZ_DEFAULTS.max,
+        goal: Number.isFinite(q.goal) ? Math.max(0, Math.min(95, q.goal)) : QUIZ_DEFAULTS.goal,   // % a lecture has to reach before its quizzes stop; 0 = only the quiz days
         prompt: prompts[style]
     };
 }
 
 // The quiz days for one lecture. A lecture that had finished its two quizzes, day 7 included, before a third was added stays finished.
 const QUIZ3_SINCE = '2026-12-27';
-function lecDays(l, db = peekDb()) {
+function baseDays(l, db = peekDb()) {
     const days = quizSettings(db).days, rs = (l.quiz && l.quiz.rounds) || [], two = (rs[1] || {}).doneAt;
-    const cut = !two || two >= QUIZ3_SINCE ? -1 : days.findIndex((n, k) => k >= 2 && !rs[k] && addDays(l.date, n) < QUIZ3_SINCE);
+    const cut = !two || two >= QUIZ3_SINCE ? -1 : days.findIndex((n, k) => k >= 2 && (!rs[k] || rs[k].mk) && addDays(l.date, n) < QUIZ3_SINCE);
     return cut < 0 ? days : days.slice(0, cut);
 }
+// A lecture's score, 0 to 1 (null before its first finished quiz). Later quizzes count more: each finished quiz weighs
+// LATER_WEIGHT times the one before it, so the newest one is always about half of the score. Extra quizzes count too.
+const LATER_WEIGHT = 2;
+function lecRate(l) {
+    const done = allRounds(l.quiz).map(([, r]) => r).filter(r => r.doneAt && r.n)
+        .sort((a, b) => a.doneAt.localeCompare(b.doneAt) || String(a.doneTs || '').localeCompare(String(b.doneTs || '')));
+    let w = 1, got = 0, of = 0;
+    done.forEach(r => { got += w * r.score; of += w * r.n; w *= LATER_WEIGHT; });
+    return of ? got / of : null;
+}
+const ratePct = x => Math.floor(x * 100 + 1e-6);   // rounded down, so it never shows the goal before it's reached
+const goalMet = (l, goal = quizSettings().goal) => { const x = lecRate(l); return !goal || (x != null && x * 100 >= goal - 1e-6); };
+// The days of all of a lecture's quizzes: the usual ones, then the goal quizzes. Once every quiz so far is done and the lecture
+// is under the goal, there's one more, GOAL_GAP days after the last. Goal quizzes you finished or started always stay.
+const GOAL_GAP = 2;
+function lecDays(l, db = peekDb()) {
+    const days = baseDays(l, db).slice(), rs = (l.quiz && l.quiz.rounds) || [];
+    if (!days.length || days.some((_, k) => !(rs[k] || {}).doneAt)) return days;
+    for (let more = true; more;) {
+        const k = days.length, r = rs[k] || {}, begun = (r.ans || []).some(Boolean);
+        if (!r.doneAt && !begun && (quizPaused(l) || goalMet(l, quizSettings(db).goal))) break;
+        days.push(daysBetween(l.date, rs[k - 1].doneAt) + GOAL_GAP);
+        more = !!r.doneAt;
+    }
+    return days;
+}
+const isGoalQuiz = (l, k) => !isBankK(k) && k >= baseDays(l).length;
 
 // ---------- files on this device (IndexedDB) ----------
 let idbHandle = null;
@@ -7269,7 +7305,8 @@ function cleanQuestions(raw) {
         const lec = parseInt(q.lecture, 10);
         const cz = /\{\{c\d+::/.test(String(q.cloze || '')) ? String(q.cloze).trim().slice(0, 400) : '';   // an Anki card for this fact, if you miss it
         const ck = (String(q.card || '').toUpperCase().match(/\bK\d+\b/) || [''])[0];   // which Anki card it was built on (see takeCardIds)
-        return shuffleOptions({ v: vignette, o: options, a: answer, p: String(q.pathway || q.mechanism || '').trim(), r: rationale, s: String(q.source || q.slide || '').trim(), ...(fig ? { fig } : {}), ...(lec > 0 ? { lec } : {}), ...(ck ? { ck } : {}), ...(cz ? { cz } : {}) });
+        const rt = (String(q.retest || '').toUpperCase().match(/\bM\d+\b/) || [''])[0];   // which missed question it goes back to (see takeRetests)
+        return shuffleOptions({ v: vignette, o: options, a: answer, p: String(q.pathway || q.mechanism || '').trim(), r: rationale, s: String(q.source || q.slide || '').trim(), ...(fig ? { fig } : {}), ...(lec > 0 ? { lec } : {}), ...(ck ? { ck } : {}), ...(rt ? { rt } : {}), ...(cz ? { cz } : {}) });
     }).filter(Boolean);
 }
 // Gemini tends to put the right answer in A or B, so the options are reshuffled here with a uniform
@@ -7450,6 +7487,34 @@ async function stepGuideParts(budget) {
     return [{ text: '\n\n=== OFFICIAL STEP 1 SAMPLE (real USMLE sample questions: use them only for style, stem order and length, lead-ins, lab format, options and difficulty; never reuse a patient, question, option set or fact from them) ===' }, ...await fileParts(f, budget)];
 }
 
+// ---------- concepts you missed, asked again in the lecture's next quiz ----------
+// The lecture's open misses, the ones missed most often first, then the newest
+const lecMisses = l => missList(peekDb()).filter(m => m.lec === l.id && !m.fixed).sort((a, b) => (b.n || 1) - (a.n || 1) || String(b.at).localeCompare(String(a.at)));
+const missSig = m => `${m.id}:${m.n || 1}`;   // changes when you miss it again
+const RETEST_MAX = 3, RETEST_MAX_GOAL = 4;    // most questions per quiz that go back to a miss (goal quizzes: one more)
+const RETEST_LINES = 12;                      // most misses listed for one quiz
+// How many of 10 questions go back to misses: one for each, two for one missed more than once, up to the limit
+const retestCount = (misses, goal) => Math.min(goal ? RETEST_MAX_GOAL : RETEST_MAX, misses.reduce((s, m) => s + ((m.n || 1) > 1 ? 2 : 1), 0));
+const retestText = (misses, n) => `\n\n=== CONCEPTS TO RE-TEST ===
+The student got these questions on this lecture wrong. Build ${n} of every 10 questions in this quiz on them, starting from the top of the list, and set "retest" to the line's id. They replace questions from any of the usual sources, and they count toward the Anki card share when they fit a card.
+- This is the one exception to the rules against repeating earlier questions, facts and answers: test the same concept again.
+- Never reuse the stem, the patient, or the option set. Come at the concept from another angle: a different presentation, the mechanism instead of the diagnosis, the finding that separates it from the option the student chose, or the next step in the same pathway.
+- A line marked "missed 2 times" or more may get two questions, each from a different angle. Give every other line one at most.
+- Do not make them easier than the rest, do not hint that they are repeats, and spread them through the quiz.
+${misses.map((m, i) => `M${i + 1}. [missed ${m.n > 1 ? `${m.n} times` : 'once'}] ${String(m.v).replace(/\s+/g, ' ').slice(0, 500)} || Correct answer: ${m.o['ABCDE'.indexOf(m.a)]} || The student chose: ${m.o['ABCDE'.indexOf(m.pick)] || '?'}${m.p ? ` || Why: ${String(m.p).replace(/\s+/g, ' ').slice(0, 260)}` : ''}`).join('\n')}`;
+const RETEST_FORMAT = '\n- "retest": add this field to every question: the id (such as "M2") of the CONCEPTS TO RE-TEST line it is built on, or null.';
+// Questions come back naming their miss as M2; keep the miss's own id (and its Anki card), so a right answer clears it and a wrong one counts again
+function takeRetests(qs, misses) {
+    return qs.map(q => { const { rt, ...rest } = q, m = rt && misses[+rt.slice(1) - 1]; return m ? { ...rest, mid: m.id, ...(m.nid && !rest.nid ? { card: true, nid: m.nid } : {}) } : rest; });
+}
+// The lecture's next quiz was written before your latest misses: write it again with them in. The old questions stay until the new ones are ready.
+function needsMisses(l, k) {
+    const rs = (l.quiz && l.quiz.rounds) || [], r = rs[k];
+    if (!(k > 0) || !r || r.doneAt || !(r.q && r.q.length) || (r.ans || []).some(Boolean) || rs.slice(0, k).some(x => !(x && x.doneAt))) return false;
+    const seen = new Set(r.seen || []);
+    return lecMisses(l).some(m => !seen.has(missSig(m)));
+}
+
 async function quizFiles(l) {
     const out = {};
     for (const [slot] of QUIZ_SLOTS) { const f = await idbGet(`${l.id}|${slot}`); if (f) out[slot] = f; }
@@ -7493,7 +7558,9 @@ async function buildQuizRoundWith(l, k, files, inlineBytes) {
     if (deck.length) parts.push({ text: `\n\n=== ANKI CARDS ===\n${s.style === 'course' ? COURSE_CARD_RULE + '\n' : ''}${cardLines(deck, usedCards, 1, map)}` });
     if (s.style === 'step') parts.push(...await stepGuideParts(budget));
     const answerOf = q => q.o && q.a ? q.o['ABCDE'.indexOf(q.a)] : '';
-    if (earlier.length) parts.push({ text: `\n\n=== ALREADY USED ===\nThese questions were already used for this lecture in an earlier quiz. Test different facts and write new vignettes:\n${earlier.map((q, i) => `${i + 1}. [Answer: ${answerOf(q)}] ${q.v.replace(/\s+/g, ' ').slice(0, 260)}`).join('\n')}` });
+    const goalQ = isGoalQuiz(l, k), open = lecMisses(l), misses = open.slice(0, RETEST_LINES), nRe = retestCount(misses, goalQ);
+    if (earlier.length) parts.push({ text: `\n\n=== ALREADY USED ===\nThese questions were already used for this lecture in an earlier quiz. Test different facts and write new vignettes${nRe ? ' (apart from the CONCEPTS TO RE-TEST below)' : ''}.${goalQ ? ' This lecture has had many questions already. When its main points are used up, ask a main point again from a new angle instead of turning to trivia.' : ''} The questions:\n${earlier.map((q, i) => `${i + 1}. [Answer: ${answerOf(q)}] ${q.v.replace(/\s+/g, ' ').slice(0, 260)}`).join('\n')}` });
+    if (nRe) parts.push({ text: retestText(misses, nRe) });
     let pics = [];
     if (s.imgs) {
         await libLoad();
@@ -7503,12 +7570,12 @@ async function buildQuizRoundWith(l, k, files, inlineBytes) {
         if (pics.length) parts.push({ text: `\n\n=== PICTURE LIBRARY ===\n${QUIZ_IMAGE_RULES}\n\nThe pictures (set "ref" to the id):\n${pics.map(it => `${it.id} · ${it.type} · ${it.src === 'anking' ? 'AnKing card' : it.src === 'web' ? `online (${it.credit ? it.credit.site : 'web'})` : it.src === 'mine' ? 'student\'s own picture' : `${it.src === 'practice' ? 'CYK quiz' : 'slides'}${it.page ? `, page ${it.page}` : ''}`} · ${it.shows.replace(/\s+/g, ' ')}${usedRefs.has(it.id) ? ' · used in an earlier quiz' : ''}`).join('\n')}` });
     }
     parts.push({ text: `\n\n=== THIS QUIZ ===\n${deck.length ? `Build ${Math.min(s.cardQs, deck.length)} of every 10 questions on an ANKI CARD and set "card" to its id. Use fewer only if too few cards fit the lecture.` : 'No Anki cards are given, so "card" is null for every question.'}${s.style !== 'step' || files.practice ? '' : notes.length ? ' No CYK quiz is given, so the BOOTCAMP NOTES take its share.' : ' No CYK quiz or Bootcamp notes are given.'}${pics.length ? ` Up to ${s.imgs} of these questions may use a PICTURE LIBRARY picture. This is a ceiling, not a target.` : ' No pictures are given, so "figure" is null for every question.'}` });
-    parts.push({ text: '\n\n' + QUIZ_FORMAT });
+    parts.push({ text: '\n\n' + QUIZ_FORMAT + (nRe ? RETEST_FORMAT : '') });
     let qs;
     try { qs = await askGemini(parts); }
     catch (e) { if (e && e.blocked) e.sentPdf = budget.left < inlineBytes; throw e; }
     if (!qs.length) throw new Error('Gemini’s quiz had no usable questions. The page tries again later.');
-    return { qs: placeFigures(takeCardIds(qs, map), pics, s.imgs), style: s.style, cardsFrom: s.cardQs ? from : 'off' };
+    return { qs: placeFigures(takeRetests(takeCardIds(qs, map), misses), pics, s.imgs), style: s.style, cardsFrom: s.cardQs ? from : 'off', seen: open.map(missSig) };
 }
 // Keep only real library pictures (each once, up to the limit), and turn the [IMAGE] mark into the place the picture goes (fig.at)
 const stripMark = v => String(v).replace(/[ \t]*\[IMAGE\][ \t]*\n?/g, '');
@@ -7556,7 +7623,7 @@ function roundsToBuild() {
     lectureList(peekDb()).forEach(l => {
         if (!quizOn(l) || !hasLocalSlides(l) || !l.quiz.auto || quizPaused(l) || (quizSettings().imgs && picsPending(l))) return;
         const n = lecDays(l).length;
-        for (let k = 0; k < n; k++) { const r = l.quiz.rounds[k]; if (!r || !Array.isArray(r.q) || !r.q.length) { if (!(r && r.doneAt)) out.push({ id: l.id, k }); } }
+        for (let k = 0; k < n; k++) { const r = l.quiz.rounds[k]; if (!r || !Array.isArray(r.q) || !r.q.length) { if (!(r && r.doneAt)) out.push({ id: l.id, k }); } else if (!quizView && needsMisses(l, k)) out.push({ id: l.id, k, again: true }); }
     });
     // extra quizzes you asked for (they don't need the automatic setting)
     lectureList(peekDb()).forEach(l => {
@@ -7572,22 +7639,27 @@ async function ensureQuizzes(retryFailed = false) {
     if (quizBuilding) { quizBuildAgain = true; return; }
     const todo = roundsToBuild();
     if (!todo.length) return;
-    for (const { id, k } of todo) {
+    for (const { id, k, again } of todo) {
         const l = lectureList(loadDb()).find(x => x.id === id);
         if (!l) continue;
-        const r = roundAt(l.quiz, k);
+        const r = roundAt(l.quiz, k), mk = isGoalQuiz(l, k) ? { mk: true } : {};
+        if (again && !needsMisses(l, k)) continue;   // started or cleared since
         if (r && r.failedAt && !retryFailed && Date.now() - Date.parse(r.failedAt) < 30 * 60 * 1000) continue;   // wait a while after a failure
         quizBuilding = { id, k };
         renderUpcoming();
         try {
-            const { qs, style, cardsFrom } = await buildQuizRound(l, k);
+            const { qs, style, cardsFrom, seen } = await buildQuizRound(l, k);
+            // you may have started the old version while the new one was being written: then it stays
+            const begun = () => { const x = lectureList(loadDb()).find(y => y.id === id), c = x && roundAt(x.quiz, k); return again && (!c || c.doneAt || (c.ans || []).some(Boolean) || (quizView && quizView.id === id && String(quizView.k) === String(k))); };
+            if (begun()) continue;
             await hostQuizImages(id, k, qs);
-            setQuiz(id, quiz => { setRoundAt(quiz, k, { q: qs, at: new Date().toISOString(), model: quizSettings().model, style, ans: [], ...(isBankK(k) ? { extra: true } : {}) }); });
+            if (begun()) continue;
+            setQuiz(id, quiz => { setRoundAt(quiz, k, { q: qs, at: new Date().toISOString(), model: quizSettings().model, style, ans: [], seen, ...mk, ...(isBankK(k) ? { extra: true } : {}) }); });
             gemMsg(`Wrote ${qs.length} questions for ${escHtml(l.name)} (${quizLabel(k, l.quiz)}).${cardsNote(l, qs, cardsFrom, k)}`);
-            quizMsgs.set(id, { html: `${quizLabel(k, l.quiz).replace(/^./, c => c.toUpperCase())} is ready: ${qs.length} questions.${cardsNote(l, qs, cardsFrom, k)}`, err: false });
+            quizMsgs.set(id, { html: `${quizLabel(k, l.quiz).replace(/^./, c => c.toUpperCase())} is ready: ${qs.length} questions.${(n => n ? ` ${n} go${n === 1 ? 'es' : ''} back to what you missed.` : '')(qs.filter(q => q.mid).length)}${cardsNote(l, qs, cardsFrom, k)}`, err: false });
         } catch (err) {
             console.error(err);
-            setQuiz(id, quiz => { setRoundAt(quiz, k, { ...(roundAt(quiz, k) || {}), err: String(err.message || err), failedAt: new Date().toISOString() }); });
+            setQuiz(id, quiz => { setRoundAt(quiz, k, { ...(roundAt(quiz, k) || {}), ...mk, err: String(err.message || err), failedAt: new Date().toISOString() }); });
             gemMsg(escHtml(err.message || String(err)), true);
             quizMsgs.set(id, { html: `${quizLabel(k, l.quiz).replace(/^./, c => c.toUpperCase())} couldn’t be written: ${escHtml(err.message || String(err))}`, err: true });
             if (/API key|quota|rate limit|model/i.test(String(err.message))) break;   // later rounds would fail the same way
@@ -8086,6 +8158,7 @@ async function viewBcNotes(id) {   // opens a lecture's Bootcamp notes, so you c
 // ---------- schedule: which quizzes show on Today ----------
 // Each lecture with slides gets a quiz on each day in "days after the lecture"; at most `max` quizzes a day,
 // oldest first; the rest wait for the next day. A lecture's second quiz waits until its first is done.
+// Quizzes added to reach the goal (see lecDays) share that limit: they get the places your quiz days leave free, and at least one a day.
 // A quiz that hasn't been written yet doesn't take a slot (its lecture shows why on the Quizzes tab).
 // Nothing is scheduled until everything else for the lecture is ticked off (Watch / B&B cards, Practice quiz, Sketchy, B&B):
 // its quiz then goes on the day after you finish, or on its usual day if that's later.
@@ -8116,12 +8189,12 @@ function quizQueue(lectures, today) {
     const s = quizSettings(), items = [];
     lectures.forEach(l => {
         if (!quizOn(l) || quizPaused(l)) return;
-        const days = lecDays(l);
+        const days = lecDays(l), nBase = baseDays(l).length;
         days.forEach((n, k) => {
             const r = (l.quiz.rounds || [])[k] || {};
             const prevDone = k === 0 || ((l.quiz.rounds || [])[k - 1] || {}).doneAt;
             const own = (l.quizDates || {})[k] || null;
-            items.push({ l, k, of: days.length, own, usual: own || addDays(l.date, n), due: quizDue(l, n, k), r, prevDone: prevDone || !!own });
+            items.push({ l, k, of: days.length, own, usual: own || addDays(l.date, n), due: quizDue(l, n, k), r, prevDone: prevDone || !!own, goal: k >= nBase });
         });
     });
     const doneToday = items.filter(x => x.r.doneAt === today);
@@ -8129,9 +8202,12 @@ function quizQueue(lectures, today) {
         .sort((a, b) => ((b.r.ans || []).length > 0) - ((a.r.ans || []).length > 0) || a.due.localeCompare(b.due) || a.l.date.localeCompare(b.l.date) || a.k - b.k);
     const mine = open.filter(x => x.own), auto = open.filter(x => !x.own);   // yours always show; the rest share what's left of the day's limit
     const slots = Math.max(0, s.max - doneToday.length - mine.length);
+    const usual = auto.filter(x => !x.goal), toGoal = auto.filter(x => x.goal);
+    const keep = slots && toGoal.length && ![...doneToday, ...mine].some(x => x.goal) && (s.max > 1 || !usual.length || toGoal[0].due < usual[0].due) ? 1 : 0;   // the day's place for a goal quiz
+    const nGoal = Math.min(toGoal.length, Math.max(keep, slots - usual.length));
     // free slots left today: offer the next written quizzes early (optional, not counted in the day's total)
     const free = slots - Math.min(auto.length, slots);
-    const early = free > 0 ? items.filter(x => !x.own && !x.r.doneAt && x.prevDone && x.due && x.due > today && lecDoneDay(x.l) < today && x.r.q && x.r.q.length)
+    const early = free > 0 ? items.filter(x => !x.own && !x.r.doneAt && x.prevDone && x.due && x.due > today && lecDoneDay(x.l) < today && !(x.goal && x.l.quiz.rounds[x.k - 1].doneAt === today) && x.r.q && x.r.q.length)
         .sort((a, b) => ((b.r.ans || []).length > 0) - ((a.r.ans || []).length > 0) || a.due.localeCompare(b.due) || a.k - b.k)
         .slice(0, free).map(x => ({ ...x, early: true })) : [];
     // due, but no questions yet (writing failed, or the slides are on another device)
@@ -8139,12 +8215,12 @@ function quizQueue(lectures, today) {
     // its usual day has come, but the lecture isn't finished (held) or was only finished today (next: goes on tomorrow)
     const late = items.filter(x => !x.r.doneAt && x.prevDone && x.usual <= today);
     const held = late.filter(x => !x.due), next = late.filter(x => x.due && x.due > today && !early.some(e => e.l === x.l && e.k === x.k));
-    return { show: [...doneToday, ...mine, ...auto.slice(0, slots), ...early], waiting: Math.max(0, auto.length - slots), stuck, held, next };
+    return { show: [...doneToday, ...mine, ...usual.slice(0, slots - nGoal), ...toGoal.slice(0, nGoal), ...early], waiting: Math.max(0, auto.length - slots), stuck, held, next };
 }
 function quizStatus(l, k) {
     const r = roundAt(l.quiz, k) || {};
     if (r.doneAt) return `${r.score} / ${r.n} correct`;
-    if (quizBuilding && quizBuilding.id === l.id && String(quizBuilding.k) === String(k)) return 'Gemini is writing it…';
+    if (quizBuilding && quizBuilding.id === l.id && String(quizBuilding.k) === String(k)) return r.q && r.q.length ? `${r.q.length} questions · Gemini is working in what you missed…` : 'Gemini is writing it…';
     if (r.q && r.q.length) return `${r.q.length} questions${(r.ans || []).filter(Boolean).length ? ` · ${(r.ans || []).filter(Boolean).length} answered` : ''}`;
     if (r.err) return `<span class="nc-warn">${escHtml(r.err)}</span>`;
     if (quizSettings().imgs && picsPending(l)) return 'Waits for the Picture library to find this lecture’s pictures';
@@ -8200,7 +8276,7 @@ function quizExtras(q, l) {
             ? `B&amp;B <a href="${escHtml(bnbUrl(c.v))}" target="_blank" rel="noopener noreferrer">${escHtml(c.v.title)}</a> <span class="muted">(${c.v.q} quiz questions on its page)</span>`
             : `Bootcamp <a href="${escHtml(bcUrl(c.v))}" target="_blank" rel="noopener noreferrer">${escHtml(c.v.title)}</a>${(t => t ? ` · ${t}` : '')(bcTestHint([c.v]))}`),
         ...(s => s ? [`Sketchy <a href="${escHtml(s.url)}" target="_blank" rel="noopener noreferrer">${escHtml(s.title)}</a> <span class="muted">(${s.min} min)</span>`] : [])(sketchyForQuestion(q, vl))];
-    return { hxCard, hxReview: list.length ? `<div class="hx"><b>Review:</b> ${list.join(' · ')}</div>` : '' };
+    return { hxCard: hxCard + (q.mid && !l.review ? '<div class="hx">Goes back to something you missed before.</div>' : ''), hxReview: list.length ? `<div class="hx"><b>Review:</b> ${list.join(' · ')}</div>` : '' };
 }
 let quizOpening = false;
 async function openQuiz(id, k) {
@@ -8253,7 +8329,7 @@ function openQuizClassic(id, k) {
     quizView = { id, k, i: first < 0 ? 0 : first, summary: first < 0 };
     renderQuiz();
 }
-function closeQuiz() { quizView = null; labsOpen(false); $('quizOverlay').classList.add('hidden'); $('quizOverlay').innerHTML = ''; playerUrls.forEach(u => URL.revokeObjectURL(u)); playerUrls = []; document.body.classList.remove('quiz-open'); renderUpcoming(); renderMisses(); }
+function closeQuiz() { quizView = null; setTimeout(ensureQuizzes, 0); labsOpen(false); $('quizOverlay').classList.add('hidden'); $('quizOverlay').innerHTML = ''; playerUrls.forEach(u => URL.revokeObjectURL(u)); playerUrls = []; document.body.classList.remove('quiz-open'); renderUpcoming(); renderMisses(); }
 function answerQuiz(letter) { answerAt(quizView.id, quizView.k, quizView.i, letter); renderQuiz(); }
 function answerAt(id, k, i, letter) {
     const today = todayKey();
@@ -8265,12 +8341,13 @@ function answerAt(id, k, i, letter) {
         r.ans[i] = letter;
         if (r.q.every((_, j) => r.ans[j])) {
             r.doneAt = today;
+            r.doneTs = new Date().toISOString();   // the order of quizzes finished on one day (see lecRate)
             r.n = r.q.length;
             r.score = r.q.filter((q, j) => r.ans[j] === q.a).length;
         }
     });
     const q = before.r.q[i];
-    if (letter !== q.a) recordMiss(before.l, q, letter); else clearMissFor(q);
+    if (letter !== q.a) recordMiss(before.l, q, letter); else clearMissFor(q, before.l);
 }
 // The stem with its picture where the question puts it (else after the stem). The caption shows only if the picture can't load.
 // Chart-format stems (Patient information, History, …) are drawn as a chart, and a list of labs as a table, the way the exam shows them.
@@ -8352,6 +8429,7 @@ function renderQuiz() {
             ${Object.keys(q.r || {}).length ? `<ul>${Object.entries(q.r).filter(([L, t]) => t).sort().map(([L, t]) => `<li>${L === '_' ? '' : `<b>${escHtml(L)}.</b> `}${escHtml(t)}</li>`).join('')}</ul>` : ''}
             ${q.s ? `<p class="muted"><b>Source:</b> ${escHtml(q.s)}</p>` : ''}
             ${q.card ? `<p class="muted">Built on one of your Anki cards.${q.nid && ankiTags ? ` <button class="link-btn" data-act="quiz-card" data-nid="${escHtml(q.nid)}">Open the card in Anki</button>` : ''}</p>` : ''}
+            ${q.mid && !l.review ? '<p class="muted">Goes back to something you missed before.</p>' : ''}
             ${picked !== q.a ? (list => list.length ? `<p><b>Review:</b> ${list.join(' · ')}</p>` : '')([...(vl ? videoForQuestion(q, vl) : []).map(c => c.kind === 'bnb'
                 ? `B&amp;B <a href="${escHtml(bnbUrl(c.v))}" target="_blank" rel="noopener noreferrer">${escHtml(c.v.title)}</a> <span class="muted">(${c.v.q} quiz questions on its page)</span>`
                 : `Bootcamp <a href="${escHtml(bcUrl(c.v))}" target="_blank" rel="noopener noreferrer">${escHtml(c.v.title)}</a>${(t => t ? ` · ${t}` : '')(bcTestHint([c.v]))}`),
@@ -10284,6 +10362,7 @@ function fillQuizSettings() {
     $('gemPicModelInput').value = s.picModel;
     $('gemDaysInput').value = s.days.join(', ');
     $('gemMaxInput').value = s.max;
+    $('gemGoalInput').value = s.goal;
     $('gemCardsInput').value = s.cardQs;
     $('gemImgsInput').value = s.imgs;
     $('gemAutoPicsInput').checked = s.autoPics;
@@ -10323,6 +10402,7 @@ $('gemSaveBtn').addEventListener('click', () => {
         picModel: $('gemPicModelInput').value.trim() || QUIZ_DEFAULTS.picModel,
         days: days.length ? days : QUIZ_DEFAULTS.days,
         max: Math.max(1, Math.min(10, parseInt($('gemMaxInput').value, 10) || QUIZ_DEFAULTS.max)),
+        goal: Math.max(0, Math.min(95, Number.isFinite(parseInt($('gemGoalInput').value, 10)) ? parseInt($('gemGoalInput').value, 10) : QUIZ_DEFAULTS.goal)),
         cardQs: Math.max(0, Math.min(10, Number.isFinite(parseInt($('gemCardsInput').value, 10)) ? parseInt($('gemCardsInput').value, 10) : QUIZ_DEFAULTS.cardQs)),
         autoPics: $('gemAutoPicsInput').checked,
         imgs: Math.max(0, Math.min(5, Number.isFinite(parseInt($('gemImgsInput').value, 10)) ? parseInt($('gemImgsInput').value, 10) : QUIZ_DEFAULTS.imgs)),
@@ -10376,14 +10456,15 @@ function renderQuizTab({ rows, due, done, qq, lectures, today, oldNote }) {
     const withQ = lectures.filter(l => quizOn(l) || quizPanelId === l.id).sort((a, b) => (quizPaused(a) - quizPaused(b)) || b.date.localeCompare(a.date) || a.name.localeCompare(b.name));   // lectures with quizzes off go last
     const finished = withQ.flatMap(l => allRounds(l.quiz).map(([, r]) => r).filter(r => r.doneAt && r.n));
     const avg = finished.length ? Math.round(100 * finished.reduce((s, r) => s + r.score, 0) / finished.reduce((s, r) => s + r.n, 0)) : null;
-    $('quizLecSummary').textContent = finished.length ? `${finished.length} finished · ${avg}% correct` : '';
+    const goalNow = quizSettings().goal, under = goalNow ? withQ.filter(l => !quizPaused(l) && lecRate(l) != null && !goalMet(l, goalNow)).length : 0;
+    $('quizLecSummary').textContent = finished.length ? `${finished.length} finished · ${avg}% correct${under ? ` · ${under} lecture${under === 1 ? '' : 's'} under ${goalNow}%` : ''}` : '';
     const others = lectures.filter(l => !quizOn(l) && quizPanelId !== l.id).sort((a, b) => b.date.localeCompare(a.date) || a.name.localeCompare(b.name));
     const add = others.length ? `<select id="quizAddSelect" class="qt-add" aria-label="Add quizzes for a lecture"><option value="">Add quizzes for a lecture…</option>${others.map(l => `<option value="${escHtml(l.id)}">${escHtml(l.name)} (${escHtml(new Date(l.date + 'T00:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' }))})</option>`).join('')}</select>` : '';
     $('quizLectures').innerHTML = add + (withQ.length ? withQ.map(l => {
         const done = allRounds(l.quiz).map(([, r]) => r).filter(r => r.doneAt && r.n);
-        const pctL = done.length ? Math.round(100 * done.reduce((s, r) => s + r.score, 0) / done.reduce((s, r) => s + r.n, 0)) : null;
+        const goal = quizSettings().goal, rate = lecRate(l), pctL = done.length ? ratePct(rate) : null;
         return `<div class="qt-lec${quizPaused(l) ? ' off' : ''}">
-            <div class="qt-head"><span><span class="res-badge">${escHtml(l.type || '')}</span><span class="qt-name">${escHtml(l.name)}</span> <span class="muted">· lecture ${escHtml(new Date(l.date + 'T00:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' }))}${pctL != null ? ` · ${pctL}% correct` : ''}${quizPaused(l) ? ' · <b>quizzes off</b>' : ''}</span></span>
+            <div class="qt-head"><span><span class="res-badge">${escHtml(l.type || '')}</span><span class="qt-name">${escHtml(l.name)}</span> <span class="muted">· lecture ${escHtml(new Date(l.date + 'T00:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' }))}${pctL != null ? ` · <span title="Later quizzes count more: each weighs twice as much as the one before">${pctL}% correct${goal && !quizPaused(l) ? goalMet(l, goal) ? `, goal met` : `, goal ${goal}%` : ''}</span>` : ''}${quizPaused(l) ? ' · <b>quizzes off</b>' : ''}</span></span>
                 <button class="btn-small" data-act="quiz-files" data-id="${escHtml(l.id)}">${quizPanelId === l.id ? 'Hide files' : 'Files'}</button></div>
             ${quizRoundsHtml(l)}
             ${quizPanelId === l.id ? quizPanel(l, false) : ''}
@@ -10409,8 +10490,11 @@ const fuName = k => k === 0 ? `${FOLLOW_UP_DAYS[0]}-day check` : `${Math.round(F
 const fuOpen = (lectures, today) => lectures.filter(l => l.watched && !quizPaused(l)).flatMap(l => FOLLOW_UP_DAYS.map((n, k) => ({ l, k })).filter(({ k }) => fuDate(l, k) <= today && !(l.fu || [])[k]));
 const dayNumber = key => Math.floor(Date.parse(key + 'T00:00:00Z') / 864e5);
 // ---------- old courses: lectures with quizzes turned off ----------
-// The weak-area and random rows stick to your current lectures, except on a few days a week when one of the two goes to
-// an old course instead (they take turns). The days are spread over the week (2 = Tuesday and Saturday), the same on every device.
+// A few days a week, Today has one extra session: questions on a weak area or random practice, taking turns. Some of the sessions go to
+// an old course, the rest to your current lectures. The days are spread over the week (4 = every other day from Monday), the same on every device.
+const EXTRA_PER_WEEK = 4;
+const extraSet = (db = peekDb()) => Number.isFinite(db.extraPerWeek) ? Math.max(0, Math.min(7, Math.round(db.extraPerWeek))) : EXTRA_PER_WEEK;
+const extraPerWeek = (db = peekDb()) => extraSet(db) && Math.max(extraSet(db), oldPerWeek(db));   // never fewer than the old-course ones you asked for; 0 = none at all
 const OLD_PER_WEEK = 2;
 const oldPerWeek = (db = peekDb()) => Number.isFinite(db.oldPerWeek) ? Math.max(0, Math.min(7, Math.round(db.oldPerWeek))) : OLD_PER_WEEK;
 // A lecture without slides has no off switch, so it follows its course: old when a later lecture of its type is off and no earlier one is still on
@@ -10419,14 +10503,19 @@ function oldLectureIds(lectures) {
     return new Set(lectures.filter(l => quizPaused(l) || (!quizOn(l) && l.type
         && off.some(x => x.type === l.type && x.date >= l.date) && !on.some(x => x.type === l.type && x.date <= l.date))).map(l => l.id));
 }
-// Which row takes the old-course session on a day: 'mix', 'weak', or null on the other days
-function oldTurn(day, n) {
-    const wd = (new Date(day + 'T00:00:00').getDay() + 6) % 7;   // Monday = 0
-    const i = Array.from({ length: n }, (_, j) => Math.floor((j + 0.5) * 7 / n)).indexOf(wd);
+// n things spread over m places, e.g. sessions over the days of the week
+const spread = (n, m) => Array.from({ length: n }, (_, j) => Math.floor((j + 0.5) * m / n));
+// The extra session on a day: { kind: 'weak' | 'mix', old }, or null on the other days. n: sessions a week, oldN: how many of them are old-course.
+// Old-course and current sessions each take turns between the two kinds, on into the next week.
+function extraTurn(day, n, oldN) {
+    const wd = (new Date(day + 'T00:00:00').getDay() + 6) % 7, week = Math.floor((dayNumber(day) - 4 - wd) / 7);   // Monday = 0
+    const i = spread(n, 7).indexOf(wd);
     if (i < 0) return null;
-    return (Math.floor((dayNumber(day) - 4 - wd) / 7) * n + i) % 2 ? 'weak' : 'mix';
+    const olds = spread(oldN, n), old = olds.includes(i), before = olds.filter(x => x < i).length;
+    const no = old ? week * oldN + before + 1 : week * (n - oldN) + i - before;
+    return { kind: no % 2 ? 'weak' : 'mix', old };
 }
-const nextOldDay = (today, n) => [1, 2, 3, 4, 5, 6, 7].map(i => addDays(today, i)).find(d => oldTurn(d, n));
+const nextOldDay = (today, n, oldN) => [1, 2, 3, 4, 5, 6, 7].map(i => addDays(today, i)).find(d => (extraTurn(d, n, oldN) || {}).old);
 // An AnKing subject is old when fewer of its cards belong to current lectures than to old ones, or none do (counted at each sync, see markOldAreas)
 const areaIsOld = (a, old) => a.lecId ? old.has(a.lecId) : old.size > 0 && a.oldN != null && (!a.curN || a.curN < a.oldN);
 // Counts each subject's active cards that belong to old and to current lectures. cardIds: per area, its active cards
@@ -10447,7 +10536,7 @@ async function markOldAreas(areas, cardIds) {
 }
 
 // Random reviews: on about 1 in 3 days, the "recent lectures" AMBOSS session also takes a random lecture, however well you know it,
-// so strong material gets checked too. The weak-area session never does: random practice has its own row (see "daily random practice").
+// so strong material gets checked too. The weak-area session never does: random practice has its own row (see "random practice").
 // The dice are rolled from the date, so every device and reload agrees on the day.
 const RANDOM_CHANCE = 1 / 3;
 function dayRand(day, salt) {   // 0..1, fixed for a given day and salt
@@ -10465,10 +10554,10 @@ function randomReviewLecture(lectures, dueIds, today) {
     return pool.length ? pool[Math.floor(dayRand(today, 'new-pick') * pool.length)] : null;
 }
 
-// ---------- daily random practice: a coin flip each day between two kinds ----------
+// ---------- random practice, on the days it's its turn (see extraTurn): a coin flip between two kinds ----------
 // 'cards':   AMBOSS questions on a random set of cards from your lectures
 // 'lecture': Bootcamp, B&B or AMBOSS questions on one random lecture (AMBOSS from all of its cards)
-// Both use the current lectures you've done, or on an old-course day the ones with quizzes turned off (see oldTurn).
+// Both use the current lectures you've done, or on an old-course day the ones with quizzes turned off (see extraTurn).
 const MIX_QUESTIONS = 10;         // questions in the random session
 const MIX_CARDS = 100;            // notes opened for it (each has at least one card)
 const MIX_CARDS_CHANCE = 1 / 2;   // share of days that are 'cards'; the rest are 'lecture'
@@ -10687,6 +10776,7 @@ async function fillAreaResources(key, path) {
 // The checkboxes under AnKing Sync
 function renderQbankChecks() {
     const on = enabledBanks();
+    $('extraPerWeekInput').value = extraSet();
     $('oldPerWeekInput').value = oldPerWeek();
     $('qbankChecks').innerHTML = QBANKS.map(b => `<label class="quiz-check" title="${escHtml(b.desc)}"><input type="checkbox" data-qbank="${b.id}" ${on.includes(b.id) ? 'checked' : ''}> ${escHtml(b.name)}</label>`).join('');
 }
@@ -10703,9 +10793,19 @@ document.addEventListener('change', e => {
     renderToday();
 });
 
+$('extraPerWeekInput').addEventListener('change', e => {
+    const n = parseInt(e.target.value, 10), db = loadDb();
+    if (Number.isFinite(n)) {
+        db.extraPerWeek = Math.max(0, Math.min(7, n));
+        if (n > 0 && oldPerWeek(db) > db.extraPerWeek) db.oldPerWeek = db.extraPerWeek;   // the old-course ones are part of these
+        saveDb(db);
+    }
+    renderQbankChecks();
+    renderToday();
+});
 $('oldPerWeekInput').addEventListener('change', e => {
     const n = parseInt(e.target.value, 10), db = loadDb();
-    if (Number.isFinite(n)) { db.oldPerWeek = Math.max(0, Math.min(7, n)); saveDb(db); }
+    if (Number.isFinite(n)) { db.oldPerWeek = Math.max(0, Math.min(7, n)); if (extraSet(db) && db.oldPerWeek > extraSet(db)) db.extraPerWeek = db.oldPerWeek; saveDb(db); }
     renderQbankChecks();
     renderToday();
 });
@@ -10972,14 +11072,14 @@ function renderToday() {
     const quizRows = [], quizCount = { due: 0, done: 0 };
     const qpush = (d, html) => { rows.push(html); quizRows.push(html); quizCount.due++; if (d) quizCount.done++; };
     const qq = quizQueue(lectures, today);
-    qq.show.forEach(({ l, k, of, r, due, early }) => {
+    qq.show.forEach(({ l, k, of, r, due, early, goal }) => {
         const d = !!r.doneAt;
         const ready = r.q && r.q.length;
         const html = todayRow({
             kicker: early ? 'Lecture quiz · early' : 'Lecture quiz',
-            title: escHtml(l.name) + (of > 1 ? ` <span class="muted">· quiz ${k + 1} of ${of}</span>` : '')
+            title: escHtml(l.name) + (goal ? ` <span class="muted">· quiz ${k + 1}, until ${quizSettings().goal}%</span>` : of > 1 ? ` <span class="muted">· quiz ${k + 1} of ${of}</span>` : '')
                 + (early ? ` <span class="muted">· optional, due ${escHtml(relDate(due))}</span>` : ''),
-            detail: `${escHtml(l.type || '')} · ${quizStatus(l, k)}`,
+            detail: `${escHtml(l.type || '')} · ${quizStatus(l, k)}${goal && lecRate(l) != null ? ` · lecture at ${ratePct(lecRate(l))}%` : ''}`,
             done: d,
             due: dueInput(`quiz|${l.id}|${k}`, due, { own: !!(l.quizDates || {})[k], what: `${l.name} quiz ${k + 1}` }),
             check: `<input type="checkbox" ${d ? 'checked' : ''} disabled aria-label="${d ? 'Done' : 'Not done yet'}" title="Ticks itself off when you finish the quiz">`,
@@ -11034,7 +11134,7 @@ function renderToday() {
         }));
     }
 
-    // 4. Question bank on a weak area. Three things rotate so the practice doesn't repeat:
+    // 4. Question bank on a weak area, or random practice (4b): one of them, a few days a week (see extraTurn). For the weak area, three things rotate so the practice doesn't repeat:
     //    the lecture/area (one you practiced waits a few days before it can come back),
     //    the question bank (the one you used least recently), and the cards / videos (ones not used lately)
     const lecRanked = ((db.lectureSnapshot && db.lectureSnapshot.areas) || []).filter(a => !a.lowData);
@@ -11042,8 +11142,12 @@ function renderToday() {
     const allAreas = useLec ? lecRanked : ((db.ankiSnapshot && db.ankiSnapshot.areas) || []);
     // current lectures only, unless it's this row's turn for an old course (and there is something to practice there)
     const isBelow = a => a.retention != null && Math.round(a.retention * 100) < Math.round(WEAK_BELOW * 100);   // compare as shown, so “85%” never counts as below 85%
-    const oldIds = oldLectureIds(lectures), oldN = oldPerWeek(db);
-    let turn = oldTurn(today, oldN);
+    const oldIds = oldLectureIds(lectures), perWeek = extraPerWeek(db), oldN = perWeek && oldPerWeek(db);
+    const tlog = db.todayLog || {}, tEntry = tlog[today] || {};
+    // sessions you finished today or moved here show whatever the day's turn is; one you finished or moved away was today's
+    const heldWeak = !!(tEntry.weak || tEntry.weakFrom), heldMix = !!(tEntry.mix || tEntry.mixFrom);
+    const plan = extraTurn(today, perWeek, oldN), used = (tEntry.weak && !tEntry.weakFrom) || (tEntry.mix && !tEntry.mixFrom) || tEntry.weakTo || tEntry.mixTo;
+    let turn = plan && plan.old ? plan.kind : null;   // the row that goes to an old course today
     const oldWeak = allAreas.some(a => areaIsOld(a, oldIds) && isBelow(a)), oldMix = mixScope(lectures, today, true).length > 0;
     if (turn === 'weak' && !oldWeak) turn = oldMix ? 'mix' : null;
     else if (turn === 'mix' && !oldMix) turn = oldWeak ? 'weak' : null;
@@ -11051,13 +11155,15 @@ function renderToday() {
     const below = areas.filter(isBelow)
         .sort((a, b) => a.retention - b.retention || b.struggle - a.struggle);
     const pool = weakPool(areas, below);
-    const tlog = db.todayLog || {};
-    const tEntry = tlog[today] || {};
+    let want = plan && !used ? turn || plan.kind : null;
+    const noWeak = want === 'weak' && !pool.length;
+    if (noWeak) want = 'mix';   // nothing weak enough: random practice instead
+    else if (want === 'mix' && !turn && pool.length && !mixScope(lectures, today, false).length) want = 'weak';
     // today's pick sticks for the day (once you've ticked it off, even if it has left the weak pool since)
-    const saved = tEntry.weakPath && (tEntry.weak || tEntry.weakFrom ? allAreas : pool).find(a => a.path === tEntry.weakPath);
+    const saved = tEntry.weakPath && (heldWeak ? allAreas : pool).find(a => a.path === tEntry.weakPath);
     const planned = new Set(Object.entries(tlog).filter(([d, e]) => d > today && e && e.weakFrom).map(([, e]) => e.weakPath));   // sessions you moved to a later day
     const unplanned = pool.filter(a => !planned.has(a.path));
-    const area = tEntry.weakTo ? null : saved || pickWeakArea(unplanned.length ? unplanned : pool, tlog, today);
+    const area = heldWeak ? saved || null : want === 'weak' ? saved || pickWeakArea(unplanned.length ? unplanned : pool, tlog, today) : null;
     const what = useLec ? 'lecture' : 'area';
     const oldTag = ' <span class="muted">· old course</span>', oldWhy = `<div class="today-alt">One of your ${oldN} old-course session${oldN === 1 ? '' : 's'} a week. <button class="link-btn" data-act="open-banks">Change</button></div>`;
     if (area) {
@@ -11089,15 +11195,15 @@ function renderToday() {
             done: d, manual: 'weak', due: dueInput(`weak|${today}`, today, { what: 'the weak-area questions' }),
             actions: `<button class="btn-small" data-act="weak-open" ${connected ? '' : 'disabled title="Open Anki on this computer"'}>Open cards</button>`
         }));
-    } else if (allAreas.length && !tEntry.weakTo) {
+    } else if (allAreas.length && noWeak) {
         weakNote = areas.length ? `No weak-area questions today: every current ${what} with enough reviews is at or above ${pct(WEAK_BELOW)} retention.`
             : `No weak-area questions today: no current ${what} has enough reviews yet.`;
     }
 
-    // 4b. Daily random practice: AMBOSS on random lecture cards, or Bootcamp / B&B / AMBOSS on a random lecture
+    // 4b. Random practice: AMBOSS on random lecture cards, or Bootcamp / B&B / AMBOSS on a random lecture
     const onToday = new Set(fuList.map(x => x.l.id));
     if (area && area.lecId) onToday.add(area.lecId);
-    const mix = ((db.todayLog || {})[today] || {}).mixTo ? null : pickMix(db, lectures, today, onToday, turn === 'mix');   // moved to a later day: none today
+    const mix = heldMix || want === 'mix' ? pickMix(db, lectures, today, onToday, turn === 'mix') : null;
     if (mix) {
         const e0 = (db.todayLog || {})[today] || {}, mixLec = mix.lec ? mix.lec.id : null;
         if (e0.mixKind !== mix.kind || (e0.mixLec || null) !== mixLec || e0.mixOld !== mix.old) {
@@ -11137,7 +11243,7 @@ function renderToday() {
         qpush(d, todayRow({ kicker, title, detail, done: d, manual: 'mix', actions, due: dueInput(`mix|${today}`, today, { what: 'the random practice' }) }));
     }
 
-    const oldNote = !turn && oldN && (oldWeak || oldMix) ? `Old courses (quizzes off) come back ${oldN === 1 ? 'once' : oldN === 2 ? 'twice' : `${oldN} times`} a week; next: ${escHtml(relDate(nextOldDay(today, oldN)))}.` : '';
+    const oldNote = !(plan && plan.old && turn) && oldN && (oldWeak || oldMix) ? `Old courses (quizzes off) come back ${oldN === 1 ? 'once' : oldN === 2 ? 'twice' : `${oldN} times`} a week; next: ${escHtml(relDate(nextOldDay(today, perWeek, oldN)))}.` : '';
     renderQuizTab({ rows: quizRows, due: quizCount.due, done: quizCount.done, qq, lectures, today, oldNote });
 
     // 5. Your own tasks: today's, unfinished earlier ones, and ones you ticked today
@@ -11403,9 +11509,9 @@ let missNote = '', missErr = false, missFilter = 'open', reviewBuilding = false;
 const missSay = (t, err = false) => { missNote = t; missErr = err; renderMisses(); };
 function recordMiss(l, q, pick) {
     const db = loadDb(), list = missList(db).slice();
-    const old = (l.review && q.mid && list.find(m => m.id === q.mid)) || list.find(m => missKey(m.v) === missKey(q.v));   // the same miss again
+    const old = (q.mid && list.find(m => m.id === q.mid)) || list.find(m => missKey(m.v) === missKey(q.v));   // the same miss again
     const now = { at: todayKey(), pick, fixed: null };
-    if (old) { Object.assign(old, now, { n: (old.n || 1) + 1 }); if (!old.nid && q.nid) old.nid = q.nid; }
+    if (old) { Object.assign(old, now, { n: (old.n || 1) + 1, v: String(q.v).slice(0, 1500), o: q.o, a: q.a, p: String(q.p || '').slice(0, 600) }); if (!old.nid && q.nid) old.nid = q.nid; }
     else list.unshift({ id: 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), from: l.review ? 'practice' : 'quiz',
         lec: l.review ? (q.lecId || '') : l.id, ln: l.review ? (q.ln || '') : l.name, v: String(q.v).slice(0, 1500), o: q.o, a: q.a,
         p: String(q.p || '').slice(0, 600), ...(q.nid ? { nid: q.nid } : {}), ...(q.cz ? { cz: q.cz } : {}), n: 1, ...now });
@@ -11413,12 +11519,13 @@ function recordMiss(l, q, pick) {
     saveDb(db);
     syncMisses();
 }
-// Right in a practice quiz: the miss (or the card's misses) is cleared
-function clearMissFor(q) {
+// Right in a practice quiz, or in a lecture quiz that goes back to it: the miss (or the card's misses) is cleared
+function clearMissFor(q, l) {
     if (!q.mid && !q.nid) return;
+    const wrongToday = m => !(l && l.review) && m.at === todayKey();   // two questions on one miss in a lecture quiz: getting only one right doesn't clear it
     const db = loadDb();
     let n = 0;
-    missList(db).forEach(m => { if (!m.fixed && ((q.mid && m.id === q.mid) || (q.nid && m.nid === q.nid))) { m.fixed = todayKey(); n++; } });
+    missList(db).forEach(m => { if (!m.fixed && !wrongToday(m) && ((q.mid && m.id === q.mid) || (q.nid && m.nid === q.nid))) { m.fixed = todayKey(); n++; } });
     if (n) saveDb(db);
 }
 // Tags the cards of new misses in Anki, and makes them due today (when that's on)
